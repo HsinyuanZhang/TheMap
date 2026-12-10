@@ -7,9 +7,9 @@ import { inRing, toKm, toLngLat } from './world-model';
 const expr = (value: unknown[]): ExpressionSpecification => value as ExpressionSpecification;
 const collection = (features: Dataset['features']): Dataset => ({ type: 'FeatureCollection', features });
 export const OVERVIEW_PLACES = ['strait-exchange', 'continental-tower', 'city-hall', 'airport', 'old-governors-house', 'north-checkpoint'] as const;
-export const LOCAL_IDEOGRAPH_FONT = '"Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, "Noto Sans CJK SC", serif';
+export const LOCAL_IDEOGRAPH_FONT = '"Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif';
 export const METRO_COLORS = { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C' } as const;
-export const PLACE_COLORS = { landmark: '#6b96b6', historic: '#a8734f', transport: '#7f99a6', border: '#9d81bd', continental: '#b56b48', park: '#94b171' } as const;
+export const PLACE_COLORS = { landmark: '#7ca2c0', historic: '#b58d6c', transport: '#8fa1b0', border: '#9c8cb8', continental: '#d6a45c', park: '#6c916e' } as const;
 export const metroOpacity = expr(['step', ['zoom'], 1, 13.5, 0.75]);
 const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 4, 12, 5.5]);
 const metroOffset = (half: number): unknown[] => ['*', ['get', 'offset'], half];
@@ -118,20 +118,20 @@ function roadWidth(base: number, casing: boolean): ExpressionSpecification {
 
 export function roadLayers(): LayerSpecification[] {
   const classes = [
-    { id: 'local-roads', kind: ['local', 'hillroad'], zoom: 11, casing: 2.4, width: 1.2, color: '#f0e6c8' },
-    { id: 'rural-roads', kind: ['rural'], zoom: 11, casing: 2.2, width: 1.1, color: '#e9dcb8' },
-    { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 3.4, width: 1.9, color: '#fbf4e0' },
-    { id: 'highways', kind: ['motorway'], zoom: 7.2, casing: 6, width: 3.6, color: '#f3b54a' },
+    { id: 'local-roads', kind: ['local', 'hillroad'], zoom: 10.2, casing: 2.5, width: 1.25, color: '#b6bec6' },
+    { id: 'rural-roads', kind: ['rural'], zoom: 10.2, casing: 2.2, width: 1.1, color: '#9aa3ac' },
+    { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 3.6, width: 2.0, color: '#dce1e6' },
+    { id: 'highways', kind: ['motorway'], zoom: 7.2, casing: 6.2, width: 3.7, color: '#ebd798' },
   ];
   const layers: LayerSpecification[] = [];
   for (const casing of [true, false]) for (const road of classes) {
     const id = casing ? road.id === 'highways' ? 'highway-casing' : road.id === 'arterials' ? 'arterial-casing' : road.id + '-casing' : road.id;
     layers.push({ id, type: 'line', source: 'roads', minzoom: road.zoom,
       filter: ['in', ['get', 'class'], ['literal', road.kind]], layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': casing ? '#6a4320' : road.color, 'line-width': roadWidth(casing ? road.casing : road.width, casing),
-        'line-opacity': casing && road.id !== 'highways' ? 0.5 : 1 } });
+      paint: { 'line-color': casing ? (road.id === 'highways' ? '#14191e' : '#1b2026') : road.color, 'line-width': roadWidth(casing ? road.casing : road.width, casing),
+        'line-opacity': casing && road.id !== 'highways' ? 0.85 : 1 } });
   }
-  layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: 7.2, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fde9b0', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.6, 13, 1.2, 20, 2] } });
+  layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: 7.2, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff9e4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.65, 13, 1.25, 20, 2] } });
   return layers;
 }
 
@@ -139,15 +139,15 @@ export function metroLayers(): LayerSpecification[] {
   const offset = expr(['interpolate', ['linear'], ['zoom'], 7.2, metroOffset(2), 12, metroOffset(2.75)]);
   const stationColor = expr(['match', ['get', 'lines'], 'U1', METRO_COLORS.U1, 'U2', METRO_COLORS.U2, METRO_COLORS.U3]);
   return [
-    { id: 'metro-casing', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fffdf5', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 7.2, 12, 8.7], 'line-offset': offset, 'line-opacity': metroOpacity } },
+    { id: 'metro-casing', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#14191f', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 7.2, 12, 8.7], 'line-offset': offset, 'line-opacity': metroOpacity } },
     { id: 'metro-lines', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': lineColor, 'line-width': metroWidth, 'line-offset': offset, 'line-opacity': metroOpacity } },
     ...[false, true].map(transfer => ({ id: transfer ? 'transfer-stations' : 'normal-stations', type: 'circle' as const, source: 'metro_stations', minzoom: 7.2,
-      filter: expr(['==', ['get', 'transfer'], transfer ? 1 : 0]), paint: { 'circle-radius': expr(['interpolate', ['linear'], ['zoom'], 7.2, transfer ? 4.2 : 2.7, 14, transfer ? 6.5 : 4]), 'circle-color': '#fffdf5', 'circle-stroke-color': transfer ? '#26333b' : stationColor, 'circle-stroke-width': transfer ? 1.8 : 1.4, 'circle-opacity': metroOpacity, 'circle-stroke-opacity': metroOpacity } })),
+      filter: expr(['==', ['get', 'transfer'], transfer ? 1 : 0]), paint: { 'circle-radius': expr(['interpolate', ['linear'], ['zoom'], 7.2, transfer ? 4.2 : 2.7, 14, transfer ? 6.5 : 4]), 'circle-color': '#f0f3f6', 'circle-stroke-color': transfer ? '#14191f' : stationColor, 'circle-stroke-width': transfer ? 1.9 : 1.5, 'circle-opacity': metroOpacity, 'circle-stroke-opacity': metroOpacity } })),
   ];
 }
 
 function badge(id: string, source: string, image: string | ExpressionSpecification, text: string | ExpressionSpecification): LayerSpecification {
-  return { id, type: 'symbol', source, minzoom: 7.2, layout: { 'icon-image': image, 'icon-text-fit': 'both', 'icon-text-fit-padding': [2, 5, 2, 5], 'text-field': text, 'text-font': ['DejaVu Sans'], 'text-size': 10.5, 'symbol-spacing': 160, 'text-allow-overlap': false, 'icon-allow-overlap': false, 'text-padding': 5, 'icon-padding': 5 }, paint: { 'text-color': '#ffffff' } };
+  return { id, type: 'symbol', source, minzoom: 7.2, layout: { 'icon-image': image, 'icon-text-fit': 'both', 'icon-text-fit-padding': [2, 5, 2, 5], 'text-field': text, 'text-font': ['DejaVu Sans'], 'text-size': 10.5, 'symbol-spacing': 160, 'text-allow-overlap': false, 'icon-allow-overlap': false, 'text-padding': 5, 'icon-padding': 5 }, paint: { 'text-color': '#f3f6f9' } };
 }
 
 function plate(id: string, filter: ExpressionSpecification, minzoom: number, overview = false): LayerSpecification {
@@ -156,28 +156,28 @@ function plate(id: string, filter: ExpressionSpecification, minzoom: number, ove
     layout: { 'icon-image': ['concat', prefix, ['get', 'plateKind']], 'icon-text-fit': 'both', 'icon-text-fit-padding': [4, 12, 5, 12], 'icon-anchor': 'bottom',
       'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': overview ? 11.5 : 11, 'text-anchor': 'bottom', 'text-offset': [0, -1.15],
       'symbol-sort-key': ['get', 'priority'], 'text-allow-overlap': false, 'icon-allow-overlap': false, 'text-padding': 4, 'icon-padding': 4 },
-    paint: { 'text-color': '#f4ead1' } };
+    paint: { 'text-color': '#eef2f6' } };
 }
 
 export function labelLayers(): LayerSpecification[] {
   const district = (id: string, filter: ExpressionSpecification, vertical = false, neighbor = false): LayerSpecification => ({
-    id, type: 'symbol', source: 'labels', minzoom: 7.2, maxzoom: 13, filter,
-    layout: { 'text-field': ['get', 'name'], 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['Noto Serif CJK SC Bold', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', 'serif'], 'text-letter-spacing': vertical ? 0 : 0.42, 'text-line-height': 1.35,
-      'text-size': ['interpolate', ['linear'], ['zoom'], 10.7, neighbor ? 16 : 21, 12.9, neighbor ? 32 : 50], 'text-allow-overlap': false, 'text-padding': 8, 'symbol-sort-key': ['get', 'priority'] },
-    paint: { 'text-color': '#f2e6c9', 'text-halo-color': '#2a2924', 'text-halo-width': 1.5, 'text-halo-blur': 0.5, 'text-opacity': neighbor ? 0.52 : 0.84 },
+    id, type: 'symbol', source: 'labels', minzoom: 7.2, maxzoom: 13.2, filter,
+    layout: { 'text-field': ['get', 'name'], 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['DejaVu Sans', 'Noto Sans CJK SC', 'PingFang SC', 'sans-serif'], 'text-letter-spacing': vertical ? 0 : 0.22, 'text-line-height': 1.28,
+      'text-size': ['interpolate', ['linear'], ['zoom'], 9.2, neighbor ? 13 : 15, 12.9, neighbor ? 24 : 36], 'text-allow-overlap': false, 'text-padding': 4, 'symbol-sort-key': ['get', 'priority'] },
+    paint: { 'text-color': '#e8edf2', 'text-halo-color': '#14191f', 'text-halo-width': 1.8, 'text-halo-blur': 0.5, 'text-opacity': neighbor ? 0.46 : 0.84 },
   });
   const east = ['all', ['==', ['get', 'id'], 'reserve'], ['>', ['get', 'labelX'], 28]];
   const station = (transfer: boolean): LayerSpecification => ({ id: transfer ? 'transfer-station-labels' : 'station-labels', type: 'symbol', source: 'annotations', minzoom: transfer ? 10 : 11.5,
     filter: ['all', ['==', ['get', 'annotationType'], 'station'], ['==', ['get', 'transfer'], transfer ? 1 : 0]],
     layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 11, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 1.1, 'text-allow-overlap': false, 'symbol-sort-key': ['get', 'priority'] },
-    paint: { 'text-color': '#273943', 'text-halo-color': '#fffdf4', 'text-halo-width': 1.4, 'text-opacity': metroOpacity } });
+    paint: { 'text-color': '#eef2f6', 'text-halo-color': '#14191f', 'text-halo-width': 1.6, 'text-opacity': metroOpacity } });
   const metroBadges = badge('metro-badges', 'metro-ends', expr(['concat', 'metro-badge-', ['get', 'id']]), expr(['get', 'id']));
   if (metroBadges.type === 'symbol') { metroBadges.layout = { ...metroBadges.layout, 'text-offset': ['match', ['get', 'id'], 'U1', ['literal', [-1.7, 1.8]], 'U2', ['literal', [1.7, 1.8]], ['literal', [0, 1.8]]] }; metroBadges.paint = { ...metroBadges.paint, 'text-opacity': metroOpacity, 'icon-opacity': metroOpacity }; }
   return [
     district('district-labels', expr(['all', ['==', ['get', 'kind'], 'district'], ['!', east]])),
     district('reserve-east-label', expr(east), true), district('neighbor-labels', expr(['==', ['get', 'kind'], 'neighbor']), false, true),
-    { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: 7.2, maxzoom: 13, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Serif Italic', 'DejaVu Serif', 'serif'], 'text-size': 19, 'text-letter-spacing': 0.3, 'text-rotate': -10 }, paint: { 'text-color': '#a6cbe1', 'text-opacity': 0.8, 'text-halo-color': '#10345e', 'text-halo-width': 1 } },
-    { id: 'road-labels', type: 'symbol', source: 'roads', minzoom: 13, filter: ['all', ['==', ['get', 'class'], 'arterial'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 10 }, paint: { 'text-color': '#654d38', 'text-halo-color': '#fbf4e0', 'text-halo-width': 1.2 } },
+    { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: 7.2, maxzoom: 13.2, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans', 'sans-serif'], 'text-size': 18, 'text-letter-spacing': 0.36, 'text-rotate': -10 }, paint: { 'text-color': '#6d7c8a', 'text-opacity': 0.62, 'text-halo-color': '#14191f', 'text-halo-width': 1.2 } },
+    { id: 'road-labels', type: 'symbol', source: 'roads', minzoom: 12.2, filter: ['all', ['==', ['get', 'class'], 'arterial'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 10 }, paint: { 'text-color': '#edf1f5', 'text-halo-color': '#161b20', 'text-halo-width': 1.5 } },
     badge('highway-shields', 'road-shields', 'highway-shield', expr(['get', 'id'])),
     plate('park-labels', placeFilter(['all', ['==', ['get', 'category'], '公园'], ['!', important]]), 11),
     plate('other-place-labels', placeFilter(['all', ['!=', ['get', 'category'], '地标'], ['!=', ['get', 'category'], '公园'], ['!=', ['get', 'category'], '街道'], ['!', important]]), 12.5),

@@ -41,6 +41,7 @@ import {
   buildingBandColorExpression,
   type MapLensId,
 } from './map-lenses';
+import type { CameraSnapshot } from './view-state';
 
 export type { Dataset, MapDatasets } from './dataset-loader';
 
@@ -163,7 +164,7 @@ export class MapController {
       container,
       style: initialStyle.style,
       center: [-149.8, 40.17],
-      zoom: 8.4,
+      zoom: 10.2,
       pitch: initialMapCamera.pitch,
       bearing: initialMapCamera.bearing,
       minZoom: mapCameraLimits.minZoom,
@@ -401,8 +402,8 @@ export class MapController {
       this.map.setPaintProperty('district-lens-fill', 'fill-opacity', isDistricts ? 0.54 : 0);
     }
     if (this.map.getLayer('district-boundaries')) {
-      this.map.setPaintProperty('district-boundaries', 'line-width', isDistricts ? 2.2 : 1.2);
-      this.map.setPaintProperty('district-boundaries', 'line-opacity', isDistricts ? 0.92 : 0.5);
+      this.map.setPaintProperty('district-boundaries', 'line-width', isDistricts ? 2 : 0.9);
+      this.map.setPaintProperty('district-boundaries', 'line-opacity', isDistricts ? 0.85 : 0.2);
     }
     if (this.map.getLayer('metro-lines')) {
       this.map.setPaintProperty('metro-lines', 'line-opacity', isTransit ? 1 : metroOpacity);
@@ -525,15 +526,52 @@ export class MapController {
   resetOverview(): void {
     const bounds = overviewBounds(this.datasets.districts);
     if (!bounds) return;
-    this.map.fitBounds(bounds, {
-      padding: this.getCameraPadding(),
-      absolutePadding: true,
-      pitch: 0,
-      bearing: 0,
-      duration: 650,
-      essential: true,
-    });
-    this.isOverview = true;
+    this.applyingLayout = true;
+    try {
+      this.map.fitBounds(bounds, {
+        padding: this.getCameraPadding(),
+        absolutePadding: true,
+        pitch: 0,
+        bearing: 0,
+        duration: 650,
+        essential: true,
+      });
+      this.isOverview = true;
+    } finally {
+      this.applyingLayout = false;
+    }
+  }
+
+  isInOverview(): boolean {
+    return this.isOverview;
+  }
+
+  getCamera(): CameraSnapshot {
+    const center = this.map.getCenter();
+    return {
+      zoom: this.map.getZoom(),
+      lat: center.lat,
+      lng: center.lng,
+      pitch: this.map.getPitch(),
+      bearing: this.map.getBearing(),
+    };
+  }
+
+  restoreCamera(camera: CameraSnapshot): void {
+    this.isOverview = false;
+    this.applyingLayout = true;
+    try {
+      this.map.jumpTo({
+        center: clampCenterToBounds({ lng: camera.lng, lat: camera.lat }, centerBounds),
+        zoom: camera.zoom,
+        pitch: camera.pitch,
+        bearing: camera.bearing,
+        padding: this.getCameraPadding(),
+      });
+    } finally {
+      this.applyingLayout = false;
+    }
+    this.applyRenderingState();
   }
 
   focus(selection: MapSelection, initial = false): void {

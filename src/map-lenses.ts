@@ -23,10 +23,10 @@ export interface BuildingHeightBand {
 export const MAP_LENSES: readonly MapLensDefinition[] = [
   {
     id: 'standard',
-    label: '标准图志',
-    shortLabel: '图志',
-    description: '手绘丘陵地形、海岸浅水、街区肌理与城市地标全貌。',
-    ramp: 'linear-gradient(90deg, #10345e, #557b42, #c1b48e, #f3b54a)',
+    label: '城市全貌',
+    shortLabel: '全貌',
+    description: '暗灰高对比开放世界地图，突出主干道网、地形起伏与街区肌理。',
+    ramp: 'linear-gradient(90deg, #14191f, #425443, #687078, #ebd798)',
   },
   {
     id: 'transit',
@@ -39,15 +39,15 @@ export const MAP_LENSES: readonly MapLensDefinition[] = [
     id: 'buildings',
     label: '建筑高度',
     shortLabel: '建筑',
-    description: '按建筑高度分段着墨，点击下方色阶可单独高亮对应高度层级的楼宇与地标。',
+    description: '按建筑高度分段着色，点击下方色阶可单独高亮对应高度层级的楼宇与地标。',
     ramp: `linear-gradient(90deg, ${MAP_PALETTE.buildingHeights.low}, ${MAP_PALETTE.buildingHeights.medium}, ${MAP_PALETTE.buildingHeights.high}, ${MAP_PALETTE.buildingHeights.veryHigh}, ${MAP_PALETTE.continental})`,
   },
   {
     id: 'districts',
     label: '行政区划',
     shortLabel: '区划',
-    description: '以柔和图志色块区分摩纳哥九个行政区与边界，点击区名可直接定位。',
-    ramp: 'linear-gradient(90deg, #c98c53, #7c9eb8, #87ab72, #b88a9a, #6c8d7d)',
+    description: '以低调分区色块显示摩纳哥九个行政区与边界，点击区名可直接定位。',
+    ramp: 'linear-gradient(90deg, #b88c5c, #6e8ea8, #6e9168, #9c7482, #5e8284)',
   },
 ] as const;
 
