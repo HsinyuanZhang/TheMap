@@ -120,95 +120,95 @@ export function createLabelImage(id: string): ImageData | undefined {
     ctx.fill();
     ctx.restore();
 
-    // Deep-sea slate vertical gradient body
+    // Charcoal open-world plate body
     const bodyGrad = ctx.createLinearGradient(0, boxY, 0, boxY + boxH);
-    bodyGrad.addColorStop(0, overview ? '#283b50' : '#223244');
-    bodyGrad.addColorStop(1, overview ? '#131f2c' : '#141e29');
+    bodyGrad.addColorStop(0, overview ? '#20262d' : '#1b2026');
+    bodyGrad.addColorStop(1, overview ? '#12161b' : '#111519');
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
-    ctx.roundRect(boxX, boxY, boxW, boxH, 7);
+    ctx.roundRect(boxX, boxY, boxW, boxH, 4);
     ctx.fill();
 
-    // Inner top sheen hairline
-    ctx.strokeStyle = overview ? 'rgba(255, 240, 198, 0.24)' : 'rgba(255, 240, 198, 0.14)';
+    // Crisp top hairline
+    ctx.strokeStyle = overview ? 'rgba(220, 228, 236, 0.24)' : 'rgba(220, 228, 236, 0.14)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(boxX + 7, boxY + 1.5);
-    ctx.lineTo(boxX + boxW - 7, boxY + 1.5);
+    ctx.moveTo(boxX + 4, boxY + 1.5);
+    ctx.lineTo(boxX + boxW - 4, boxY + 1.5);
     ctx.stroke();
 
-    // Three-stop beveled metallic bronze / gold rim
+    // Clean steel-grey rim
     const rimGrad = ctx.createLinearGradient(0, boxY, 0, boxY + boxH + 8);
     if (overview) {
-      rimGrad.addColorStop(0, '#f7e1a0');
-      rimGrad.addColorStop(0.52, '#cfa758');
-      rimGrad.addColorStop(1, '#7a5a22');
+      rimGrad.addColorStop(0, '#dce3ea');
+      rimGrad.addColorStop(0.55, '#99a4b0');
+      rimGrad.addColorStop(1, '#58626d');
     } else {
-      rimGrad.addColorStop(0, '#e5ca87');
-      rimGrad.addColorStop(0.52, '#b08b47');
-      rimGrad.addColorStop(1, '#5e451e');
+      rimGrad.addColorStop(0, '#9fa9b4');
+      rimGrad.addColorStop(0.55, '#6a7480');
+      rimGrad.addColorStop(1, '#3e464f');
     }
     ctx.strokeStyle = rimGrad;
-    ctx.lineWidth = overview ? 1.9 : 1.55;
+    ctx.lineWidth = overview ? 1.6 : 1.3;
     ctx.beginPath();
-    ctx.roundRect(boxX, boxY, boxW, boxH, 7);
+    ctx.roundRect(boxX, boxY, boxW, boxH, 4);
     ctx.stroke();
 
-    // Bottom pointer triangle integrated into the beveled frame
-    ctx.fillStyle = overview ? '#131f2c' : '#141e29';
+    // Bottom pointer triangle
+    ctx.fillStyle = overview ? '#12161b' : '#111519';
     ctx.beginPath();
-    ctx.moveTo(midX - 6.5, boxY + boxH - 0.5);
-    ctx.lineTo(midX, boxY + boxH + 8.5);
-    ctx.lineTo(midX + 6.5, boxY + boxH - 0.5);
+    ctx.moveTo(midX - 5.5, boxY + boxH - 0.5);
+    ctx.lineTo(midX, boxY + boxH + 7.5);
+    ctx.lineTo(midX + 5.5, boxY + boxH - 0.5);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = rimGrad;
-    ctx.lineWidth = overview ? 1.7 : 1.45;
+    ctx.lineWidth = overview ? 1.5 : 1.25;
     ctx.beginPath();
-    ctx.moveTo(midX - 6.5, boxY + boxH);
-    ctx.lineTo(midX, boxY + boxH + 8.5);
-    ctx.lineTo(midX + 6.5, boxY + boxH);
+    ctx.moveTo(midX - 5.5, boxY + boxH);
+    ctx.lineTo(midX, boxY + boxH + 7.5);
+    ctx.lineTo(midX + 5.5, boxY + boxH);
     ctx.stroke();
 
-    // Circular gilded category medallion kept completely outside stretchX/stretchY bands
+    // Circular category badge kept outside stretchX/stretchY bands
     const medX = 16;
     const medY = boxY + boxH / 2;
     ctx.beginPath();
-    ctx.arc(medX, medY, 8.6, 0, Math.PI * 2);
+    ctx.arc(medX, medY, 8.2, 0, Math.PI * 2);
     ctx.fillStyle = PLACE_COLORS[kind];
     ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = overview ? '#f5dc96' : '#d2bf8f';
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = overview ? '#dce3ea' : '#9aa4b0';
     ctx.stroke();
     drawCategoryGlyph(ctx, kind, medX, medY);
 
     return ctx.getImageData(0, 0, canvas.width, canvas.height);
   }
 
-  // Highway shields & Metro line badges with crisp beveled sheen
+  // Highway shields & Metro line badges
   const baseColor = id === 'highway-shield'
-    ? '#235182'
+    ? '#252c34'
     : METRO_COLORS[id.slice(-2) as keyof typeof METRO_COLORS];
   const grad = ctx.createLinearGradient(0, 1, 0, 31);
   grad.addColorStop(0, baseColor);
-  grad.addColorStop(1, '#14202b');
+  grad.addColorStop(1, '#12161b');
 
   ctx.fillStyle = baseColor;
   ctx.beginPath();
-  ctx.roundRect(1.5, 1.5, canvas.width - 3, 29, 7);
+  ctx.roundRect(1.5, 1.5, canvas.width - 3, 29, 4);
   ctx.fill();
 
   ctx.fillStyle = grad;
   ctx.globalAlpha = 0.28;
   ctx.beginPath();
-  ctx.roundRect(1.5, 1.5, canvas.width - 3, 29, 7);
+  ctx.roundRect(1.5, 1.5, canvas.width - 3, 29, 4);
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  ctx.strokeStyle = id === 'highway-shield' ? '#e5ca87' : '#f7f1de';
+  ctx.strokeStyle = id === 'highway-shield' ? '#ebd798' : '#e4e9ef';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect(1.5, 1.5, canvas.width - 3, 29, 7);
+  ctx.roundRect(1.5, 1.5, canvas.width - 3, 29, 4);
   ctx.stroke();
 
   return ctx.getImageData(0, 0, canvas.width, canvas.height);

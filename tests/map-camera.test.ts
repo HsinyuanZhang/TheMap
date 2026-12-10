@@ -97,12 +97,12 @@ test('point and geometry focuses zoom in when needed and do not zoom out from a 
 test('3D camera uses the low-zoom tower preset and preserves close-view bearing', () => {
   assert.deepEqual(initialMapCamera, { pitch: 0, bearing: 0 });
   assert.deepEqual(threeDimensionalView(10, [-149.8, 40.2], 0, [-149.7, 40.3]), {
-    preset: true, center: [-149.7, 40.3], zoom: 15, pitch: 72, bearing: -18,
+    preset: true, center: [-149.7, 40.3], zoom: 14.6, pitch: 65, bearing: -18,
   });
   assert.deepEqual(threeDimensionalView(15, [-149.8, 40.2], 24), {
-    preset: false, center: [-149.8, 40.2], zoom: 15, pitch: 60, bearing: 24,
+    preset: false, center: [-149.8, 40.2], zoom: 15, pitch: 55, bearing: 24,
   });
-  assert.deepEqual(mapCameraLimits, { minZoom: 7.2, maxZoom: 18, maxPitch: 80, defaultPitch: 60 });
+  assert.deepEqual(mapCameraLimits, { minZoom: 8.4, maxZoom: 15.5, maxPitch: 75, defaultPitch: 55 });
 });
 
 test('district data refits only while the camera remains in the initial overview', () => {
