@@ -32,21 +32,45 @@ function metroCurve(controls: readonly XY[], routeTangents: ReadonlyMap<string, 
 }
 
 export function regionalArterials(): RoadDefinition[] {
-  const paths: Ring[] = [
-    [[4, 8], [5.5, 11], [8, 19], [11, 25]],
-    [[8, 13], [12, 13.8], [17, 15.7], [22, 18]],
-    [[8, 21], [11, 23], [15, 23], [22, 21], [27.8, 16]],
-    [[4, 13], [3, 19], [4.5, 24], [11, 25]],
-    [[4, 8], [11, 10.5], [17, 12], [22, 13]],
-    [[8, 21], [12.5, 19], [18, 18], [22, 18]],
-    [[11, 25], [16, 24], [21, 23], [22, 21]],
-    [[8, 13], [9.5, 8], [12, 5], [18.5, 2.2]],
-    [[22, 21], [21, 17], [22, 13]],
-    [[22, 13], [21, 10.5], [21, 6], [26.5, 2.2]],
+  const arterials: ReadonlyArray<{ id: string; name: string; width?: number; path: Ring }> = [
+    { id: 'radial-1', name: '圣日尔曼西大道', path: [[4, 8], [5.5, 11], [8, 19], [11, 25]] },
+    { id: 'radial-2', name: '集市中路', path: [[8, 13], [12, 13.8], [17, 15.7], [22, 18]] },
+    { id: 'radial-3', name: '北环干线', width: 0.028, path: [[8, 21], [11, 23], [15, 23], [22, 21], [27.8, 16]] },
+    { id: 'radial-4', name: '西岸大道', path: [[4, 13], [3, 19], [4.5, 24], [11, 25]] },
+    { id: 'radial-5', name: '中城东延线', width: 0.026, path: [[4, 8], [11, 10.5], [17, 12], [22, 13]] },
+    { id: 'radial-6', name: '上城东大道', path: [[8, 21], [12.5, 19], [18, 18], [22, 18]] },
+    { id: 'radial-7', name: '布鲁克林北环', path: [[11, 25], [16, 24], [21, 23], [22, 21]] },
+    { id: 'radial-8', name: '中央斜街', path: [[8, 13], [9.5, 8], [12, 5], [18.5, 2.2]] },
+    { id: 'radial-9', name: '哈林纵贯线', path: [[22, 21], [21, 17], [22, 13]] },
+    { id: 'radial-10', name: '东岸南延线', path: [[22, 13], [21, 10.5], [21, 6], [26.5, 2.2]] },
+    { id: 'market-spine', name: '集市大道', width: 0.028, path: [[12, 5], [13.2, 9.2], [13.2, 12.8], [13.4, 16.8], [12.5, 19], [11, 23]] },
+    { id: 'market-cross', name: '拱廊横街', width: 0.026, path: [[4, 13], [8, 13], [13.2, 12.8], [17.5, 13], [22, 13]] },
+    { id: 'market-north', name: '集市北路', path: [[5.5, 11], [9, 15.2], [13.4, 16.8], [18, 18]] },
+    { id: 'central-boulevard', name: '中央大道', width: 0.026, path: [[9, 2.35], [11.5, 5.2], [14.5, 7.8], [17, 12]] },
+    { id: 'central-coast-link', name: '海峡中路', path: [[7.7, 3.465], [10.5, 3.5], [13.5, 3.3], [18.5, 2.2]] },
+    { id: 'st-germain-west', name: '西海滨大道', path: [[4, 8], [2.2, 11], [1.8, 15], [3, 19]] },
+    { id: 'uptown-mid', name: '市政大道', width: 0.026, path: [[3, 19], [6, 20.4], [8, 21], [10.5, 21.8], [15, 23]] },
+    { id: 'uptown-north', name: '上城北路', path: [[4.5, 24], [7.8, 24.4], [11, 25]] },
+    { id: 'fleet-port-drive', name: '舰队港大道', path: [[4.5, 24], [6.5, 26.8], [9.8, 28], [13, 28]] },
+    { id: 'harlem-brooklyn-west', name: '布鲁克林西大道', width: 0.026, path: [[17, 12], [17.8, 15.5], [18, 18], [18.5, 21.2], [16, 24]] },
+    { id: 'richmond-avenue', name: 'Richmond 大道', width: 0.028, path: [[22, 18], [24.2, 19.6], [25.2, 21.4], [24.8, 24.0], [21, 23]] },
+    { id: 'richmond-east-ring', name: 'Richmond 东环路', path: [[27.8, 16], [27.0, 19.2], [26.8, 22.4], [24.8, 24.0]] },
+    { id: 'richmond-harlem-link', name: '机场北联络道', path: [[22, 13], [23.8, 15.2], [25.5, 17.5], [27.0, 19.2]] },
+    { id: 'harlem-south-ring', name: '哈林南环路', path: [[17, 12], [19.5, 10.2], [23.5, 9.8], [27.2, 9.6], [30, 9]] },
   ];
-  const definitions = paths.map((coordinates, index): RoadDefinition => ({ id: `radial-${index + 1}`, name: '', roadClass: 'arterial', width: 0.024, coordinates: smoothSpline(coordinates) }));
-  definitions.push({ id: 'airport-access', name: '', roadClass: 'local', width: 0.022,
-    coordinates: smoothSpline([[22, 13], [23, 12.8], airportPosition(-1.3, -0.3), airportPosition(-0.75, -0.3)]) });
+  const definitions = arterials.map(({ id, name, width = 0.024, path }): RoadDefinition => ({
+    id, name, roadClass: 'arterial', width, coordinates: smoothSpline(path),
+  }));
+  const locals: ReadonlyArray<{ id: string; path: Ring }> = [
+    { id: 'airport-access', path: [[22, 13], [23, 12.8], airportPosition(-1.3, -0.3), airportPosition(-0.75, -0.3)] },
+    { id: 'market-ring-south', path: [[9.5, 8], [11.8, 9.8], [13.2, 10.6], [15.5, 10.8], [17, 12]] },
+    { id: 'richmond-garden-link', path: [[22, 21], [23.8, 21.3], [25.2, 21.4], [26.8, 22.4]] },
+    { id: 'brooklyn-mid-street', path: [[18.5, 21.2], [20.2, 21.1], [22, 21]] },
+    { id: 'st-germain-cross', path: [[2.2, 11], [5.5, 11], [8, 13]] },
+  ];
+  for (const { id, path } of locals) {
+    definitions.push({ id, name: '', roadClass: 'local', width: 0.02, coordinates: smoothSpline(path) });
+  }
   return definitions;
 }
 

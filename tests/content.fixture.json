@@ -32,6 +32,10 @@
     "library": { "name": "图书馆", "type": "地标", "district": "上城区", "body": "上城区的图书馆。" },
     "north-checkpoint": { "name": "北部口岸", "type": "口岸", "district": "北部边境", "body": "通往奥斯曼的边境口岸。边境管控严格，由联邦警察负责，走私时有发生。" },
     "central": { "name": "中央区", "type": "城区", "district": "—", "body": "位于曼哈顿区、圣日尔曼区和比弗利区之间的城区。" },
+    "the-market": { "name": "The Market", "type": "城区", "district": "—", "body": "位于圣日尔曼区东侧、串联曼哈顿区与中央区的密集老城商业区，以批发集市、拱廊商街和中层商住街区闻名。" },
+    "richmond": { "name": "Richmond", "type": "城区", "district": "—", "body": "位于布鲁克林区东北侧、紧邻保留地绿带的低密居住与花园社区，街道舒展，分布着公园与社区广场。" },
+    "grand-market": { "name": "中心集市广场", "type": "地标", "district": "The Market", "body": "The Market 的核心交易广场与旧拱廊集市大厅，是城中主干道交汇处的商业枢纽。" },
+    "richmond-gardens": { "name": "Richmond 花园广场", "type": "地标", "district": "Richmond", "body": "Richmond 社区中心的林荫花园与公共广场，连接东北环线与保留地绿带。" },
     "airport": { "name": "机场", "type": "交通", "district": "哈林区", "body": "位于哈林区东部的机场。" }
   }
 }

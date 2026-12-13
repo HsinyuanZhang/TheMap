@@ -190,7 +190,7 @@ export class AlmanacModal {
       this.body.append(grid);
     };
 
-    appendGroup('摩纳哥九个城区', districts);
+    appendGroup('摩纳哥十一个城区', districts);
     if (neighbors.length) appendGroup('周边邻区', neighbors);
   }
 

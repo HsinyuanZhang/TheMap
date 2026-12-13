@@ -230,12 +230,15 @@ export class WorldModel {
     else if (district === 'beverly') surface = 'lowdensity';
     else if (district === 'fleet-port') surface = 'military';
     else if (district === 'central') surface = Math.hypot(x - centralTerrain.core[0], y - centralTerrain.core[1]) < centralTerrain.coreRadiusKm ? 'highrise' : 'midrise';
+    else if (district === 'the-market') surface = Math.hypot(x - 13.2, y - 12.8) < 1.35 ? 'highrise' : 'midrise';
+    else if (district === 'richmond') surface = q.id < 0.35 ? 'lowdensity' : 'lowrise';
     else if (block && ['highrise', 'midrise', 'lowrise'].includes(String(block.properties.type))) surface = block.properties.type as Surface;
     else if (['uptown', 'brooklyn'].includes(district)) surface = q.id < 0.2 && district === 'brooklyn' ? 'midrise' : district === 'uptown' ? 'midrise' : 'lowrise';
-    if (['midrise', 'lowrise'].includes(surface) && district !== 'manhattan') {
+    if (['midrise', 'lowrise', 'lowdensity'].includes(surface) && district !== 'manhattan' && district !== 'beverly') {
       const u = (x * Math.cos(q.angle) + y * Math.sin(q.angle)) / 0.23;
       const v = (-x * Math.sin(q.angle) + y * Math.cos(q.angle)) / 0.18;
-      if (worldHash(Math.floor(u), Math.floor(v), Math.floor(q.id * 1000)) < 0.08 && Math.hypot((u - Math.floor(u) - 0.5) / 0.43, (v - Math.floor(v) - 0.5) / 0.4) < 1) surface = 'park';
+      const parkChance = district === 'richmond' ? 0.16 : 0.08;
+      if (worldHash(Math.floor(u), Math.floor(v), Math.floor(q.id * 1000)) < parkChance && Math.hypot((u - Math.floor(u) - 0.5) / 0.43, (v - Math.floor(v) - 0.5) / 0.4) < 1) surface = 'park';
     }
     return { district, surface, elevation, angle: q.angle, quarter: q.id, quarterEdge: q.edge,
       tone: field.tone, field: field.id, fieldEdge: field.edge,

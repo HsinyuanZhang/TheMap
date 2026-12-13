@@ -102,17 +102,22 @@ const manhattanSouthEast = coast9ToManhattanPoint[coast9ToManhattanPoint.length 
 
 const manhattanStGermain = curvedBoundary(west9 as GeometryXY, [9, 9], 0.22, 0.4, 6);
 const stGermainSouth = windingBoundary([9, 9], [16, 9], 0.65, 2.1);
-const [stGermainCentral, stGermainBeverly] = splitPathAtX(stGermainSouth, 15);
-const centralNorthEast = stGermainCentral.at(-1)!;
+const [stGermainSouthWest, stGermainSouthEast] = splitPathAtX(stGermainSouth, 10.5);
+const [marketCentral, marketBeverly] = splitPathAtX(stGermainSouthEast, 15);
+const stGermainCentral = stGermainSouthWest;
+const centralNorthEast = marketCentral.at(-1)!;
 const centralCoastPoint = coast9To28.reduce((nearest, point) => Math.abs(point[0] - 15) < Math.abs(nearest[0] - 15) ? point : nearest);
 const centralCoastIndex = coast9To28.indexOf(centralCoastPoint);
 const centralBeverly = windingBoundary(centralCoastPoint, centralNorthEast, 0.7, 0.7);
-const stGermainHarlem = windingBoundary([16, 9], [16, 17], 0.65, 0.7);
-const stGermainUptown = windingBoundary(west17 as GeometryXY, [16, 17], 0.75, 1.1);
+const marketHarlem = windingBoundary([16, 9], [16, 17], 0.65, 0.7);
+const stGermainUptownFull = windingBoundary(west17 as GeometryXY, [16, 17], 0.75, 1.1);
+const [stGermainUptown, marketUptown] = splitPathAtX(stGermainUptownFull, 10.5);
+const stGermainMarket = windingBoundary(stGermainCentral.at(-1)! as GeometryXY, stGermainUptown.at(-1)! as GeometryXY, 0.55, 1.3);
 const uptownBrooklyn = windingBoundary([16, 17], [16, 25], 0.65, 1.9);
 const uptownFleetPort = windingBoundary(west25 as GeometryXY, [13, 25], 0.65, 2.5, curvedBoundary(west25 as GeometryXY, [13, 25], 0.2, 2.5));
 const uptownReserve = windingBoundary([13, 25], [16, 25], 0.25, 0.4);
-const brooklynReserve = windingBoundary([16, 25], [28, 25], 0.7, -2.2);
+const brooklynReserveFull = windingBoundary([16, 25], [28, 25], 0.7, -2.2);
+const [brooklynReserve, richmondReserve] = splitPathAtX(brooklynReserveFull, 22.8);
 const fleetPortReserve = windingBoundary([13, 25], [13, 34], 0.65, 0.5, curvedBoundary([13, 25], [13, 34], 0.16, 0.5, 6));
 const manhattanBeverly = curvedBoundary(manhattanSouthEast as GeometryXY, [9, 9], 0.16, 1.5, 6);
 const fleetPortNorth = curvedBoundary([0.4, 34], [13, 34], 0.1, 2.6, 6);
@@ -123,7 +128,9 @@ const [eastCoastTo17, eastUpper] = splitPathAtY(reserveEastRaw, 17);
 const [eastLower, eastMiddle] = splitPathAtY(eastCoastTo17, 9);
 const reserveEastBoundary = stitchPaths(eastLower, eastMiddle, eastUpper);
 const beverlyHarlem = windingBoundary([16, 9], eastLower.at(-1)! as GeometryXY, 0.4, 0.9);
-const harlemBrooklyn = windingBoundary([16, 17], eastMiddle.at(-1)! as GeometryXY, 0.75, 0.9);
+const harlemBrooklynFull = windingBoundary([16, 17], eastMiddle.at(-1)! as GeometryXY, 0.75, 0.9);
+const [harlemBrooklyn, harlemRichmond] = splitPathAtX(harlemBrooklynFull, 23.0);
+const brooklynRichmond = windingBoundary(harlemBrooklyn.at(-1)! as GeometryXY, brooklynReserve.at(-1)! as GeometryXY, 0.5, -1.2);
 const ottomanWestCoast = chaikinOpen([[0.4, 34], [-0.5, 35.1], [-1.4, 36.2], [-2, 37]], 3);
 const eastRegionSouthCoast = chaikinOpen([[36, 0.2], [39, 0.05], [42, -0.4], [45, -0.5], [47, 1]], 3);
 
@@ -136,27 +143,35 @@ const beverlyRing = closeRing(stitchPaths(
   coast9To28.slice(centralCoastIndex),
   eastLower,
   reversePath(beverlyHarlem),
-  reversePath(stGermainBeverly),
+  reversePath(marketBeverly),
   reversePath(centralBeverly),
 ));
 const centralRing = closeRing(stitchPaths(coast9To28.slice(0, centralCoastIndex + 1), centralBeverly,
-  reversePath(stGermainCentral), reversePath(manhattanBeverly)));
+  reversePath(marketCentral), reversePath(stGermainCentral), reversePath(manhattanBeverly)));
 const stGermainRing = closeRing(stitchPaths(
   manhattanStGermain,
   stGermainCentral,
-  stGermainBeverly,
-  stGermainHarlem,
+  stGermainMarket,
   reversePath(stGermainUptown),
   reversePath(coast9To17),
+));
+const theMarketRing = closeRing(stitchPaths(
+  marketCentral,
+  marketBeverly,
+  marketHarlem,
+  reversePath(marketUptown),
+  reversePath(stGermainMarket),
 ));
 const harlemRing = closeRing(stitchPaths(
   beverlyHarlem,
   eastMiddle,
+  reversePath(harlemRichmond),
   reversePath(harlemBrooklyn),
-  reversePath(stGermainHarlem),
+  reversePath(marketHarlem),
 ));
 const uptownRing = closeRing(stitchPaths(
   stGermainUptown,
+  marketUptown,
   uptownBrooklyn,
   reversePath(uptownReserve),
   reversePath(uptownFleetPort),
@@ -164,9 +179,15 @@ const uptownRing = closeRing(stitchPaths(
 ));
 const brooklynRing = closeRing(stitchPaths(
   harlemBrooklyn,
-  eastUpper,
+  brooklynRichmond,
   reversePath(brooklynReserve),
   reversePath(uptownBrooklyn),
+));
+const richmondRing = closeRing(stitchPaths(
+  harlemRichmond,
+  eastUpper,
+  reversePath(richmondReserve),
+  reversePath(brooklynRichmond),
 ));
 const fleetPortRing = closeRing(stitchPaths(
   uptownFleetPort,
@@ -177,6 +198,7 @@ const fleetPortRing = closeRing(stitchPaths(
 const reserveRing = closeRing(stitchPaths(
   uptownReserve,
   brooklynReserve,
+  richmondReserve,
   reversePath(reserveEastBoundary),
   coast28ToEast,
   [[36, 0.2], [36, 34]],
@@ -189,9 +211,11 @@ export const districts: readonly DistrictDefinition[] = [
   { id: "central", name: "中央区", kind: "urban", ring: centralRing },
   { id: "beverly", name: "比弗利区", kind: "urban", ring: beverlyRing },
   { id: "st-germain", name: "圣日尔曼区", kind: "urban", ring: stGermainRing },
+  { id: "the-market", name: "The Market", kind: "urban", ring: theMarketRing },
   { id: "harlem", name: "哈林区", kind: "urban", ring: harlemRing },
   { id: "uptown", name: "上城区", kind: "urban", ring: uptownRing },
   { id: "brooklyn", name: "布鲁克林区", kind: "urban", ring: brooklynRing },
+  { id: "richmond", name: "Richmond", kind: "urban", ring: richmondRing },
   { id: "fleet-port", name: "舰队港", kind: "military", ring: fleetPortRing },
   { id: "reserve", name: "保留地", kind: "reserve", ring: reserveRing },
 ];
@@ -271,6 +295,8 @@ export const points: readonly PointDefinition[] = [
   { id: "city-hall", name: "市政府", category: "地标", district: "上城区", position: [7.1, 20.4] },
   { id: "hospital", name: "大医院", category: "地标", district: "上城区", position: [10.1, 21.8] },
   { id: "library", name: "图书馆", category: "地标", district: "上城区", position: [12.6, 20.2] },
+  { id: "grand-market", name: "中心集市广场", category: "地标", district: "The Market", position: [13.2, 12.8] },
+  { id: "richmond-gardens", name: "Richmond 花园广场", category: "地标", district: "Richmond", position: [25.2, 21.4] },
   { id: "north-checkpoint", name: "北部口岸", category: "口岸", district: "北部边境", position: [13, 34] },
 ];
 
@@ -367,10 +393,12 @@ export const roads: readonly RoadDefinition[] = [
 
 export const regionalDistrictBounds = {
   "beverly": [15, 0, 28, 9],
-  "st-germain": [0, 9, 16, 17],
+  "st-germain": [0, 9, 10.5, 17],
+  "the-market": [10.5, 9, 16, 17],
   "harlem": [16, 9, 28, 17],
   "uptown": [0, 17, 16, 25],
-  "brooklyn": [16, 17, 28, 25],
+  "brooklyn": [16, 17, 23, 25],
+  "richmond": [23, 17, 28, 25],
 } as const;
 
 export const generatedBoundaries: readonly BoundaryDefinition[] = [
@@ -378,12 +406,15 @@ export const generatedBoundaries: readonly BoundaryDefinition[] = [
   { id: "north-border", kind: "north-border", coordinates: northernBorder },
   { id: "reserve-city-uptown", kind: "reserve-city", coordinates: uptownReserve },
   { id: "reserve-city-brooklyn", kind: "reserve-city", coordinates: brooklynReserve },
+  { id: "reserve-city-richmond", kind: "reserve-city", coordinates: richmondReserve },
   { id: "reserve-city-east", kind: "reserve-city", coordinates: reserveEastBoundary },
 ];
 
 export const districtLabelPositions: Readonly<Record<string, readonly XY[]>> = {
   reserve: [[22, 29.5], [32, 14]],
   uptown: [[4, 23]],
+  "the-market": [[13.2, 13.4]],
+  richmond: [[25.4, 21.6]],
 };
 
 export const reserveTownCenters: readonly { id: string; position: XY }[] = [
@@ -418,19 +449,26 @@ export const internalBoundaries = [
   { id: "manhattan-st-germain", coordinates: manhattanStGermain },
   { id: "manhattan-central", coordinates: manhattanBeverly },
   { id: "st-germain-central", coordinates: stGermainCentral },
+  { id: "market-central", coordinates: marketCentral },
   { id: "central-beverly", coordinates: centralBeverly },
-  { id: "st-germain-beverly", coordinates: stGermainBeverly },
+  { id: "market-beverly", coordinates: marketBeverly },
+  { id: "st-germain-market", coordinates: stGermainMarket },
   { id: "beverly-harlem", coordinates: beverlyHarlem },
-  { id: "st-germain-harlem", coordinates: stGermainHarlem },
+  { id: "market-harlem", coordinates: marketHarlem },
   { id: "st-germain-uptown", coordinates: stGermainUptown },
+  { id: "market-uptown", coordinates: marketUptown },
   { id: "harlem-brooklyn", coordinates: harlemBrooklyn },
+  { id: "harlem-richmond", coordinates: harlemRichmond },
+  { id: "brooklyn-richmond", coordinates: brooklynRichmond },
   { id: "uptown-brooklyn", coordinates: uptownBrooklyn },
   { id: "uptown-fleet-port", coordinates: uptownFleetPort },
   { id: "uptown-reserve", coordinates: uptownReserve },
   { id: "brooklyn-reserve", coordinates: brooklynReserve },
+  { id: "richmond-reserve", coordinates: richmondReserve },
   { id: "fleet-port-reserve", coordinates: fleetPortReserve },
   { id: "reserve-city-uptown", coordinates: uptownReserve },
   { id: "reserve-city-brooklyn", coordinates: brooklynReserve },
+  { id: "reserve-city-richmond", coordinates: richmondReserve },
   { id: "reserve-city-east", coordinates: reserveEastBoundary },
 ] as const;
 

@@ -10,7 +10,7 @@ test('four contiguous LOD tiers use the Phase 4 vector thresholds', () => {
   assert.equal(tiers.length, 4);
   for (let index = 1; index < tiers.length; index += 1) assert.equal(tiers[index - 1]!.max, tiers[index]!.min);
   assert.equal(MAP_ZOOM.woods, 8.5);
-  assert.equal(MAP_ZOOM.contours, 13);
+  assert.equal(MAP_ZOOM.contours, 11.5);
   assert.equal(MAP_ZOOM.flat, 13.5);
   assert.equal(MAP_ZOOM.flatFull, 13.8);
   const style = createMapStyle('/', emptyMapDatasets());

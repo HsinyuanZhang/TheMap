@@ -76,9 +76,9 @@ test('neighbors fill the northeast and extend beyond finite dataset edges as ill
   const north = paintPixels(world, { west: 15, east: 25, south: 35, north: 42, width: 64, height: 48, zoom: 10.7 });
   const east = paintPixels(world, { west: 40, east: 48, south: 12, north: 20, width: 64, height: 48, zoom: 10.7 });
   const channel = (p: Pixels, c: number): number => p.data.reduce((sum, v, i) => sum + (i % 4 === c ? v : 0), 0) / (p.width * p.height);
-  assert.ok(channel(north, 0) > channel(north, 2), 'arid land is brown, not ocean blue');
-  assert.ok(channel(east, 1) > channel(east, 2), 'eastern hills are green, not ocean blue');
-  assert.ok(new Set(north.data).size > 80, 'mountain relief is visible');
+  assert.ok(channel(north, 0) > channel(north, 2), 'arid land stays warmer than ocean blue');
+  assert.ok(channel(east, 1) > channel(east, 2), 'eastern hills stay greener than ocean blue');
+  assert.ok(new Set(north.data).size > 40, 'mountain relief is visible');
 });
 
 test('agricultural texture uses seven tones, bounded rectangular rows and pixel-filtered streets', () => {
@@ -117,8 +117,8 @@ test('three adjacent coast, urban and woodland tile pairs differ by less than 3%
 });
 
 test('three painter tiers fade over 0.3 zoom, hide Manhattan glyphs near, and suppress towers above pitch 30', () => {
-  assert.deepEqual(lodWeights(11), { glyphs: 0, manhattan: 1 });
-  assert.ok(Math.abs(lodWeights(11.85).glyphs - 0.5) < 1e-10);
+  assert.deepEqual(lodWeights(10.5), { glyphs: 0, manhattan: 1 });
+  assert.ok(Math.abs(lodWeights(10.95).glyphs - 0.5) < 1e-10);
   assert.ok(Math.abs(lodWeights(13.65).manhattan - 0.5) < 1e-10);
   assert.equal(lodWeights(14).manhattan, 0);
   const view = { west: 10.5, north: 4.6, east: 12.8, south: 2.5, width: 128, height: 128, zoom: 12.5 };

@@ -27,6 +27,14 @@ import { downloadAtlasPoster } from './poster-export';
 import { UI_ICONS } from './ui-icons';
 import { ModalFocus } from './modal-focus';
 import { consumeSearchEscape, districtName, ignoreMapShortcut } from './atlas-ui';
+import {
+  formatHashState,
+  loadPersistedUiState,
+  parseHashState,
+  savePersistedUiState,
+  type CameraSnapshot,
+} from './view-state';
+import type { LayerGroup } from './map-layer-groups';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -62,6 +70,7 @@ const toastElement = element<HTMLDivElement>('toast');
 const searchInput = element<HTMLInputElement>('search-input');
 const searchResults = element<HTMLDivElement>('search-results');
 const lensButtonsContainer = element<HTMLDivElement>('lens-buttons');
+const mapLegend = element<HTMLDetailsElement>('map-legend');
 const legendSummary = element<HTMLElement>('map-legend-summary');
 const legendDesc = element<HTMLParagraphElement>('lens-legend-desc');
 const legendInteractive = element<HTMLDivElement>('lens-legend-interactive');
@@ -238,7 +247,27 @@ function renderLensDock(): void {
   }
 }
 
-function setLens(lensId: MapLensId): void {
+function currentLayerVisibility(): Record<LayerGroup, boolean> {
+  const result: Record<LayerGroup, boolean> = { metro: true, roads: true, buildings: true, places: true };
+  for (const checkbox of document.querySelectorAll<HTMLInputElement>('[data-layer-toggle]')) {
+    const group = checkbox.dataset.layerToggle;
+    if (group === 'metro' || group === 'roads' || group === 'buildings' || group === 'places') {
+      result[group] = checkbox.checked;
+    }
+  }
+  return result;
+}
+
+function persistUiState(): void {
+  savePersistedUiState({
+    lens: activeLens,
+    layers: currentLayerVisibility(),
+    allBuildings: allBuildings3d.checked,
+    legendOpen: mapLegend.open,
+  });
+}
+
+function setLens(lensId: MapLensId, notify = true): void {
   activeLens = lensId;
   if (lensId !== 'buildings') activeHeightBand = undefined;
   if (lensId === 'transit') {
@@ -260,8 +289,11 @@ function setLens(lensId: MapLensId): void {
   mapController?.setLens(lensId);
   renderLensDock();
   renderLegendForLens();
-  const def = getLensDefinition(lensId);
-  showToast(`已切换至「${def.label}」视图`);
+  persistUiState();
+  if (notify) {
+    const def = getLensDefinition(lensId);
+    showToast(`已切换至「${def.label}」视图`);
+  }
 }
 
 function showDataNotice(failed: DatasetName[]): void {
@@ -340,9 +372,19 @@ function showPlace(id: string): boolean {
 }
 
 function pushLocation(id: string): void {
-  const hash = `#place=${encodeURIComponent(id)}`;
+  const camera = mapController && !mapController.isInOverview() ? mapController.getCamera() : undefined;
+  const hash = formatHashState({ place: id, camera });
   if (location.hash !== hash) {
     history.pushState({ place: id }, '', `${location.pathname}${location.search}${hash}`);
+  }
+  lastHandledHash = location.hash;
+}
+
+function replaceCameraHash(camera: CameraSnapshot | undefined): void {
+  const { place } = parseHashState(location.hash);
+  const hash = formatHashState({ place, camera });
+  if (location.hash !== hash) {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
   }
   lastHandledHash = location.hash;
 }
@@ -355,12 +397,12 @@ function openSelection(selection: MapSelection, updateHistory: boolean): void {
   mapController?.focus(selection);
 }
 
-function locationIdFromHash(): string | undefined {
-  return new URLSearchParams(location.hash.replace(/^#/, '')).get('place') ?? undefined;
-}
-
 function syncFromLocation(initial = false): void {
-  const id = locationIdFromHash();
+  const { place: id, camera } = parseHashState(location.hash);
+  if (camera) {
+    mapController?.restoreCamera(camera);
+    updateViewToggleButton(camera.pitch >= 10);
+  }
   if (!id) {
     placePanel.hide();
     mapController?.setSelectedId(undefined);
@@ -371,10 +413,10 @@ function syncFromLocation(initial = false): void {
   }
   if (getPlace(id)) {
     showPlace(id);
-    mapController?.focusPlace(id, initial);
+    if (!camera) mapController?.focusPlace(id, initial);
   } else if (stationProperties(id)) {
     showStation(id);
-    mapController?.focusStation(id, initial);
+    if (!camera) mapController?.focusStation(id, initial);
   } else {
     placePanel.hide();
     mapController?.setSelectedId(undefined);
@@ -382,9 +424,11 @@ function syncFromLocation(initial = false): void {
   }
 }
 
-function closePanel(): void {
-  if (location.hash) {
-    history.pushState({}, '', `${location.pathname}${location.search}`);
+function closePanel(clearCamera = false): void {
+  const camera = !clearCamera && mapController && !mapController.isInOverview() ? mapController.getCamera() : undefined;
+  const hash = formatHashState({ camera });
+  if (location.hash !== hash) {
+    history.pushState({}, '', `${location.pathname}${location.search}${hash}`);
     lastHandledHash = location.hash;
   }
   placePanel.hide();
@@ -587,6 +631,17 @@ async function exportPoster(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  const persisted = loadPersistedUiState();
+  activeLens = persisted.lens;
+  for (const checkbox of document.querySelectorAll<HTMLInputElement>('[data-layer-toggle]')) {
+    const group = checkbox.dataset.layerToggle;
+    if (group === 'metro' || group === 'roads' || group === 'buildings' || group === 'places') {
+      checkbox.checked = persisted.layers[group];
+    }
+  }
+  allBuildings3d.checked = persisted.allBuildings;
+  mapLegend.open = persisted.legendOpen;
+
   hydrateStaticIcons();
   renderStandardLegendItems();
   renderLensDock();
@@ -620,23 +675,31 @@ async function start(): Promise<void> {
       checkbox.addEventListener('change', () => {
         mapController?.setLayerVisible(group, checkbox.checked);
         updateLayersToggleLabel();
+        persistUiState();
       });
     }
+    mapController.setShowAllBuildings(allBuildings3d.checked);
     allBuildings3d.addEventListener('change', () => {
       mapController?.setShowAllBuildings(allBuildings3d.checked);
       updateLayersToggleLabel();
+      persistUiState();
     });
+    mapLegend.addEventListener('toggle', () => persistUiState());
+    if (activeLens !== 'standard') mapController.setLens(activeLens);
+
     element<HTMLButtonElement>('zoom-in').addEventListener('click', () => mapController?.zoomBy(1));
     element<HTMLButtonElement>('zoom-out').addEventListener('click', () => mapController?.zoomBy(-1));
     northButton.addEventListener('click', () => mapController?.resetNorth());
     resetOverviewButton.addEventListener('click', () => {
-      closePanel();
+      closePanel(true);
       mapController?.resetOverview();
+      replaceCameraHash(undefined);
     });
     brandHome.addEventListener('click', (event) => {
       event.preventDefault();
-      closePanel();
+      closePanel(true);
       mapController?.resetOverview();
+      replaceCameraHash(undefined);
     });
     viewToggle.addEventListener('click', () => {
       const enabled = viewToggle.getAttribute('aria-pressed') !== 'true';
@@ -649,6 +712,10 @@ async function start(): Promise<void> {
     });
     await mapController.ready;
     syncFromLocation(true);
+    mapController.map.on('moveend', () => {
+      if (!mapController) return;
+      replaceCameraHash(mapController.isInOverview() ? undefined : mapController.getCamera());
+    });
   } catch {
     showMapError();
   }
@@ -784,8 +851,9 @@ window.addEventListener('keydown', (event) => {
     updateViewToggleButton(enabled);
   } else if (event.key === 'r' || event.key === 'R') {
     event.preventDefault();
-    closePanel();
+    closePanel(true);
     mapController?.resetOverview();
+    replaceCameraHash(undefined);
   } else if (event.key === '+' || event.key === '=') {
     event.preventDefault();
     mapController?.zoomBy(0.8);
