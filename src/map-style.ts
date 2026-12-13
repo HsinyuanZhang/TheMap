@@ -167,8 +167,9 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       paint: {
         'fill-color': ['match', ['get', 'id'],
           'manhattan', '#d49a57', 'central', '#789bb8', 'beverly', '#7ea670',
-          'st-germain', '#b88392', 'harlem', '#c4a662', 'uptown', '#8f88b8',
-          'brooklyn', '#c77f6b', 'fleet-port', '#6b9496', 'reserve', '#6a8f63',
+          'st-germain', '#b88392', 'the-market', '#c98e5b', 'harlem', '#c4a662',
+          'uptown', '#8f88b8', 'brooklyn', '#c77f6b', 'richmond', '#6fa088',
+          'fleet-port', '#6b9496', 'reserve', '#6a8f63',
           '#9b937a'],
         'fill-opacity': 0,
       },

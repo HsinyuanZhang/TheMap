@@ -112,10 +112,10 @@ test('district data refits only while the camera remains in the initial overview
   assert.equal(shouldFitOverviewForDataset('buildings', true), false);
 });
 
-test('initial overview bounds follow the nine SAR districts, not the neighboring land', async () => {
+test('initial overview bounds follow the eleven SAR districts, not the neighboring land', async () => {
   const districts = JSON.parse(await readFile(new URL('../public/data/districts.geojson', import.meta.url), 'utf8')) as Dataset;
   const land = JSON.parse(await readFile(new URL('../public/data/land.geojson', import.meta.url), 'utf8')) as Dataset;
-  assert.equal(districts.features.length, 9);
+  assert.equal(districts.features.length, 11);
   const bounds = overviewBounds(districts)!;
   const foreignBounds = overviewBounds(land)!;
   assert.ok(foreignBounds[1][1] > bounds[1][1] + 0.1);

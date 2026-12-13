@@ -46,7 +46,7 @@ export const MAP_LENSES: readonly MapLensDefinition[] = [
     id: 'districts',
     label: '行政区划',
     shortLabel: '区划',
-    description: '以低调分区色块显示摩纳哥九个行政区与边界，点击区名可直接定位。',
+    description: '以低调分区色块显示摩纳哥十一个行政区与边界，点击区名可直接定位。',
     ramp: 'linear-gradient(90deg, #b88c5c, #6e8ea8, #6e9168, #9c7482, #5e8284)',
   },
 ] as const;
@@ -56,9 +56,11 @@ export const DISTRICT_LENS_COLORS: Readonly<Record<string, { color: string }>> =
   central: { color: '#789bb8' },
   beverly: { color: '#7ea670' },
   'st-germain': { color: '#b88392' },
+  'the-market': { color: '#c98e5b' },
   harlem: { color: '#c4a662' },
   uptown: { color: '#8f88b8' },
   brooklyn: { color: '#c77f6b' },
+  richmond: { color: '#6fa088' },
   'fleet-port': { color: '#6b9496' },
   reserve: { color: '#6a8f63' },
 };

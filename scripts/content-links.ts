@@ -15,7 +15,7 @@ export interface ClickableCollections {
   pois: CollectionLike;
 }
 
-export function collectClickableIds(collections: ClickableCollections): Set<string> {
+export function collectClickableIds(collections: ClickableCollections, storyRoadIds?: ReadonlySet<string>): Set<string> {
   const ids = new Set<string>();
   const addIds = (collection: CollectionLike, include: (properties: Record<string, unknown>) => boolean = () => true) => {
     for (const feature of collection.features) {
@@ -31,7 +31,10 @@ export function collectClickableIds(collections: ClickableCollections): Set<stri
   addIds(collections.pois);
   addIds(collections.buildings, (properties) => typeof properties.name === 'string' && properties.name.length > 0);
   addIds(collections.roads, (properties) => (
-    properties.class === 'arterial' && typeof properties.name === 'string' && properties.name.length > 0
+    properties.class === 'arterial'
+    && typeof properties.name === 'string'
+    && properties.name.length > 0
+    && (!storyRoadIds || storyRoadIds.has(String(properties.id)))
   ));
   return ids;
 }

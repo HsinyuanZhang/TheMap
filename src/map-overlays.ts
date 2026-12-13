@@ -163,7 +163,7 @@ export function labelLayers(): LayerSpecification[] {
   const district = (id: string, filter: ExpressionSpecification, vertical = false, neighbor = false): LayerSpecification => ({
     id, type: 'symbol', source: 'labels', minzoom: 7.2, maxzoom: 13.2, filter,
     layout: { 'text-field': ['get', 'name'], 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['DejaVu Sans', 'Noto Sans CJK SC', 'PingFang SC', 'sans-serif'], 'text-letter-spacing': vertical ? 0 : 0.22, 'text-line-height': 1.28,
-      'text-size': ['interpolate', ['linear'], ['zoom'], 9.2, neighbor ? 13 : 15, 12.9, neighbor ? 24 : 36], 'text-allow-overlap': false, 'text-padding': 4, 'symbol-sort-key': ['get', 'priority'] },
+      'text-size': ['interpolate', ['linear'], ['zoom'], 9.2, neighbor ? 12 : 13, 12.9, neighbor ? 24 : 32], 'text-variable-anchor': vertical ? ['center'] : ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.6, 'text-allow-overlap': false, 'text-padding': 2, 'symbol-sort-key': ['get', 'priority'] },
     paint: { 'text-color': '#e8edf2', 'text-halo-color': '#14191f', 'text-halo-width': 1.8, 'text-halo-blur': 0.5, 'text-opacity': neighbor ? 0.46 : 0.84 },
   });
   const east = ['all', ['==', ['get', 'id'], 'reserve'], ['>', ['get', 'labelX'], 28]];

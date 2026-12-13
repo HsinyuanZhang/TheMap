@@ -25,7 +25,7 @@ type Collection = FeatureCollection<Geometry, Properties>;
 const directory = resolve('public/data');
 const placeDirectory = resolve('content/places');
 const names = ['land', 'districts', 'parks', 'roads', 'metro_lines', 'metro_stations', 'buildings', 'pois', 'blocks', 'trees', 'labels', 'boundaries', 'surface', 'terrain'] as const;
-const expectedDistrictIds = ['manhattan', 'central', 'beverly', 'st-germain', 'harlem', 'uptown', 'brooklyn', 'fleet-port', 'reserve'];
+const expectedDistrictIds = ['manhattan', 'central', 'beverly', 'st-germain', 'the-market', 'harlem', 'uptown', 'brooklyn', 'richmond', 'fleet-port', 'reserve'];
 const geometryByFile = {
   land: 'Polygon',
   districts: 'Polygon',
@@ -308,7 +308,10 @@ for (const feature of roadCollection.features) {
   if (roadClass === 'arterial' && roadName) namedArterials.add(String(feature.properties!.id));
   if (['local', 'hillroad', 'rural'].includes(roadClass)) assert.equal(roadName, '', 'generated local roads must remain unnamed');
 }
-assert.deepEqual([...namedArterials].sort(), ['broadway', 'fifth-avenue', 'promenade', 'queens-road', 'wall-street']);
+for (const id of ['broadway', 'fifth-avenue', 'promenade', 'queens-road', 'wall-street']) {
+  assert.ok(namedArterials.has(id), `${id}: core named arterial missing`);
+}
+assert.ok(namedArterials.size >= 20, 'named regional arterials are required');
 for (const sourceRoad of sourceRoads.filter((road) => road.roadClass === 'arterial' && road.name)) {
   const outputRoad = featureById(roadCollection, sourceRoad.id);
   assert.ok(outputRoad && outputRoad.geometry?.type === 'LineString', `${sourceRoad.id}: named arterial geometry required`);
@@ -552,7 +555,7 @@ for (const feature of districtCollection.features) {
   const id = String(feature.properties?.id);
   const actualKm2 = area(feature as Feature<Polygon, Properties>) / 1_000_000;
   const baseline = areaFixture.districtAreasKm2[id];
-  if (!['central', 'beverly', 'harlem', 'brooklyn', 'reserve'].includes(id)) {
+  if (!['central', 'beverly', 'st-germain', 'the-market', 'harlem', 'brooklyn', 'richmond', 'reserve'].includes(id)) {
     assert.ok(baseline && Math.abs(actualKm2 - baseline) <= baseline * 0.15, id + ': unchanged district area must stay within 15% of Phase 1');
   } else {
     assert.ok(actualKm2 > 0, id + ': Phase 3 district must have positive area');
@@ -561,7 +564,7 @@ for (const feature of districtCollection.features) {
 assertAreaCoverage(districtArea, area(monaco));
 const expectedLabelIds = [...districtIds, ...landCollection.features.filter((item) => item.properties?.kind !== 'monaco').map((item) => String(item.properties?.id)), 'reserve'];
 const labelCollection = datasets.get('labels')!;
-assert.equal(labelCollection.features.length, 12, 'two reserve labels plus one label for each other region are required');
+assert.equal(labelCollection.features.length, 14, 'two reserve labels plus one label for each other region are required');
 assertLabelCoverage(expectedLabelIds, labelCollection.features.map((item) => String(item.properties?.id)));
 assert.equal(labelCollection.features.filter((item) => item.properties?.id === 'reserve').length, 2);
 for (const label of labelCollection.features) {
@@ -1070,6 +1073,7 @@ for (const file of placeFiles) {
   assert.ok(!contentIds.has(document.metadata.id), `duplicate content id ${document.metadata.id}`);
   contentIds.add(document.metadata.id);
 }
+const storyRoadIds = new Set(sourceRoads.filter((road) => road.roadClass === 'arterial' && road.name).map((road) => road.id));
 const clickableIds = collectClickableIds({
   land: landCollection,
   districts: districtCollection,
@@ -1077,12 +1081,12 @@ const clickableIds = collectClickableIds({
   roads: roadCollection,
   buildings: buildingCollection,
   pois: poiCollection,
-});
+}, storyRoadIds);
 assertMarkdownCoverage(contentIds, clickableIds);
 assert.equal(stationIds.size, sourceStations.length, 'station ids are generated without Markdown content');
 assert.ok([...stationIds].every((id) => !contentIds.has(id)), 'metro stations must use their own panel data');
 
-assert.equal(sourceDistricts.length, 9);
+assert.equal(sourceDistricts.length, 11);
 assert.equal(sourceLand.filter((feature) => feature.kind !== 'monaco').length, 2);
 assert.equal(new Set(sourcePoints.map((point) => point.id)).size, sourcePoints.length, 'source POI ids must be unique');
 assert.equal(new Set(sourceStations.map((station) => station.id)).size, sourceStations.length);

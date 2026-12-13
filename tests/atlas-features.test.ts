@@ -37,7 +37,7 @@ for (const file of placeFiles) {
 
 test('almanac uses all district and neighbor data ids, independent of content type', () => {
   const groups = almanacGroups(places, data);
-  assert.equal(groups.districts.length, 9);
+  assert.equal(groups.districts.length, 11);
   assert.deepEqual(new Set(groups.districts.map((doc) => doc.metadata.id)), new Set(data.districts.features.map((feature) => feature.properties?.id)));
   assert.deepEqual(new Set(groups.neighbors.map((doc) => doc.metadata.id)), new Set(['ottoman', 'east-region']));
   assert.deepEqual(almanacGroups(places, undefined), { districts: [], neighbors: [] });

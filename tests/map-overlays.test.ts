@@ -126,7 +126,7 @@ test('Canvas label images are local and stretchable; boundary meanders are visib
   for (const id of labelImageIds) {
     const o = labelImageOptions(id); assert.equal(o.pixelRatio, 2); assert.ok(o.stretchX[0][0] < o.stretchX[0][1]); assert.ok(o.stretchY[0][0] < o.stretchY[0][1]);
   }
-  for (const id of ['st-germain-harlem', 'uptown-brooklyn', 'central-beverly', 'harlem-brooklyn']) {
+  for (const id of ['market-harlem', 'st-germain-market', 'uptown-brooklyn', 'central-beverly', 'harlem-brooklyn', 'brooklyn-richmond']) {
     const path = internalBoundaries.find(b => b.id === id)!.coordinates;
     assert.ok(Math.max(...path.map(p => segmentDistance(...p, path[0], path.at(-1)!))) > 0.35, id);
   }
