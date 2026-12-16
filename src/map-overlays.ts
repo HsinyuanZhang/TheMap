@@ -120,7 +120,7 @@ export function roadLayers(): LayerSpecification[] {
   const classes = [
     { id: 'local-roads', kind: ['local', 'hillroad'], zoom: 10.2, casing: 2.5, width: 1.25, color: '#b6bec6' },
     { id: 'rural-roads', kind: ['rural'], zoom: 10.2, casing: 2.2, width: 1.1, color: '#9aa3ac' },
-    { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 3.6, width: 2.0, color: '#dce1e6' },
+    { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 3.0, width: 1.6, color: '#cfd6dd' },
     { id: 'highways', kind: ['motorway'], zoom: 7.2, casing: 6.2, width: 3.7, color: '#ebd798' },
   ];
   const layers: LayerSpecification[] = [];
@@ -129,7 +129,8 @@ export function roadLayers(): LayerSpecification[] {
     layers.push({ id, type: 'line', source: 'roads', minzoom: road.zoom,
       filter: ['in', ['get', 'class'], ['literal', road.kind]], layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': casing ? (road.id === 'highways' ? '#14191e' : '#1b2026') : road.color, 'line-width': roadWidth(casing ? road.casing : road.width, casing),
-        'line-opacity': casing && road.id !== 'highways' ? 0.85 : 1 } });
+        // From far out only the motorways carry the eye; the arterials come up to full strength as the city fills the view.
+        'line-opacity': road.id === 'arterials' ? expr(['interpolate', ['linear'], ['zoom'], 9.5, casing ? 0.4 : 0.55, 11.5, casing ? 0.85 : 1]) : casing && road.id !== 'highways' ? 0.85 : 1 } });
   }
   layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: 7.2, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff9e4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.65, 13, 1.25, 20, 2] } });
   return layers;

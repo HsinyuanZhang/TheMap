@@ -13,7 +13,7 @@ import { roundHillroadTurns } from "./hillroad-arcs";
 import { beverlyHeight } from "../src/terrain-elevation";
 import {
   coastline, coastlineYAtX, districts, generatedBoundaries, land, parks, points,
-  districtLabelPositions, reserveTownCenters, roads as sourceRoads, stations, transitLines, urbanGrid,
+  districtLabelPositions, reserveTownCenters, rivers, roads as sourceRoads, stations, transitLines, urbanGrid,
   type RoadDefinition, type Ring, type XY,
 } from "./source";
 
@@ -1061,7 +1061,7 @@ function woodlandDistrictInsets(ring: Ring): Ring[] {
     .filter((polygon) => polygon.length >= 4);
 }
 
-function generateWoods(towns: readonly TownArea[], preserveLandRandomSequence = true): { features: Feature<Polygon, Properties>[]; rings: Ring[] } {
+export function generateWoods(towns: readonly TownArea[], preserveLandRandomSequence = true): { features: Feature<Polygon, Properties>[]; rings: Ring[] } {
   const woods: Feature<Polygon, Properties>[] = [];
   const rings: Ring[] = [];
   const ringOwners: string[] = [];
@@ -1069,7 +1069,7 @@ function generateWoods(towns: readonly TownArea[], preserveLandRandomSequence = 
   const beverlyForestBoundary = woodlandDistrictInsets(beverlyDistrict.ring);
   const beverlyPatches = [
     { center: [10.7, 5.6] as XY, rx: 0.75, ry: 1.15, phase: 0.2, angle: -0.35 },
-    { center: [13.6, 6.6] as XY, rx: 1.2, ry: 3.3, phase: 0.8, angle: 0.12 },
+    { center: [13.6, 6.6] as XY, rx: 1.05, ry: 3.3, phase: 0.8, angle: 0.12 },
     { center: [16.3, 5.0] as XY, rx: 0.6, ry: 4.2, phase: 1.8, angle: -0.05 },
     { center: [19.2, 6.7] as XY, rx: 1.4, ry: 2.5, phase: 2.7, angle: 0.3 },
     { center: [22.2, 5.2] as XY, rx: 0.45, ry: 4.6, phase: 3.5, angle: 0.0 },
@@ -1090,14 +1090,16 @@ function generateWoods(towns: readonly TownArea[], preserveLandRandomSequence = 
     }
   }
 
+  // Seven woods of very different sizes, set where the reserve's rolling ground rises towards its borders and
+  // well clear of the eight towns. None is lined up with another.
   const reservePatches = [
-    { center: [15.5, 32.0] as XY, rx: 4.75, ry: 2.3, phase: 0.2, angle: 0.1 },
-    { center: [25.3, 32.2] as XY, rx: 2.8, ry: 2.4, phase: 1.1, angle: -0.3 },
-    { center: [29.9, 31.3] as XY, rx: 0.7, ry: 0.8, phase: 2.5, angle: 0.62 },
-    { center: [33.4, 31.5] as XY, rx: 1.5, ry: 2.0, phase: 3.2, angle: 1.05 },
-    { center: [34.0, 21.0] as XY, rx: 2.0, ry: 3.5, phase: 0.7, angle: -0.17 },
-    { center: [33.7, 13.4] as XY, rx: 1.5, ry: 2.8, phase: 1.9, angle: 0.35 },
-    { center: [33.7, 5.0] as XY, rx: 2.3, ry: 4.25, phase: 2.8, angle: -0.35 },
+    { center: [18.2, 32.2] as XY, rx: 4.2, ry: 2.0, phase: 0.2, angle: 0.12 },
+    { center: [26.2, 32.5] as XY, rx: 2.8, ry: 2.2, phase: 1.1, angle: -0.3 },
+    { center: [26.9, 28.4] as XY, rx: 1.1, ry: 0.9, phase: 2.5, angle: 0.62 },
+    { center: [33.9, 31.6] as XY, rx: 2.1, ry: 2.7, phase: 3.2, angle: 0.6 },
+    { center: [34.2, 24.2] as XY, rx: 2.0, ry: 3.0, phase: 0.7, angle: -0.15 },
+    { center: [33.5, 15.6] as XY, rx: 2.3, ry: 3.3, phase: 1.9, angle: 0.3 },
+    { center: [34.0, 7.4] as XY, rx: 2.2, ry: 2.8, phase: 2.8, angle: -0.25 },
   ];
   const reserveForestBoundary = woodlandDistrictInsets(reserveDistrict.ring);
   for (const patch of reservePatches) {
@@ -1127,7 +1129,7 @@ interface TownArea {
   ring: Ring;
 }
 
-function createTownAreas(): TownArea[] {
+export function createTownAreas(): TownArea[] {
   return reserveTownCenters.map(({ id, position }, index) => {
     const ring = irregularEllipse(position, 0.37, 0.37, index * 0.6, 40);
     const clipped = intersectWithRing([ring], reserveDistrict.ring);
@@ -2030,7 +2032,15 @@ export function generateData(): Record<string, Collection> {
     const vertices = item.geometry.coordinates[0]!.map(localFromCoordinate);
     item.properties.furrow = vertices.reduce((sum, [, y]) => sum + y, 0) / vertices.length > 25 ? "north" : "east";
   }
-  const terrainFeatures = [...terrain.bands, ...terrain.contours];
+  // Each watercourse is cut into short reaches so that its drawn width can grow from source to mouth.
+  const riverFeatures = rivers.flatMap(({ id, widthStart, widthEnd, coordinates }) => {
+    const reach = 12, count = Math.ceil((coordinates.length - 1) / reach);
+    return Array.from({ length: count }, (_, index) => feature(
+      lineGeometry(coordinates.slice(index * reach, Math.min(coordinates.length, (index + 1) * reach + 1))),
+      { kind: "river", river: id, reach: index, width: Number((widthStart + (widthEnd - widthStart) * (index + 0.5) / count).toFixed(1)) },
+    ));
+  });
+  const terrainFeatures = [...terrain.bands, ...terrain.contours, ...riverFeatures];
   for (const town of towns) blockFeatures.push(feature(polygonGeometry([town.ring]), { kind: 'town', type: 'town', zone: 'reserve', town_id: town.id }));
   surfaceFeatures.push(feature(polygonGeometry([airportRing]), { kind: 'airport', id: 'airport' }));
   for (const [index, endpoints] of airportRunways.entries()) {

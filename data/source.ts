@@ -1,6 +1,8 @@
 import {
   chaikinOpen,
   closeRing,
+  resamplePath,
+  roughenPath,
   curvedBoundary,
   windingBoundary,
   reversePath,
@@ -70,16 +72,43 @@ export interface BoundaryDefinition {
   coordinates: Ring;
 }
 
+/** Where the coast meets the northern and the eastern land border, and where those two borders meet. */
+export const borderNorthWest: XY = [0.4, 34];
+export const borderSouthEast: XY = [36.3, 0.4];
+export const borderNorthEast: XY = [36.4, 35];
+
+/**
+ * The shore from the northern border round the cape to the eastern border. The cape itself, from the foot of
+ * St-Germain to the east end of Manhattan, is built up to the water's edge and keeps its surveyed line; the rest
+ * is natural coast: a harbour bay under the Fleet Port, shallow bays along the west shore, and headlands where
+ * the Beverly hills and the reserve reach the sea.
+ */
 export const coastlineControls: readonly XY[] = [
-  [0.4, 34], [-0.3, 31.5], [1.8, 30.2], [3.6, 29], [3.9, 27.4],
-  [2.2, 26.2], [0.3, 25.6], [-0.6, 23], [0.2, 20], [-0.4, 17],
-  [0.3, 14], [-0.2, 11], [0.1, 8.6], [-0.35, 6.4], [-0.15, 4.4],
+  borderNorthWest, [-0.7, 32.7], [-1.5, 31.4],
+  [0.2, 30.5], [2.4, 30.1], [4, 29], [4.5, 27.6], [3.3, 26.5], [1.4, 26.2],
+  [-0.2, 25.5], [-1.1, 24], [-0.6, 22.4],
+  [0.7, 20.9], [1.2, 19.3], [0.5, 17.8],
+  [-0.6, 16.3], [-1, 14.6], [0, 13.2], [0.6, 12.1],
+  [-0.2, 11], [0.1, 8.6], [-0.35, 6.4], [-0.15, 4.4],
   [-0.8, 2.8], [-1.6, 1.3], [-2.1, -0.2], [-1.9, -1.4], [-1, -2],
   [0.3, -1.85], [1.5, -1.2], [3.1, -0.85], [5, -0.5], [7, -0.25],
-  [9, 0.05], [13, 0.3], [18, -0.2], [24, 0.4], [30, -0.1], [36, 0.2],
+  [9, 0.05], [13, 0.3],
+  [15.2, 0.7], [17, -0.4], [18.8, -1.3], [20.6, -0.9], [22.2, 0.5], [24, 0.9], [25.8, 0.1],
+  [27.6, -0.9], [29.6, -1.2], [31.4, -0.2], [33.2, 0.6], [34.8, 0.1], borderSouthEast,
 ];
 
-export const coastline: readonly XY[] = chaikinOpen(coastlineControls, 3) as readonly XY[];
+const smoothCoastline = chaikinOpen(coastlineControls, 3);
+// The built-up cape lies between these two points of the smoothed shore; only the coast outside it is roughened.
+const capeStart = smoothCoastline.findIndex(([x, y]) => x < 1 && y < 10.6);
+const capeEnd = smoothCoastline.findIndex(([x, y], index) => index > capeStart && x > 11.4 && y < 2);
+if (capeStart < 1 || capeEnd <= capeStart) throw new Error("The cape must lie inside the coastline.");
+const naturalShore = (path: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(path, 0.09), 0.16, 1.3, seed, 1.2);
+
+export const coastline: readonly XY[] = [
+  ...naturalShore(smoothCoastline.slice(0, capeStart + 1), 11).slice(0, -1),
+  ...smoothCoastline.slice(capeStart, capeEnd + 1),
+  ...naturalShore(smoothCoastline.slice(capeEnd), 12).slice(1),
+] as readonly XY[];
 
 const [coastNorth25, coast25ToEast] = splitPathAtY(coastline, 25);
 const [coast25To17, coast17ToEast] = splitPathAtY(coast25ToEast, 17);
@@ -116,14 +145,28 @@ const stGermainMarket = windingBoundary(stGermainCentral.at(-1)! as GeometryXY, 
 const uptownBrooklyn = windingBoundary([16, 17], [16, 25], 0.65, 1.9);
 const uptownFleetPort = windingBoundary(west25 as GeometryXY, [13, 25], 0.65, 2.5, curvedBoundary(west25 as GeometryXY, [13, 25], 0.2, 2.5));
 const uptownReserve = windingBoundary([13, 25], [16, 25], 0.25, 0.4);
-const brooklynReserveFull = windingBoundary([16, 25], [28, 25], 0.7, -2.2);
+// The line where the city meets the reserve is the edge everyone sees from the air, so it is drawn like a
+// surveyed boundary too: no straight runs, no regular waves.
+const reserveLine = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.1), 0.12, 1.1, seed, 0.8);
+const brooklynReserveFull = reserveLine([[16, 25], [18, 25.6], [20, 24.6], [22, 24.9], [24, 25.8], [26, 25.1], [28, 25]], 41);
 const [brooklynReserve, richmondReserve] = splitPathAtX(brooklynReserveFull, 22.8);
 const fleetPortReserve = windingBoundary([13, 25], [13, 34], 0.65, 0.5, curvedBoundary([13, 25], [13, 34], 0.16, 0.5, 6));
 const manhattanBeverly = curvedBoundary(manhattanSouthEast as GeometryXY, [9, 9], 0.16, 1.5, 6);
-const fleetPortNorth = curvedBoundary([0.4, 34], [13, 34], 0.1, 2.6, 6);
-const reserveNorth = curvedBoundary([13, 34], [36, 34], 0.1, 1.8, 6);
+// Land borders wander the way surveyed borders do, about the lines y = 34 and x = 36. The north border still
+// passes through the checkpoint at [13, 34], where the Fleet Port and the reserve meet.
+const naturalBorder = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.12), 0.14, 1.6, seed, 1);
+const fleetPortNorth = naturalBorder([borderNorthWest, [2.4, 34.5], [4.8, 33.6], [7.4, 34.4], [10.2, 33.5], [13, 34]], 21);
+const reserveNorth = naturalBorder([[13, 34], [15.6, 34.6], [18.4, 33.5], [21.5, 34.3], [24.6, 35], [27.8, 33.8], [30.8, 33.2], [33.6, 34.4], borderNorthEast], 22);
 const northernBorder = stitchPaths(fleetPortNorth, reserveNorth);
-const reserveEastRaw = windingBoundary(coast28ToEast[0]! as GeometryXY, [28, 25], 0.45, -Math.PI / 2);
+/** The eastern land border, from the coast north to the corner. */
+export const easternBorder: readonly XY[] = naturalBorder([borderSouthEast, [35.5, 3.2], [36.6, 6.4], [37, 9.8], [35.8, 13.2], [35.2, 16.8],
+  [36.4, 20.2], [37.1, 23.6], [36, 27], [35.4, 30.4], [36.6, 33], borderNorthEast], 23);
+// Beyond the territory the neighbours carry on well past any view of the map, with coasts and a mutual border of their own.
+const farEdge = { east: 160, north: 150 } as const;
+const neighbourBorder = naturalBorder([borderNorthEast, [39.5, 35.9], [43, 34.2], [47, 35.4], [52, 33.6], [57, 34.9], [63, 33], [70, 34.6], [78, 32.8],
+  [87, 34.4], [97, 32.6], [108, 34.8], [120, 33.2], [133, 35], [146, 33.4], [farEdge.east, 34.5]], 24);
+const reserveEastRaw = reserveLine([coast28ToEast[0]!, [28.2, 2.5], [27.6, 5.5], [28.1, 8.5], [29.2, 11.5], [28.3, 14.5], [27.4, 17.5],
+  [28.1, 20.5], [28.9, 23], [28, 25]], 42);
 const [eastCoastTo17, eastUpper] = splitPathAtY(reserveEastRaw, 17);
 const [eastLower, eastMiddle] = splitPathAtY(eastCoastTo17, 9);
 const reserveEastBoundary = stitchPaths(eastLower, eastMiddle, eastUpper);
@@ -131,8 +174,14 @@ const beverlyHarlem = windingBoundary([16, 9], eastLower.at(-1)! as GeometryXY, 
 const harlemBrooklynFull = windingBoundary([16, 17], eastMiddle.at(-1)! as GeometryXY, 0.75, 0.9);
 const [harlemBrooklyn, harlemRichmond] = splitPathAtX(harlemBrooklynFull, 23.0);
 const brooklynRichmond = windingBoundary(harlemBrooklyn.at(-1)! as GeometryXY, brooklynReserve.at(-1)! as GeometryXY, 0.5, -1.2);
-const ottomanWestCoast = chaikinOpen([[0.4, 34], [-0.5, 35.1], [-1.4, 36.2], [-2, 37]], 3);
-const eastRegionSouthCoast = chaikinOpen([[36, 0.2], [39, 0.05], [42, -0.4], [45, -0.5], [47, 1]], 3);
+const farShore = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.2), 0.3, 2.4, seed, 1.5);
+const ottomanWestCoast = farShore([borderNorthWest, [-0.8, 35.3], [-2.4, 36.4], [-3, 38.2], [-4.8, 39.9], [-7.6, 40.9], [-8.6, 43.4], [-11.2, 45.6],
+  [-14.6, 46.6], [-15.8, 49.6], [-18.6, 52.4], [-22.4, 53.6], [-23.6, 57], [-27, 60], [-31.5, 61.5], [-33, 65.5], [-37, 69], [-42, 71], [-43.5, 76],
+  [-48, 80], [-54, 82.5], [-56, 88], [-61, 93], [-68, 96], [-70, 103], [-76, 109], [-84, 113], [-87, 121], [-94, 128], [-103, 133], [-106, 142],
+  [-112, farEdge.north]], 31);
+const eastRegionSouthCoast = farShore([borderSouthEast, [38.2, -0.4], [40.6, -1.7], [43.4, -1.3], [45.6, 0.5], [48.4, 1.9], [51.6, 1.2], [54.4, -1],
+  [57.8, -2.6], [61.5, -1.8], [64.5, 0.6], [68.5, 2.2], [73, 1], [77, -1.6], [82, -3.2], [88, -2], [93, 1], [99, 2.6], [106, 0.8], [112, -2.4],
+  [119, -4], [127, -2.2], [134, 1.2], [142, 2.8], [151, 0.6], [farEdge.east, -1.5]], 32);
 
 const manhattanRing = closeRing(stitchPaths(
   manhattanStGermain,
@@ -201,7 +250,7 @@ const reserveRing = closeRing(stitchPaths(
   richmondReserve,
   reversePath(reserveEastBoundary),
   coast28ToEast,
-  [[36, 0.2], [36, 34]],
+  easternBorder,
   reversePath(reserveNorth),
   reversePath(fleetPortReserve),
 ));
@@ -222,18 +271,20 @@ export const districts: readonly DistrictDefinition[] = [
 
 const monacoRing = closeRing(stitchPaths(
   northernBorder,
-  [[36, 34], [36, 0.2]],
+  reversePath(easternBorder),
   reversePath(coastline),
 ));
 const ottomanRing = closeRing(stitchPaths(
   northernBorder,
-  [[36, 34], [80, 34], [80, 90], [-30, 90], [-30, 43], [-2, 37]],
+  neighbourBorder,
+  [neighbourBorder.at(-1)!, [farEdge.east, farEdge.north], ottomanWestCoast.at(-1)!],
   reversePath(ottomanWestCoast),
 ));
 const eastRegionRing = closeRing(stitchPaths(
   eastRegionSouthCoast,
-  [[47, 1], [80, 1], [80, 34], [36, 34]],
-  [[36, 34], [36, 0.2]],
+  [eastRegionSouthCoast.at(-1)!, neighbourBorder.at(-1)!],
+  reversePath(neighbourBorder),
+  reversePath(easternBorder),
 ));
 
 export const land: readonly LandDefinition[] = [
@@ -417,15 +468,40 @@ export const districtLabelPositions: Readonly<Record<string, readonly XY[]>> = {
   richmond: [[25.4, 21.6]],
 };
 
+export interface RiverDefinition {
+  id: string;
+  /** Width in metres at the source and at the mouth; it grows evenly along the course. */
+  widthStart: number;
+  widthEnd: number;
+  coordinates: Ring;
+}
+
+const waterway = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.08), 0.11, 0.75, seed, 0.3);
+const nearestShore = (target: XY): XY => coastline.reduce((best, point) =>
+  Math.hypot(point[0] - target[0], point[1] - target[1]) < Math.hypot(best[0] - target[0], best[1] - target[1]) ? point : best);
+
+/**
+ * Two unnamed watercourses. The larger rises in the hills beyond the northern border, crosses the reserve and
+ * reaches the sea at the head of the Fleet Port's harbour bay, which is why there is a harbour there. The smaller
+ * drains the wooded east of the reserve to the south coast. Neither runs through the city itself.
+ */
+export const rivers: readonly RiverDefinition[] = [
+  { id: "river-north", widthStart: 18, widthEnd: 85, coordinates: waterway([[27.5, 41.5], [26.6, 39.2], [25.2, 37.3], [24.9, 35.2], [23.9, 33.4],
+    [22.4, 31.8], [20.8, 30.5], [18.9, 29.6], [17, 29.3], [15.4, 29], [13.9, 28.5], [12.4, 28.9], [10.8, 28.4], [9.2, 28.7], [7.6, 28.1],
+    [6.1, 28.4], nearestShore([4.3, 28.3])], 51) },
+  { id: "river-east", widthStart: 8, widthEnd: 28, coordinates: waterway([[35, 12.4], [33.6, 11], [32.9, 9.2], [32.2, 7], [32.4, 4.8], [33, 2.9],
+    [33.3, 1.5], nearestShore([33.2, 0.5])], 52) },
+];
+
 export const reserveTownCenters: readonly { id: string; position: XY }[] = [
-  { id: "reserve-town-01", position: [16, 26.5] },
-  { id: "reserve-town-02", position: [21.5, 26.5] },
-  { id: "reserve-town-03", position: [27, 26.5] },
-  { id: "reserve-town-04", position: [33, 26.5] },
-  { id: "reserve-town-05", position: [28.8, 22] },
-  { id: "reserve-town-06", position: [28.8, 14] },
-  { id: "reserve-town-07", position: [28.8, 6] },
-  { id: "reserve-town-08", position: [28.8, 2] },
+  { id: "reserve-town-01", position: [15.2, 27.6] },
+  { id: "reserve-town-02", position: [21, 28.6] },
+  { id: "reserve-town-03", position: [24.6, 26.9] },
+  { id: "reserve-town-04", position: [29.6, 29.2] },
+  { id: "reserve-town-05", position: [30.4, 23.6] },
+  { id: "reserve-town-06", position: [29.4, 17.8] },
+  { id: "reserve-town-07", position: [31.6, 11.3] },
+  { id: "reserve-town-08", position: [31.9, 1.6] },
 ];
 
 export const beverlyHills = [

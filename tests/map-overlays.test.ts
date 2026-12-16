@@ -21,7 +21,7 @@ test('Phase 4 style validates with real data; all road casings precede fills, hi
   assert.ok(ids.indexOf('metro-casing') > ids.indexOf('highway-centerline'));
   assert.ok(ids.indexOf('metro-lines') > ids.indexOf('metro-casing'));
   assert.ok(ids.indexOf('district-labels') > ids.indexOf('metro-lines'));
-  for (const [id, width, color, zoom] of [['highways', 3.7, '#ebd798', 7.2], ['arterials', 2.0, '#dce1e6', 9.5], ['local-roads', 1.25, '#b6bec6', 10.2], ['rural-roads', 1.1, '#9aa3ac', 10.2]] as const) {
+  for (const [id, width, color, zoom] of [['highways', 3.7, '#ebd798', 7.2], ['arterials', 1.6, '#cfd6dd', 9.5], ['local-roads', 1.25, '#b6bec6', 10.2], ['rural-roads', 1.1, '#9aa3ac', 10.2]] as const) {
     const layer = layers.find(l => l.id === id); assert.ok(layer?.type === 'line');
     assert.equal(layer.minzoom, zoom); assert.equal(layer.paint?.['line-color'], color);
     const stops = layer.paint?.['line-width'] as unknown[];

@@ -4,7 +4,7 @@ import { area, booleanPointInPolygon, booleanValid, featureCollection, intersect
 import type { Feature, MultiPolygon, Polygon } from 'geojson';
 import { distanceToSegment, pointInRing, reversePath, samePoint, splitPathAtX, splitPathAtY } from '../data/geometry';
 import {
-  coastline, districtLabelPositions, districts, generatedBoundaries, internalBoundaries, land, stations,
+  coastline, districtLabelPositions, districts, easternBorder, generatedBoundaries, internalBoundaries, land, stations,
   type Ring, type XY,
 } from '../data/source';
 
@@ -27,12 +27,14 @@ const targetAreasKm2: Record<string, number> = {
   'the-market': 44,
   uptown: 128,
 };
-const phase2AreasKm2: Record<string, number> = {
+// Manhattan has kept its Phase 2 outline. The territory's outline and the Fleet Port's shore were redrawn as a
+// natural coast and wandering land borders; their baselines below pin that survey.
+const baselineAreasKm2: Record<string, number> = {
   manhattan: 96.68181175331127,
-  'fleet-port': 102.3748249282795,
+  'fleet-port': 104.23632561036737,
 };
-const phase2GeometryHashes: Record<string, string> = {
-  monaco: '2ac93d4b32372523eb76ea1608dbf588816d1e6ba51f9def9a9be7738a114955',
+const baselineGeometryHashes: Record<string, string> = {
+  monaco: 'b27b6896736153b9534392d28b5b6ace910259f12c7a6c36729bf48c1b69f722',
   manhattan: '0386c487eb282573c41b53aad0dd0bcc8215a5cf458e8227968f264c08abd1ee',
 };
 const longitudeScale = 111.32 * Math.cos((40 * Math.PI) / 180);
@@ -121,25 +123,25 @@ export function validateDistrictTopology(): DistrictTopologyReport {
   const monaco = land.find((region) => region.kind === 'monaco');
   assert.ok(monaco, 'Monaco land polygon is required');
 
-  for (const [id, expectedHash] of Object.entries(phase2GeometryHashes)) {
+  for (const [id, expectedHash] of Object.entries(baselineGeometryHashes)) {
     const ring: Ring | undefined = id === 'monaco' ? monaco.ring : districtById.get(id)?.ring;
     assert.ok(ring, `${id} baseline geometry is required`);
-    assert.equal(outputGeometryHash(ring), expectedHash, `${id} geometry must remain byte-for-byte identical to Phase 2`);
+    assert.equal(outputGeometryHash(ring), expectedHash, `${id} geometry must remain byte-for-byte identical to its baseline`);
   }
 
   const areasKm2 = Object.fromEntries(districts.map((district) => [district.id, planarArea(district.ring)]));
   const fleet = districtById.get('fleet-port')!;
-  const fleetBaselineArea = phase2AreasKm2['fleet-port']!;
+  const fleetBaselineArea = baselineAreasKm2['fleet-port']!;
   assert.ok(Math.abs(areasKm2['fleet-port']! - fleetBaselineArea) <= fleetBaselineArea * 0.005,
-    'Fleet Port area must stay within 0.5% of Phase 2');
+    'Fleet Port area must stay within 0.5% of its baseline');
   const fleetCoast = fleet.ring.filter(p => coastline.slice(1).some((b, i) => distanceToSegment(p, coastline[i]!, b) < 1e-8));
   const fleetCoastCoordinates = fleetCoast.map(([x, y]) => [
     Number((-150 + x / longitudeScale).toFixed(6)), Number((40 + y / latitudeScale).toFixed(6)),
   ]);
-  assert.equal(fleetCoast.length, 56, 'Fleet Port coastline vertex count must remain unchanged');
+  assert.equal(fleetCoast.length, 180, 'Fleet Port coastline vertex count must remain unchanged');
   assert.equal(createHash('sha256').update(JSON.stringify(fleetCoastCoordinates)).digest('hex'),
-    '61d083977ca23f292473f049e28c94b132de5633adfb61247c40509009233710',
-    'Fleet Port coastline vertices must remain identical to Phase 2');
+    'cedc34762e2d89c527dcdfcb2e3817513a1df712556010aaf9e6a69fe80daa49',
+    'Fleet Port coastline vertices must remain identical to their baseline');
   for (const [id, neighbour] of [['uptown-fleet-port', 'uptown'], ['fleet-port-reserve', 'reserve']] as const) {
     const boundary = internalBoundaries.find(b => b.id === id)?.coordinates;
     assert.ok(boundary, `${id}: Fleet Port shared boundary is required`);
@@ -165,9 +167,9 @@ export function validateDistrictTopology(): DistrictTopologyReport {
     const actual = areasKm2[id]!;
     assert.ok(Math.abs(actual - target) <= target * 0.15, `${id} area ${actual.toFixed(3)} km² must be within 15% of ${target} km²`);
   }
-  for (const [id, baseline] of Object.entries(phase2AreasKm2)) {
+  for (const [id, baseline] of Object.entries(baselineAreasKm2)) {
     const actual = areasKm2[id]!;
-    assert.ok(Math.abs(actual - baseline) <= baseline * 0.02, `${id} area ${actual.toFixed(3)} km² must stay within 2% of Phase 2 (${baseline.toFixed(3)} km²)`);
+    assert.ok(Math.abs(actual - baseline) <= baseline * 0.02, `${id} area ${actual.toFixed(3)} km² must stay within 2% of its baseline (${baseline.toFixed(3)} km²)`);
   }
 
   const monacoFeature = polygonFeature(monaco.ring);
@@ -224,11 +226,12 @@ export function validateDistrictTopology(): DistrictTopologyReport {
   const [, splitNorth] = splitPathAtX(northBoundary, 13);
   const reserveNorth = splitNorth.filter((position, index) => index === 0 || !samePoint(position, splitNorth[index - 1]!));
   assert.ok(containsPath(reserve.ring, reversePath(reserveNorth)), 'reserve must separate the cities from the outer north border');
-  assert.ok(containsPath(reserve.ring, [[36, 0.2], [36, 34]]), 'reserve must separate the cities from the outer east border');
+  assert.ok(containsPath(reserve.ring, easternBorder), 'reserve must separate the cities from the outer east border');
   const urbanCities = ['manhattan', 'central', 'beverly', 'st-germain', 'the-market', 'harlem', 'uptown', 'brooklyn', 'richmond'];
   for (const id of urbanCities) {
     const ring = districtById.get(id)!.ring;
-    assert.ok(ring.every(([x, y]) => Math.abs(x - 36) > 1e-8 && Math.abs(y - 34) > 1e-8), `${id} must not touch the outer north/east border`);
+    assert.ok(ring.every((p) => [northBoundary, easternBorder].every((border) => border.slice(1).every((b, i) => distanceToSegment(p, border[i]!, b) > 1e-8))),
+      `${id} must not touch the outer north/east border`);
   }
 
   const movedStationDistricts: Record<string, string> = {

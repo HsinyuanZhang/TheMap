@@ -14,7 +14,7 @@ type StyleExpression = ExpressionSpecification;
 const expression = (value: unknown[]): StyleExpression => value as unknown as StyleExpression;
 const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => '#' + SURFACE_COLORS[name].map(v => v.toString(16).padStart(2, '0')).join('');
 export const MAP_PALETTE = {
-  water: '#14191f', terrain: '#52585e',
+  water: '#14191f', river: '#232c36', terrain: '#52585e',
   terrainBands: {
     0: '#474d53', 40: '#50575c', 80: '#596165', 120: '#636c6e',
     160: '#6c7676', 200: '#76807f', 240: '#808a87', 280: '#8c9692',
@@ -52,6 +52,7 @@ export const MAP_LEGEND_ITEMS = [
   { label: '其他地标', swatch: MAP_PALETTE.landmark },
   { label: '历史古迹', swatch: MAP_PALETTE.monument },
   { label: '水域', swatch: MAP_PALETTE.water },
+  { label: '河流', swatch: MAP_PALETTE.river },
   { label: '机场', swatch: '#99b070' },
   { label: '公路', swatch: MAP_PALETTE.roads },
   { label: '高速公路', swatch: MAP_PALETTE.highways },
@@ -143,7 +144,7 @@ function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecifica
   } as StyleSpecification['sources'];
 }
 
-export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = ['paint://0/{z}/{x}/{y}?revision=1&detail=9&pitch=0&buildings=1']): StyleSpecification {
+export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = ['paint://0/{z}/{x}/{y}?revision=1&buildings=1&pixelRatio=1']): StyleSpecification {
   const blockTypeColor = blockTypeColorExpression();
   const inManhattan = expression(['==', ['get', 'flatManhattan'], 1]);
   const layers: LayerSpecification[] = [
@@ -172,6 +173,19 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
           'fleet-port', '#6b9496', 'reserve', '#6a8f63',
           '#9b937a'],
         'fill-opacity': 0,
+      },
+    },
+    // Watercourses are drawn to scale: a width in metres becomes pixels, with a floor so they survive zooming out.
+    {
+      id: 'rivers', type: 'line', source: 'terrain',
+      filter: ['==', ['get', 'kind'], 'river'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': MAP_PALETTE.river,
+        'line-width': ['interpolate', ['exponential', 2], ['zoom'],
+          8, ['max', 0.55, ['*', ['get', 'width'], 0.00427]],
+          12, ['max', 0.9, ['*', ['get', 'width'], 0.0683]],
+          16, ['*', ['get', 'width'], 1.093]],
       },
     },
     {
@@ -213,7 +227,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
     {
       id: 'terrain-contours', type: 'line', source: 'terrain', minzoom: MAP_ZOOM.contours,
       filter: ['==', ['get', 'kind'], 'contour'],
-      paint: { 'line-color': '#cfd8e0', 'line-width': 0.65, 'line-opacity': fadeIn(MAP_ZOOM.contours, 0.28) },
+      paint: { 'line-color': '#cfd8e0', 'line-width': 0.65, 'line-opacity': fadeIn(MAP_ZOOM.contours, 0.18) },
     },
     {
       id: 'terrain-contour-labels', type: 'symbol', source: 'terrain', minzoom: MAP_ZOOM.contours,
@@ -222,7 +236,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'level']], ' m'],
         'text-font': ['DejaVu Sans'], 'text-size': 9, 'text-allow-overlap': false,
       },
-      paint: { 'text-color': '#c7d1da', 'text-halo-color': '#1c2228', 'text-halo-width': 1, 'text-opacity': fadeIn(MAP_ZOOM.contours, 0.65) },
+      paint: { 'text-color': '#c7d1da', 'text-halo-color': '#1c2228', 'text-halo-width': 1, 'text-opacity': fadeIn(MAP_ZOOM.contours, 0.5) },
     },
     {
       id: 'north-border', type: 'line', source: 'boundaries', minzoom: MAP_ZOOM.region,

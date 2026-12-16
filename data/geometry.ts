@@ -79,6 +79,51 @@ export function chaikinOpen(path: readonly XY[], iterations: number): XY[] {
   return result;
 }
 
+/** Evenly spaced points along a path, keeping both endpoints exactly. */
+export function resamplePath(path: readonly XY[], step: number): XY[] {
+  if (path.length < 2 || !Number.isFinite(step) || step <= 0) throw new Error('Resampling needs a path and a positive step.');
+  const result: XY[] = [path[0]!];
+  let carried = 0;
+  for (let index = 1; index < path.length; index += 1) {
+    const a = path[index - 1]!, b = path[index]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let along = step - carried; along < length; along += step) result.push([a[0] + (b[0] - a[0]) * along / length, a[1] + (b[1] - a[1]) * along / length]);
+    carried = (carried + length) % step;
+  }
+  const end = path[path.length - 1]!, last = result[result.length - 1]!;
+  if (Math.hypot(end[0] - last[0], end[1] - last[1]) < step * 0.4 && result.length > 1) result.pop();
+  result.push(end);
+  return result;
+}
+
+function pathNoise(position: number, seed: number): number {
+  const hash = (n: number): number => {
+    let h = Math.imul(n | 0, 0x45d9f3b) ^ Math.imul(seed, 0x165667b1);
+    h = Math.imul(h ^ h >>> 16, 0x7feb352d); h = Math.imul(h ^ h >>> 15, 0x846ca68b);
+    return ((h ^ h >>> 16) >>> 0) / 4294967296 - 0.5;
+  };
+  const i = Math.floor(position), t = position - i, u = t * t * (3 - 2 * t);
+  return hash(i) * (1 - u) + hash(i + 1) * u;
+}
+
+/**
+ * Gives a smooth designed line the irregularity of a surveyed one: every interior point is pushed sideways by
+ * a few octaves of noise along the path. The displacement fades to nothing over `fade` km at both ends, so the
+ * endpoints, and whatever joins them, stay exactly where they were.
+ */
+export function roughenPath(path: readonly XY[], amplitude: number, wavelength: number, seed: number, fade = 1): XY[] {
+  if (path.length < 3) return [...path];
+  const along: number[] = [0];
+  for (let index = 1; index < path.length; index += 1) along.push(along[index - 1]! + Math.hypot(path[index]![0] - path[index - 1]![0], path[index]![1] - path[index - 1]![1]));
+  const total = along[along.length - 1]!;
+  return path.map((point, index) => {
+    if (index === 0 || index === path.length - 1) return point;
+    const before = path[index - 1]!, after = path[index + 1]!, length = Math.hypot(after[0] - before[0], after[1] - before[1]) || 1;
+    const edge = Math.min(1, along[index]! / fade, (total - along[index]!) / fade), weight = edge * edge * (3 - 2 * edge);
+    const offset = amplitude * weight * (pathNoise(along[index]! / wavelength, seed) + 0.5 * pathNoise(along[index]! * 2.3 / wavelength, seed + 1) + 0.25 * pathNoise(along[index]! * 5.1 / wavelength, seed + 2));
+    return [point[0] - (after[1] - before[1]) / length * offset, point[1] + (after[0] - before[0]) / length * offset] as const;
+  });
+}
+
 export function smoothSpline(path: readonly XY[], step = 0.025): XY[] {
   if (path.length < 2) throw new Error('A spline needs at least two points.');
   if (!Number.isFinite(step) || step <= 0) throw new Error('Spline sampling step must be positive and finite.');

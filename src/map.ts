@@ -34,6 +34,7 @@ import { layerIds, type LayerGroup } from './map-layer-groups';
 import { createRegionalBlockPattern } from './block-patterns';
 import { deferRegionalPatternLayers, registerRegionalPatternsBeforeLayers } from './regional-pattern-layers';
 import { PaintProtocol } from './paint-protocol';
+import { toKm, toLngLat } from './world-model';
 import { LOCAL_IDEOGRAPH_FONT, overlaySources, displayLabels, tagManhattanGeometry, metroOpacity } from './map-overlays';
 import { createLabelImage, labelImageIds, labelImageOptions } from './map-label-images';
 import {
@@ -75,6 +76,9 @@ const centerBounds: CenterBounds = {
   east: centerNortheast[0],
   north: centerNortheast[1],
 };
+
+/** The part of a neighbouring country, in km, that is brought into view when it is selected. */
+const NEIGHBOUR_FRAME = { west: -30, south: -5, east: 80, north: 90 } as const;
 
 function positions(geometry: Geometry | null): Position[] {
   if (!geometry) return [];
@@ -188,8 +192,7 @@ export class MapController {
       this.applyLensVisuals();
     });
     this.map.on('remove', () => this.painter.dispose());
-    this.map.on('zoom', () => this.painter.renderState(this.map.getZoom(), this.map.getPitch(), this.layerVisibility.buildings));
-    this.map.on('resize', () => this.painter.renderState(this.map.getZoom(), this.map.getPitch(), this.layerVisibility.buildings));
+    this.map.on('resize', () => this.painter.renderState(this.layerVisibility.buildings));
     this.installCenterBounds();
     this.map.on('movestart', () => {
       if (!this.applyingLayout) this.isOverview = false;
@@ -419,7 +422,7 @@ export class MapController {
   }
 
   private applyRenderingState(): void {
-    this.painter.renderState(this.map.getZoom(), this.map.getPitch(), this.layerVisibility.buildings);
+    this.painter.renderState(this.layerVisibility.buildings);
     const state = mapRenderState(
       this.map.getPitch(), this.layerVisibility.buildings, this.showAllBuildings, this.selectedId,
     );
@@ -582,12 +585,16 @@ export class MapController {
   focusPlace(id: string, initial = false): void {
     const duration = initial ? 0 : 850;
     const padding = this.getCameraPadding();
-    const region = [...findById(this.datasets.districts, id), ...findById(this.datasets.land, id)];
-    if (region.length > 0) {
+    const district = findById(this.datasets.districts, id), neighbour = findById(this.datasets.land, id);
+    if (district.length > 0 || neighbour.length > 0) {
       this.isOverview = false;
-      this.map.fitBounds(boundsFromPositions(region.flatMap((feature) => positions(feature.geometry))), {
-        padding, absolutePadding: true, duration, essential: true,
-      });
+      // A neighbour runs on far past the territory, so only the part beside it is framed.
+      const points = district.length > 0 ? district.flatMap((feature) => positions(feature.geometry))
+        : neighbour.flatMap((feature) => positions(feature.geometry)).map((position) => {
+          const [x, y] = toKm(position);
+          return toLngLat([Math.max(NEIGHBOUR_FRAME.west, Math.min(NEIGHBOUR_FRAME.east, x)), Math.max(NEIGHBOUR_FRAME.south, Math.min(NEIGHBOUR_FRAME.north, y))]);
+        });
+      this.map.fitBounds(boundsFromPositions(points), { padding, absolutePadding: true, duration, essential: true });
       return;
     }
     if (id === 'airport') {

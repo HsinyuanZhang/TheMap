@@ -95,7 +95,7 @@ test('rendering layers use the requested LOD and building-height expressions', (
   const style = createMapStyle('/', emptyMapDatasets());
   const byId = new Map(style.layers.map((layer) => [layer.id, layer]));
   assert.equal(byId.get('highways')?.minzoom, 7.2);
-  assert.equal(byId.get('terrain-contours')?.minzoom, 11.5);
+  assert.equal(byId.get('terrain-contours')?.minzoom, 13);
   assert.equal(byId.get('parks-hit')?.minzoom, undefined);
   assert.equal(byId.get('blocks-fill')?.minzoom, 13.5);
   assert.equal(byId.get('rural-roads')?.minzoom, 10.2);
@@ -248,8 +248,8 @@ test('LOD appearances fade from zero, with real geometry fading in', () => {
   const fades: Array<[string, string, number, number, number?]> = [
     ['blocks-fill', 'fill-opacity', 13.5, 1, 0.3],
     ['trees-3d', 'fill-extrusion-opacity', 13.5, 1],
-    ['terrain-contours', 'line-opacity', 11.5, 0.28],
-    ['terrain-contour-labels', 'text-opacity', 11.5, 0.65],
+    ['terrain-contours', 'line-opacity', 13, 0.18],
+    ['terrain-contour-labels', 'text-opacity', 13, 0.5],
   ];
   for (const [layerId, property, minZoom, target, span = 0.5] of fades) {
     const layer = byId.get(layerId);
