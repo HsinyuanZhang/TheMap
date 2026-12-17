@@ -12,8 +12,8 @@ const transitFixture = JSON.parse(await readFile(new URL('./transit.fixture.json
 }>;
 
 test('the single transit source definition matches Appendix B station order and colors', () => {
-  assert.equal(transitLines.length, 3);
-  assert.equal(stations.length, 14);
+  assert.equal(transitLines.length, 6);
+  assert.equal(stations.length, 63);
   const names = new Map(stations.map((station) => [station.id, station.name]));
   for (const route of transitLines) {
     const expected = transitFixture[route.id];
@@ -37,17 +37,20 @@ test('U1 joins Broadway directly while U2 follows the east-edge reclamation road
   assert.deepEqual(u2.routes?.['station-continental-tower>station-exchange-square'], [
     [4.627522, 1.762421], [5.4, 1.79], [6.4, 1.82], [7.425816, 1.860139],
   ]);
-  assert.deepEqual(u2.routes?.['station-exchange-square>station-beverly'], [
-    [7.425816, 1.860139], [11, 3.1], [15.3, 2.9], [18.5, 2.75],
-  ]);
-  assert.deepEqual(u2.routes?.['station-beverly>station-beverly-east'], [[18.5, 2.75], [22, 2.75], [26.5, 2.75]]);
-  assert.deepEqual(u1.routes?.['station-st-germain>station-city-hall'], [[8, 13], [7.7, 17], [7.45, 20.75]]);
+  // East of Exchange Square U2 keeps its old heading until it is clear of Manhattan, and no line calls at Beverly.
+  const exchangeSquare = stations.find((station) => station.id === 'station-exchange-square')!.position;
+  for (const id of ['station-central-west', 'station-strait-road']) {
+    const stop = stations.find((station) => station.id === id)!.position;
+    assert.ok(Math.abs((stop[1] - exchangeSquare[1]) * (11 - exchangeSquare[0]) - (stop[0] - exchangeSquare[0]) * (3.1 - exchangeSquare[1])) < 1e-4, id);
+  }
+  assert.ok(stations.every((station) => station.district !== '比弗利区'));
+  assert.deepEqual(u1.routes?.['station-st-germain-north>station-uptown-south'], [[7.7975, 15.7], [7.7, 17], [7.613333, 18.3]]);
   assert.deepEqual(u1.routes?.['station-city-hall>station-hospital'], [[7.45, 20.75], [8, 21], [9.4, 22], [10.55, 22.1]]);
   assert.ok(!u1ToTimes.some((waypoint) => waypoint[0] === 4.627522 && waypoint[1] === 1.762421));
 });
 
 test('the kilometer source keeps district coverage, named arterial count, and highway connections compact', () => {
-  assert.equal(districts.length, 9);
+  assert.equal(districts.length, 11);
   assert.equal(land.filter((feature) => feature.kind !== 'monaco').length, 2);
   assert.equal(new Set(points.map((point) => point.id)).size, points.length);
   assert.deepEqual(roads.filter((road) => road.roadClass === 'arterial').map((road) => road.id), [

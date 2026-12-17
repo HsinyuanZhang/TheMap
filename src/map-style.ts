@@ -14,23 +14,25 @@ type StyleExpression = ExpressionSpecification;
 const expression = (value: unknown[]): StyleExpression => value as unknown as StyleExpression;
 const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => '#' + SURFACE_COLORS[name].map(v => v.toString(16).padStart(2, '0')).join('');
 export const MAP_PALETTE = {
-  water: '#10345e', terrain: '#c1b48e',
+  water: surfaceColor('sea'), river: '#8fc3ee', terrain: '#d9e3c6',
   terrainBands: {
-    0: '#e9e2c8', 40: '#e1d5b3', 80: '#d8c99e', 120: '#cfbd8d',
-    160: '#c4ad7d', 200: '#b9a16d', 240: '#ad955f', 280: '#a28b57',
+    0: '#eef0e2', 40: '#e7ecd9', 80: '#dfe7cf', 120: '#d7e1c5',
+    160: '#cfdbbb', 200: '#c8d5b3', 240: '#c1cfab', 280: '#bac9a3',
   },
-  woods: '#557b42', parks: '#94b171',
-  farmTones: ['#c3bb73', '#adb772', '#cbc184', '#90a566', '#beab6f', '#b5bf89', '#a3a86f'],
-  roads: '#fbf4e0', highways: '#f3b54a', boundary: '#6a4320', districtBoundary: '#6a4320', military: surfaceColor('military'),
-  metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C' },
+  woods: surfaceColor('wood'), parks: surfaceColor('park'),
+  farmTones: ['#e3f0cd', '#dcecc6', '#e6f1d1', '#d8e9c2', '#e5eecc', '#dfefc9', '#dbeac5'],
+  roads: '#ffffff', roadCasing: '#d4cfc4', highways: '#fbd971', highwayCasing: '#e6a93c',
+  boundary: '#9f98ac', districtBoundary: '#8f889e', military: surfaceColor('military'),
+  metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7' },
   blockTypes: {
     highrise: surfaceColor('highrise'), midrise: surfaceColor('midrise'), lowrise: surfaceColor('lowrise'), lowdensity: surfaceColor('lowdensity'),
-    town: surfaceColor('town'), plaza: '#efe9dc', outline: '#bfb49d', fallback: '#e2dac9',
+    town: surfaceColor('town'), plaza: '#f1eee6', outline: '#f8f6f1', fallback: '#e9e6de',
   },
   buildingHeights: {
-    low: '#eee6d6', medium: '#dccfb6', high: '#c3c9c9', veryHigh: '#9fb1bc', outline: '#a99f8b',
+    low: '#ece8e0', medium: '#e4dfd6', high: '#dad4ca', veryHigh: '#cfc8bd', outline: '#d3ccc1',
   },
-  landmark: '#6f8791', monument: '#a8734f', continental: '#b56b48', selected: '#f2c66d',
+  landmark: '#a9bfdc', monument: '#dcb894', continental: '#f2a94a', selected: '#ff9f0a',
+  ink: '#3a3a3c', inkSoft: '#6e6e73', halo: '#ffffff', accent: '#0a84ff',
 } as const;
 const farmSwatch = `linear-gradient(90deg, ${MAP_PALETTE.farmTones.join(', ')})`;
 const terrainSwatch = `linear-gradient(90deg, ${Object.values(MAP_PALETTE.terrainBands).join(', ')})`;
@@ -52,12 +54,16 @@ export const MAP_LEGEND_ITEMS = [
   { label: '其他地标', swatch: MAP_PALETTE.landmark },
   { label: '历史古迹', swatch: MAP_PALETTE.monument },
   { label: '水域', swatch: MAP_PALETTE.water },
-  { label: '机场', swatch: '#99b070' },
+  { label: '河流', swatch: MAP_PALETTE.river },
+  { label: '机场', swatch: surfaceColor('airport') },
   { label: '公路', swatch: MAP_PALETTE.roads },
   { label: '高速公路', swatch: MAP_PALETTE.highways },
   { label: '地铁 U1', swatch: MAP_PALETTE.metroLines.U1 },
   { label: '地铁 U2', swatch: MAP_PALETTE.metroLines.U2 },
   { label: '地铁 U3', swatch: MAP_PALETTE.metroLines.U3 },
+  { label: '地铁 U4', swatch: MAP_PALETTE.metroLines.U4 },
+  { label: '地铁 U5', swatch: MAP_PALETTE.metroLines.U5 },
+  { label: '地铁 U6', swatch: MAP_PALETTE.metroLines.U6 },
   { label: '城区边界', swatch: MAP_PALETTE.districtBoundary, symbol: 'dashed-line' },
   { label: '保留地虚线边界', swatch: MAP_PALETTE.boundary, symbol: 'dashed-line' },
 ] as const;
@@ -143,7 +149,7 @@ function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecifica
   } as StyleSpecification['sources'];
 }
 
-export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = ['paint://0/{z}/{x}/{y}?revision=1&detail=9&pitch=0&buildings=1']): StyleSpecification {
+export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = ['paint://0/{z}/{x}/{y}?revision=1&buildings=1&pixelRatio=1']): StyleSpecification {
   const blockTypeColor = blockTypeColorExpression();
   const inManhattan = expression(['==', ['get', 'flatManhattan'], 1]);
   const layers: LayerSpecification[] = [
@@ -167,52 +173,66 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       paint: {
         'fill-color': ['match', ['get', 'id'],
           'manhattan', '#d49a57', 'central', '#789bb8', 'beverly', '#7ea670',
-          'st-germain', '#b88392', 'harlem', '#c4a662', 'uptown', '#8f88b8',
-          'brooklyn', '#c77f6b', 'fleet-port', '#6b9496', 'reserve', '#6a8f63',
+          'st-germain', '#b88392', 'the-market', '#c98e5b', 'harlem', '#c4a662',
+          'uptown', '#8f88b8', 'brooklyn', '#c77f6b', 'richmond', '#6fa088',
+          'fleet-port', '#6b9496', 'reserve', '#6a8f63',
           '#9b937a'],
         'fill-opacity': 0,
       },
     },
+    // Watercourses are drawn to scale: a width in metres becomes pixels, with a floor so they survive zooming out.
+    {
+      id: 'rivers', type: 'line', source: 'terrain',
+      filter: ['==', ['get', 'kind'], 'river'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': MAP_PALETTE.river,
+        'line-width': ['interpolate', ['exponential', 2], ['zoom'],
+          8, ['max', 0.55, ['*', ['get', 'width'], 0.00427]],
+          12, ['max', 0.9, ['*', ['get', 'width'], 0.0683]],
+          16, ['*', ['get', 'width'], 1.093]],
+      },
+    },
     {
       id: 'district-boundaries', type: 'line', source: 'districts', minzoom: MAP_ZOOM.region,
-      paint: { 'line-color': MAP_PALETTE.districtBoundary, 'line-width': 1.2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
+      paint: { 'line-color': MAP_PALETTE.districtBoundary, 'line-width': 0.9, 'line-opacity': 0.34, 'line-dasharray': [4, 4] },
     },
     {
       id: 'reserve-city-boundaries', type: 'line', source: 'boundaries', minzoom: MAP_ZOOM.region,
       filter: ['==', ['get', 'kind'], 'reserve-city'],
-      paint: { 'line-color': MAP_PALETTE.boundary, 'line-width': 1.4, 'line-opacity': 0.6, 'line-dasharray': [3, 2] },
+      paint: { 'line-color': MAP_PALETTE.boundary, 'line-width': 1.1, 'line-opacity': 0.5, 'line-dasharray': [4, 3] },
     },
     {
       id: 'selected-region-fill', type: 'fill', source: 'selection-highlight',
       filter: ['==', ['get', 'highlightKind'], 'region'],
-      paint: { 'fill-color': '#ecd08e', 'fill-opacity': 0.14 },
+      paint: { 'fill-color': MAP_PALETTE.accent, 'fill-opacity': 0.1 },
     },
     {
       id: 'selected-region-glow', type: 'line', source: 'selection-highlight',
       filter: ['==', ['get', 'highlightKind'], 'region'],
-      paint: { 'line-color': '#c9a45c', 'line-width': 6, 'line-opacity': 0.28, 'line-blur': 3 },
+      paint: { 'line-color': MAP_PALETTE.accent, 'line-width': 6, 'line-opacity': 0.22, 'line-blur': 3 },
     },
     {
       id: 'selected-region-outline', type: 'line', source: 'selection-highlight',
       filter: ['==', ['get', 'highlightKind'], 'region'],
-      paint: { 'line-color': '#f5dc96', 'line-width': 2.2, 'line-opacity': 0.95 },
+      paint: { 'line-color': MAP_PALETTE.accent, 'line-width': 2.2, 'line-opacity': 0.95 },
     },
     {
       id: 'selected-line-glow', type: 'line', source: 'selection-highlight',
       filter: ['==', ['get', 'highlightKind'], 'line'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#f5dc96', 'line-width': 11, 'line-opacity': 0.45, 'line-blur': 4 },
+      paint: { 'line-color': MAP_PALETTE.accent, 'line-width': 11, 'line-opacity': 0.3, 'line-blur': 4 },
     },
     {
       id: 'selected-point-ring', type: 'circle', source: 'selection-highlight',
       filter: ['==', ['get', 'highlightKind'], 'point'],
-      paint: { 'circle-radius': 13, 'circle-color': 'rgba(236, 208, 142, 0.22)', 'circle-stroke-color': '#f5dc96', 'circle-stroke-width': 2.2 },
+      paint: { 'circle-radius': 13, 'circle-color': 'rgba(10, 132, 255, 0.16)', 'circle-stroke-color': MAP_PALETTE.accent, 'circle-stroke-width': 2.2 },
     },
 
     {
-      id: 'terrain-contours', type: 'line', source: 'terrain', minzoom: 13,
+      id: 'terrain-contours', type: 'line', source: 'terrain', minzoom: MAP_ZOOM.contours,
       filter: ['==', ['get', 'kind'], 'contour'],
-      paint: { 'line-color': '#e3d6b6', 'line-width': 0.7, 'line-opacity': fadeIn(MAP_ZOOM.contours, 0.6) },
+      paint: { 'line-color': '#a8946c', 'line-width': 0.65, 'line-opacity': fadeIn(MAP_ZOOM.contours, 0.3) },
     },
     {
       id: 'terrain-contour-labels', type: 'symbol', source: 'terrain', minzoom: MAP_ZOOM.contours,
@@ -221,12 +241,12 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'level']], ' m'],
         'text-font': ['DejaVu Sans'], 'text-size': 9, 'text-allow-overlap': false,
       },
-      paint: { 'text-color': '#dfd1af', 'text-halo-color': '#43533c', 'text-halo-width': 1, 'text-opacity': fadeIn(MAP_ZOOM.contours, 0.75) },
+      paint: { 'text-color': '#8a7850', 'text-halo-color': MAP_PALETTE.halo, 'text-halo-width': 1, 'text-opacity': fadeIn(MAP_ZOOM.contours, 0.7) },
     },
     {
       id: 'north-border', type: 'line', source: 'boundaries', minzoom: MAP_ZOOM.region,
       filter: ['==', ['get', 'kind'], 'north-border'],
-      paint: { 'line-color': '#6a4320', 'line-width': 1.8, 'line-opacity': 0.6, 'line-dasharray': [3, 2] },
+      paint: { 'line-color': MAP_PALETTE.boundary, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [4, 3] },
     },
     {
       id: 'parks-hit', type: 'fill', source: 'parks',
@@ -247,7 +267,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       id: 'building-shadows-low', type: 'fill', source: 'buildings', minzoom: MAP_ZOOM.flat,
       filter: ['all', inManhattan, ['==', ['get', 'base'], 0], ['>=', ['get', 'top'], 60], ['<', ['get', 'top'], 150]],
       paint: {
-        'fill-color': '#3b3a36', 'fill-opacity': fadeIn(MAP_ZOOM.flat, 0.22),
+        'fill-color': '#6f6a60', 'fill-opacity': fadeIn(MAP_ZOOM.flat, 0.14),
         'fill-translate': ['interpolate', ['linear'], ['zoom'], MAP_ZOOM.flat, ['literal', [0, 0]], 16, ['literal', shadowOffset(3)], 20, ['literal', shadowOffset(5)]],
         'fill-translate-anchor': 'map',
       },
@@ -256,7 +276,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       id: 'building-shadows-high', type: 'fill', source: 'buildings', minzoom: MAP_ZOOM.flat,
       filter: ['all', inManhattan, ['==', ['get', 'base'], 0], ['>=', ['get', 'top'], 150]],
       paint: {
-        'fill-color': '#2f3336', 'fill-opacity': fadeIn(MAP_ZOOM.flat, 0.3),
+        'fill-color': '#6f6a60', 'fill-opacity': fadeIn(MAP_ZOOM.flat, 0.2),
         'fill-translate': ['interpolate', ['linear'], ['zoom'], MAP_ZOOM.flat, ['literal', [0, 0]], 16, ['literal', shadowOffset(7)], 20, ['literal', shadowOffset(9)]],
         'fill-translate-anchor': 'map',
       },
@@ -286,7 +306,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       id: 'trees-3d', type: 'fill-extrusion', source: 'trees', minzoom: MAP_ZOOM.detailLabels,
       layout: { visibility: 'none' },
       paint: {
-        'fill-extrusion-color': '#7fae7a',
+        'fill-extrusion-color': '#a9d597',
         'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14, ['get', 'h']],
         'fill-extrusion-base': 0,
         'fill-extrusion-opacity': fadeIn(MAP_ZOOM.detailLabels),
@@ -300,11 +320,11 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
   return {
     version: 8,
     glyphs: baseUrl + 'fonts/{fontstack}/{range}.pbf',
-    light: { anchor: 'map', position: [1.4, MAP_LIGHT.azimuth, MAP_LIGHT.altitude], intensity: 0.42, color: '#fff4e2' },
+    light: { anchor: 'map', position: [1.4, MAP_LIGHT.azimuth, MAP_LIGHT.altitude], intensity: 0.3, color: '#ffffff' },
     sky: {
-      'sky-color': '#bcd6e8',
-      'horizon-color': '#f4ece0',
-      'fog-color': '#eef0ec',
+      'sky-color': '#bcdcf6',
+      'horizon-color': '#e6f2fb',
+      'fog-color': '#eef5fa',
       'sky-horizon-blend': 0.6,
       'horizon-fog-blend': 0.7,
       'fog-ground-blend': 0.55,

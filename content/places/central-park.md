@@ -2,6 +2,6 @@
 id: central-park
 name: 中央公园
 type: 公园
-district: 曼哈顿区
+district: 中央区
 ---
-网格街区中的大公园。
+中央区里一条纵向的长公园，一直延伸到海边。

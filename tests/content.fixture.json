@@ -20,7 +20,8 @@
     "broadway": { "name": "百老汇大道", "type": "街道", "district": "曼哈顿区", "body": "斜穿网格街区的大道。" },
     "times-square": { "name": "时代广场", "type": "广场", "district": "曼哈顿区", "body": "百老汇大道与网格街区交汇处的娱乐区。" },
     "midtown": { "name": "中城", "type": "地段", "district": "曼哈顿区", "body": "写字楼和百货商场集中的地段。" },
-    "central-park": { "name": "中央公园", "type": "公园", "district": "曼哈顿区", "body": "网格街区中的大公园。" },
+    "midtown-park": { "name": "中城公园", "type": "公园", "district": "曼哈顿区", "body": "网格街区中的大公园。" },
+    "central-park": { "name": "中央公园", "type": "公园", "district": "中央区", "body": "中央区里一条纵向的长公园，一直延伸到海边。" },
     "battery-park": { "name": "炮台公园", "type": "公园", "district": "曼哈顿区", "body": "海角最尖端的公园。" },
     "promenade": { "name": "海滨长廊", "type": "地点", "district": "曼哈顿区", "body": "沿海峡的步行长廊。" },
     "star-ferry": { "name": "天星码头", "type": "码头", "district": "曼哈顿区", "body": "海峡岸边的渡轮码头。" },
@@ -32,6 +33,10 @@
     "library": { "name": "图书馆", "type": "地标", "district": "上城区", "body": "上城区的图书馆。" },
     "north-checkpoint": { "name": "北部口岸", "type": "口岸", "district": "北部边境", "body": "通往奥斯曼的边境口岸。边境管控严格，由联邦警察负责，走私时有发生。" },
     "central": { "name": "中央区", "type": "城区", "district": "—", "body": "位于曼哈顿区、圣日尔曼区和比弗利区之间的城区。" },
+    "the-market": { "name": "The Market", "type": "城区", "district": "—", "body": "位于圣日尔曼区东侧、串联曼哈顿区与中央区的密集老城商业区，以批发集市、拱廊商街和中层商住街区闻名。" },
+    "richmond": { "name": "Richmond", "type": "城区", "district": "—", "body": "位于布鲁克林区东北侧、紧邻保留地绿带的低密居住与花园社区，街道舒展，分布着公园与社区广场。" },
+    "grand-market": { "name": "中心集市广场", "type": "地标", "district": "The Market", "body": "The Market 的核心交易广场与旧拱廊集市大厅，是城中主干道交汇处的商业枢纽。" },
+    "richmond-gardens": { "name": "Richmond 花园广场", "type": "地标", "district": "Richmond", "body": "Richmond 社区中心的林荫花园与公共广场，连接东北环线与保留地绿带。" },
     "airport": { "name": "机场", "type": "交通", "district": "哈林区", "body": "位于哈林区东部的机场。" }
   }
 }

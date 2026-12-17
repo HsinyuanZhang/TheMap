@@ -22,7 +22,7 @@ export interface MapPadding {
   left: number;
 }
 
-export const mapCameraLimits = { minZoom: 7.2, maxZoom: 18, maxPitch: 80, defaultPitch: 60 } as const;
+export const mapCameraLimits = { minZoom: 8.4, maxZoom: 15.5, maxPitch: 75, defaultPitch: 55 } as const;
 export const initialMapCamera = { pitch: 0, bearing: 0 } as const;
 
 export function shouldFitOverviewForDataset(name: string, isOverview: boolean): boolean {
@@ -57,7 +57,7 @@ export function threeDimensionalView(
   continentalCenter?: [number, number],
 ): ThreeDimensionalView {
   if (zoom < 13 && continentalCenter) {
-    return { preset: true, center: continentalCenter, zoom: 15, pitch: 72, bearing: -18 };
+    return { preset: true, center: continentalCenter, zoom: 14.6, pitch: 65, bearing: -18 };
   }
   return { preset: false, center, zoom, pitch: mapCameraLimits.defaultPitch, bearing };
 }

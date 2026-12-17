@@ -62,7 +62,7 @@ export class PlacePanel {
   }
 
   showAbout(markdown: string): void {
-    this.stripe.style.background = '#c9a45c';
+    this.stripe.style.background = '#8e8e93';
     this.kicker.textContent = '城市图志';
     this.title.textContent = '摩纳哥';
     this.currentTitle = '摩纳哥';
@@ -87,7 +87,7 @@ export class PlacePanel {
     const { id, name, type, district } = document.metadata;
     const isRegion = type === '城区' || type === '邻区';
     this.stripe.style.background = isRegion
-      ? (DISTRICT_LENS_COLORS[id]?.color ?? '#c9a45c')
+      ? (DISTRICT_LENS_COLORS[id]?.color ?? '#8e8e93')
       : PLACE_COLORS[placeKind({ id, category: type })];
     this.kicker.textContent = isRegion ? (type === '城区' ? '行政区划' : '周边邻区') : '地点档案';
     this.title.textContent = name;
@@ -107,7 +107,7 @@ export class PlacePanel {
     if (!station) return undefined;
     this.renderVersion += 1;
     const primaryLine = station.lines[0]?.id as keyof typeof METRO_COLORS | undefined;
-    this.stripe.style.background = (primaryLine && METRO_COLORS[primaryLine]) || '#c9a45c';
+    this.stripe.style.background = (primaryLine && METRO_COLORS[primaryLine]) || '#8e8e93';
     this.kicker.textContent = station.lines.length > 1 ? '轨道换乘站' : '轨道交通车站';
     this.title.textContent = station.name;
     this.currentTitle = station.name;
@@ -121,7 +121,7 @@ export class PlacePanel {
 
       const badge = document.createElement('span');
       badge.className = 'metro-pill';
-      badge.style.background = METRO_COLORS[line.id as keyof typeof METRO_COLORS] ?? '#c9a45c';
+      badge.style.background = METRO_COLORS[line.id as keyof typeof METRO_COLORS] ?? '#8e8e93';
       badge.textContent = line.id;
 
       const nav = document.createElement('div');
@@ -310,7 +310,7 @@ export class PlacePanel {
         for (const lineId of station.lines) {
           const pill = document.createElement('span');
           pill.className = 'metro-pill mini';
-          pill.style.background = METRO_COLORS[lineId as keyof typeof METRO_COLORS] ?? '#c9a45c';
+          pill.style.background = METRO_COLORS[lineId as keyof typeof METRO_COLORS] ?? '#8e8e93';
           pill.textContent = lineId;
           linesWrap.append(pill);
         }

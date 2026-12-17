@@ -25,16 +25,17 @@ worker.onmessage = ({ data: message }) => {
     try {
       if (message.kind === 'world') {
         world = new WorldModel(message.data); revision = message.revision; cache.clear();
+        if (!message.first) return;
         const data = await encode(paintPixels(world, FIRST_VIEW));
         worker.postMessage({ kind: 'first', revision, data }, [data]);
         return;
       }
       if (cancelled.delete(message.id)) return;
       if (!world || revision !== message.revision) throw new Error('Paint world is not ready.');
-      const key = [revision, message.z, message.x, message.y, message.detail, message.pitch > 30, message.buildings, message.pixelRatio].join('/');
+      const key = [revision, message.z, message.x, message.y, message.buildings, message.pixelRatio].join('/');
       let data = cache.get(key);
       if (!data) {
-        data = await encode(paintPixels(world, { ...tileView(message.z, message.x, message.y, message.detail, message.pixelRatio), pitch: message.pitch, buildings: message.buildings }, PAINT.bleed * message.pixelRatio));
+        data = await encode(paintPixels(world, { ...tileView(message.z, message.x, message.y, message.pixelRatio), buildings: message.buildings }, PAINT.bleed * message.pixelRatio));
         cache.set(key, data);
       }
       if (cancelled.delete(message.id)) return;

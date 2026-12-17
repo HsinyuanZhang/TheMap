@@ -34,6 +34,7 @@ import { layerIds, type LayerGroup } from './map-layer-groups';
 import { createRegionalBlockPattern } from './block-patterns';
 import { deferRegionalPatternLayers, registerRegionalPatternsBeforeLayers } from './regional-pattern-layers';
 import { PaintProtocol } from './paint-protocol';
+import { toKm, toLngLat } from './world-model';
 import { LOCAL_IDEOGRAPH_FONT, overlaySources, displayLabels, tagManhattanGeometry, metroOpacity } from './map-overlays';
 import { createLabelImage, labelImageIds, labelImageOptions } from './map-label-images';
 import {
@@ -41,6 +42,7 @@ import {
   buildingBandColorExpression,
   type MapLensId,
 } from './map-lenses';
+import type { CameraSnapshot } from './view-state';
 
 export type { Dataset, MapDatasets } from './dataset-loader';
 
@@ -74,6 +76,9 @@ const centerBounds: CenterBounds = {
   east: centerNortheast[0],
   north: centerNortheast[1],
 };
+
+/** The part of a neighbouring country, in km, that is brought into view when it is selected. */
+const NEIGHBOUR_FRAME = { west: -30, south: -5, east: 80, north: 90 } as const;
 
 function positions(geometry: Geometry | null): Position[] {
   if (!geometry) return [];
@@ -163,7 +168,7 @@ export class MapController {
       container,
       style: initialStyle.style,
       center: [-149.8, 40.17],
-      zoom: 8.4,
+      zoom: 10.2,
       pitch: initialMapCamera.pitch,
       bearing: initialMapCamera.bearing,
       minZoom: mapCameraLimits.minZoom,
@@ -187,8 +192,7 @@ export class MapController {
       this.applyLensVisuals();
     });
     this.map.on('remove', () => this.painter.dispose());
-    this.map.on('zoom', () => this.painter.renderState(this.map.getZoom(), this.map.getPitch(), this.layerVisibility.buildings));
-    this.map.on('resize', () => this.painter.renderState(this.map.getZoom(), this.map.getPitch(), this.layerVisibility.buildings));
+    this.map.on('resize', () => this.painter.renderState(this.layerVisibility.buildings));
     this.installCenterBounds();
     this.map.on('movestart', () => {
       if (!this.applyingLayout) this.isOverview = false;
@@ -394,15 +398,16 @@ export class MapController {
     const isDistricts = this.activeLens === 'districts';
 
     if (this.map.getLayer('painted-terrain')) {
-      this.map.setPaintProperty('painted-terrain', 'raster-saturation', isTransit ? -0.58 : isBuildings ? -0.35 : isDistricts ? -0.45 : 0);
-      this.map.setPaintProperty('painted-terrain', 'raster-brightness-max', isTransit ? 0.68 : isBuildings ? 0.8 : isDistricts ? 0.78 : 1);
+      // On a light map a lens steps the ground back by washing it out, not by darkening it.
+      this.map.setPaintProperty('painted-terrain', 'raster-saturation', isTransit ? -0.7 : isBuildings ? -0.4 : isDistricts ? -0.55 : 0);
+      this.map.setPaintProperty('painted-terrain', 'raster-brightness-min', isTransit ? 0.2 : isBuildings ? 0.08 : isDistricts ? 0.12 : 0);
     }
     if (this.map.getLayer('district-lens-fill')) {
-      this.map.setPaintProperty('district-lens-fill', 'fill-opacity', isDistricts ? 0.54 : 0);
+      this.map.setPaintProperty('district-lens-fill', 'fill-opacity', isDistricts ? 0.46 : 0);
     }
     if (this.map.getLayer('district-boundaries')) {
-      this.map.setPaintProperty('district-boundaries', 'line-width', isDistricts ? 2.2 : 1.2);
-      this.map.setPaintProperty('district-boundaries', 'line-opacity', isDistricts ? 0.92 : 0.5);
+      this.map.setPaintProperty('district-boundaries', 'line-width', isDistricts ? 2 : 0.9);
+      this.map.setPaintProperty('district-boundaries', 'line-opacity', isDistricts ? 0.9 : 0.34);
     }
     if (this.map.getLayer('metro-lines')) {
       this.map.setPaintProperty('metro-lines', 'line-opacity', isTransit ? 1 : metroOpacity);
@@ -418,7 +423,7 @@ export class MapController {
   }
 
   private applyRenderingState(): void {
-    this.painter.renderState(this.map.getZoom(), this.map.getPitch(), this.layerVisibility.buildings);
+    this.painter.renderState(this.layerVisibility.buildings);
     const state = mapRenderState(
       this.map.getPitch(), this.layerVisibility.buildings, this.showAllBuildings, this.selectedId,
     );
@@ -525,15 +530,52 @@ export class MapController {
   resetOverview(): void {
     const bounds = overviewBounds(this.datasets.districts);
     if (!bounds) return;
-    this.map.fitBounds(bounds, {
-      padding: this.getCameraPadding(),
-      absolutePadding: true,
-      pitch: 0,
-      bearing: 0,
-      duration: 650,
-      essential: true,
-    });
-    this.isOverview = true;
+    this.applyingLayout = true;
+    try {
+      this.map.fitBounds(bounds, {
+        padding: this.getCameraPadding(),
+        absolutePadding: true,
+        pitch: 0,
+        bearing: 0,
+        duration: 650,
+        essential: true,
+      });
+      this.isOverview = true;
+    } finally {
+      this.applyingLayout = false;
+    }
+  }
+
+  isInOverview(): boolean {
+    return this.isOverview;
+  }
+
+  getCamera(): CameraSnapshot {
+    const center = this.map.getCenter();
+    return {
+      zoom: this.map.getZoom(),
+      lat: center.lat,
+      lng: center.lng,
+      pitch: this.map.getPitch(),
+      bearing: this.map.getBearing(),
+    };
+  }
+
+  restoreCamera(camera: CameraSnapshot): void {
+    this.isOverview = false;
+    this.applyingLayout = true;
+    try {
+      this.map.jumpTo({
+        center: clampCenterToBounds({ lng: camera.lng, lat: camera.lat }, centerBounds),
+        zoom: camera.zoom,
+        pitch: camera.pitch,
+        bearing: camera.bearing,
+        padding: this.getCameraPadding(),
+      });
+    } finally {
+      this.applyingLayout = false;
+    }
+    this.applyRenderingState();
   }
 
   focus(selection: MapSelection, initial = false): void {
@@ -544,12 +586,16 @@ export class MapController {
   focusPlace(id: string, initial = false): void {
     const duration = initial ? 0 : 850;
     const padding = this.getCameraPadding();
-    const region = [...findById(this.datasets.districts, id), ...findById(this.datasets.land, id)];
-    if (region.length > 0) {
+    const district = findById(this.datasets.districts, id), neighbour = findById(this.datasets.land, id);
+    if (district.length > 0 || neighbour.length > 0) {
       this.isOverview = false;
-      this.map.fitBounds(boundsFromPositions(region.flatMap((feature) => positions(feature.geometry))), {
-        padding, absolutePadding: true, duration, essential: true,
-      });
+      // A neighbour runs on far past the territory, so only the part beside it is framed.
+      const points = district.length > 0 ? district.flatMap((feature) => positions(feature.geometry))
+        : neighbour.flatMap((feature) => positions(feature.geometry)).map((position) => {
+          const [x, y] = toKm(position);
+          return toLngLat([Math.max(NEIGHBOUR_FRAME.west, Math.min(NEIGHBOUR_FRAME.east, x)), Math.max(NEIGHBOUR_FRAME.south, Math.min(NEIGHBOUR_FRAME.north, y))]);
+        });
+      this.map.fitBounds(boundsFromPositions(points), { padding, absolutePadding: true, duration, essential: true });
       return;
     }
     if (id === 'airport') {

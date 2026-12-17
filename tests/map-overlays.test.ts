@@ -21,7 +21,7 @@ test('Phase 4 style validates with real data; all road casings precede fills, hi
   assert.ok(ids.indexOf('metro-casing') > ids.indexOf('highway-centerline'));
   assert.ok(ids.indexOf('metro-lines') > ids.indexOf('metro-casing'));
   assert.ok(ids.indexOf('district-labels') > ids.indexOf('metro-lines'));
-  for (const [id, width, color, zoom] of [['highways', 3.6, '#f3b54a', 7.2], ['arterials', 1.9, '#fbf4e0', 9.5], ['local-roads', 1.2, '#f0e6c8', 11], ['rural-roads', 1.1, '#e9dcb8', 11]] as const) {
+  for (const [id, width, color, zoom] of [['highways', 3.4, '#fbd971', 7.2], ['arterials', 1.6, '#ffffff', 9.5], ['local-roads', 1.25, '#ffffff', 10.2], ['rural-roads', 1.1, '#ffffff', 10.2]] as const) {
     const layer = layers.find(l => l.id === id); assert.ok(layer?.type === 'line');
     assert.equal(layer.minzoom, zoom); assert.equal(layer.paint?.['line-color'], color);
     const stops = layer.paint?.['line-width'] as unknown[];
@@ -48,7 +48,7 @@ test('highway shields are deterministic, lie on each route and are spaced at 8 k
 
 test('only common U1/U2 segments have opposite offsets; all metro parts toggle together', () => {
   const display = createMetroDisplay(data.metro_lines), ends = createMetroEnds(data.metro_lines);
-  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 6);
+  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 12);
   for (const [id, offset] of [['U1', -1], ['U2', 1]] as const) assert.ok(display.features.some(f => f.properties.id === id && f.properties.offset === offset));
   assert.ok(display.features.filter(f => f.properties.id === 'U3').every(f => f.properties.offset === 0));
   const layers = createMapStyle('/', data).layers;
@@ -68,12 +68,12 @@ test('only common U1/U2 segments have opposite offsets; all metro parts toggle t
 test('priority plates, serif districts, vertical Reserve label and airport key buildings follow Phase 4', () => {
   const style = createMapStyle('/', data), labels = style.layers.filter(l => l.type === 'symbol');
   const overview = labels.find(l => l.id === 'overview-place-labels'); assert.ok(overview?.type === 'symbol');
-  assert.equal(overview.minzoom, 7.2); assert.equal(overview.layout?.['icon-text-fit'], 'both'); assert.equal(overview.paint?.['text-color'], '#f4ead1');
+  assert.equal(overview.minzoom, 7.2); assert.equal(overview.layout?.['icon-text-fit'], 'both'); assert.equal(overview.paint?.['text-color'], '#1c1c1e');
   const annotations = createPointAnnotations(data);
   assert.equal(annotations.features.filter(f => f.properties.annotationType === 'place' && (OVERVIEW_PLACES as readonly unknown[]).includes(f.properties.id)).length, 6);
   for (const id of OVERVIEW_PLACES) assert.ok(data.pois.features.some(f => f.properties.id === id));
   const district = labels.find(l => l.id === 'district-labels'); assert.ok(district?.type === 'symbol');
-  assert.equal(district.maxzoom, 13); assert.equal(district.layout?.['text-letter-spacing'], 0.42); assert.ok(LOCAL_IDEOGRAPH_FONT.includes('serif'));
+  assert.equal(district.maxzoom, 13.2); assert.equal(district.layout?.['text-letter-spacing'], 0.22); assert.ok(LOCAL_IDEOGRAPH_FONT.includes('sans-serif'));
   const east = labels.find(l => l.id === 'reserve-east-label'); assert.ok(east?.type === 'symbol'); assert.deepEqual(east.layout?.['text-writing-mode'], ['vertical']);
   const hit = style.layers.find(l => l.id === 'airport-hit'); assert.ok(hit?.type === 'fill'); assert.equal(hit.paint?.['fill-opacity'], 0);
   const buildings = data.buildings.features.filter(f => f.properties.id === 'airport');
@@ -117,7 +117,7 @@ test('neighbor annotations stay near the country and sea names use a valid itali
   }
   assert.deepEqual(displayLabels(emptyMapDatasets().labels).features, []);
   const sea = createMapStyle('/', data).layers.find(l => l.id === 'sea-labels'); assert.ok(sea?.type === 'symbol');
-  assert.deepEqual(sea.layout?.['text-font'], ['DejaVu Serif Italic', 'DejaVu Serif', 'serif']);
+  assert.deepEqual(sea.layout?.['text-font'], ['DejaVu Sans', 'sans-serif']);
 });
 
 test('Canvas label images are local and stretchable; boundary meanders are visible at overview', () => {
@@ -126,7 +126,7 @@ test('Canvas label images are local and stretchable; boundary meanders are visib
   for (const id of labelImageIds) {
     const o = labelImageOptions(id); assert.equal(o.pixelRatio, 2); assert.ok(o.stretchX[0][0] < o.stretchX[0][1]); assert.ok(o.stretchY[0][0] < o.stretchY[0][1]);
   }
-  for (const id of ['st-germain-harlem', 'uptown-brooklyn', 'central-beverly', 'harlem-brooklyn']) {
+  for (const id of ['market-harlem', 'st-germain-market', 'uptown-brooklyn', 'central-beverly', 'harlem-brooklyn', 'brooklyn-richmond']) {
     const path = internalBoundaries.find(b => b.id === id)!.coordinates;
     assert.ok(Math.max(...path.map(p => segmentDistance(...p, path[0], path.at(-1)!))) > 0.35, id);
   }

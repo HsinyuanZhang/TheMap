@@ -253,7 +253,7 @@ export function routeOnRoads(
         );
         if (endIndex < 1) throw new Error("Broadway does not reach the Times Square station.");
         segment = [...pathBetween(previous.position, broadway.coordinates[0]!), ...broadway.coordinates.slice(1, endIndex + 1)];
-      } else if ((line.id === "U1" && previous.id === "station-times-square" && next.id === "station-central-park")
+      } else if ((line.id === "U1" && previous.id === "station-times-square" && next.id === "station-midtown-park")
         || (line.id === "U2" && previous.id === "station-continental-tower" && next.id === "station-exchange-square")) {
         segment = [previous.position, next.position];
       } else if (previous.district === "曼哈顿区" && next.district === "曼哈顿区") {

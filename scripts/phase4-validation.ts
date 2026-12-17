@@ -40,7 +40,7 @@ export function maximumTurn(path: readonly XY[], exceptGrid = false): number {
 export function validatePhase4Data(data: ReadonlyMap<string, Dataset>): void {
   const get = (name: string): Dataset => { const value = data.get(name); assert.ok(value, `${name} dataset required`); return value; };
   const districtData = get('districts');
-  assert.equal(districtData.features.length, 9);
+  assert.equal(districtData.features.length, 11);
   const blocks = get('blocks'), buildings = get('buildings');
   assert.ok(!blocks.features.some(f => f.properties?.kind === 'superblock'), 'obsolete superblocks must not be exported');
   assert.ok(!buildings.features.some(f => ['villa', 'town-house', 'warehouse', 'uptown-support'].includes(String(f.properties?.kind))),
@@ -55,7 +55,7 @@ export function validatePhase4Data(data: ReadonlyMap<string, Dataset>): void {
     width: Number(f.properties?.width), coordinates: (f.geometry as LineString).coordinates.map(local),
   }));
   const arterials = roads.filter(r => r.roadClass === 'arterial');
-  assert.ok(arterials.length >= 12 && arterials.length <= 20, `arterial count ${arterials.length} must be 12–20`);
+  assert.ok(arterials.length >= 18 && arterials.length <= 48, `arterial count ${arterials.length} must be 18–48`);
   const boundaries = get('boundaries').features.filter(f => f.properties?.kind !== 'north-border');
   for (const f of boundaries) {
     const path = (f.geometry as LineString).coordinates.map(local);

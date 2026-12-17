@@ -5,7 +5,8 @@ import { datasetNames, type MapDatasets } from '../src/dataset-loader';
 import { paintPixels, type Pixels } from '../src/terrain-painter';
 import { WorldModel } from '../src/world-model';
 
-const output = resolve(process.argv[2] ?? '/home/ubuntu/phase4/out');
+// Paints a few reference views of the ground to PNG files, without a browser: tsx scripts/render-terrain.ts [directory]
+const output = resolve(process.argv[2] ?? 'terrain-preview');
 const world = new WorldModel(Object.fromEntries(await Promise.all(datasetNames.map(async name => [name,
   JSON.parse(await readFile(new URL(`../public/data/${name}.geojson`, import.meta.url), 'utf8'))]))) as unknown as MapDatasets);
 function crc32(bytes: Uint8Array): number {
@@ -29,14 +30,15 @@ function png(pixels: Pixels): Buffer {
 }
 await mkdir(output, { recursive: true });
 for (const [name, cx, cy, scale, width, height] of [
-  ['overview', 19, 17.5, 27, 1600, 1200],
+  ['overview', 19, 17.5, 22, 1600, 1100],
+  ['region', 20, 30, 5.6, 1600, 1100],
   ['central', 14, 4.5, 96, 1600, 1000],
-  ['harlem', 27, 13, 96, 1600, 1000],
-  ['initial', 19, 17.5, 2 ** 8.7 / 59.96, 512, 384],
+  ['harlem', 26, 14, 96, 1600, 1000],
+  ['reserve', 24, 29, 60, 1600, 1000],
 ] as const) {
   const pixels = paintPixels(world, { west: cx - width / 2 / scale, east: cx + width / 2 / scale,
-    north: cy + height / 2 / scale, south: cy - height / 2 / scale, width, height, zoom: Math.log2(scale * 59.96) });
-  const path = resolve(output, `paint-${name}-v2.png`);
+    north: cy + height / 2 / scale, south: cy - height / 2 / scale, width, height });
+  const path = resolve(output, `paint-${name}.png`);
   await writeFile(path, png(pixels));
-  console.log(`Rendered ${path} (${width}x${height}; cx=${cx}, cy=${cy}, s=${scale})`);
+  console.log(`Rendered ${path} (${width}x${height}; cx=${cx}, cy=${cy}, ${scale} px/km)`);
 }

@@ -30,6 +30,19 @@ npm run build
 
 地形、海岸线和街区形态仍是虚构世界观的示意数据，不代表现实地图，也不增加新的设定文本或地点。
 
+## 地面底图
+
+地面由 `src/terrain-painter.ts` 在浏览器的 Worker 里按瓦片绘制。每个像素只取那里的地表颜色，再按地形加上明暗，上面不叠任何小图形；街道和田埂按像素面积过滤，缩小以后融成一片色调。地表是什么由 `src/world-model.ts` 决定：
+
+- 海岸线、陆地边界、城市与保留地的界线都来自 `data/source.ts`，画成不规则的自然线形。曼哈顿区的岸线保持原样。
+- 城区的建筑密度在商业核心、地标和地铁站附近最高，向保留地的界线变疏。建成区的边缘不与界线重合，最多后退两公里左右。
+- 地形和地表在陆地边界两侧是连续的，边界只是画在上面的一条线。
+- 两条未命名的河流定义在 `data/source.ts` 的 `rivers` 中，随 `terrain` 数据输出，由样式里的 `rivers` 图层绘制。
+- 中央公园是中央区里一条纵向的长公园，南端到海岸，范围由 `data/source.ts` 的 `centralPark` 给出；园内的湖定义在 `data/generate.ts` 的 `parkLakes` 中。
+- 配色是浅色的：米白的城区、白色的街道、黄色的高速公路、浅绿的公园和林地、浅蓝的海。地面的颜色在 `src/terrain-painter.ts`，矢量图层和图例的颜色在 `src/map-style.ts` 与 `src/map-overlays.ts`，界面的颜色在 `src/style.css` 开头的变量里。
+
+`npx tsx scripts/render-terrain.ts [目录]` 可以不开浏览器，直接把几个参考视角画成 PNG，用来在改动地表规则后快速查看效果。
+
 ## 新增地点
 
 1. 在 `content/places/<id>.md` 新建文件，使用 `id`、`name`、`type`、`district` 四个 frontmatter 字段。
@@ -40,6 +53,8 @@ npm run build
 城区与邻区由 `districts`、`land` 定义；点位在 `points` 中定义，公园在 `parks` 中定义，道路在 `roads` 中定义。一个地点可同时对应点位和地标建筑或道路，以便在不同缩放级别点击。
 
 ## 修改地铁
+
+全网共六条线（U1–U6）。圣日尔曼区、中央区和 The Market 的站点很密，比弗利区没有车站，也没有线路经过；`npm run validate` 会检查这两点。曼哈顿区内的线路必须沿道路走，区外的线路只在车站相交。新站的站名按所在街道或城区方位暂时命名，待作者确认。
 
 在 `data/source.ts` 修改 `stations` 中的坐标或 `transitLines` 中的站点顺序和线路颜色。线路几何按站点顺序从 `stations` 坐标自动生成，不要维护重复的线路坐标。站点线路归属、换乘关系及前后站顺序都从这份定义生成。站名、颜色或站点次序有经作者确认的变化时，也更新 `tests/transit.fixture.json`。运行 `npm run build:data`、`npm run validate` 和 `npm test`。
 
