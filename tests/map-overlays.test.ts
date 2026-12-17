@@ -21,7 +21,7 @@ test('Phase 4 style validates with real data; all road casings precede fills, hi
   assert.ok(ids.indexOf('metro-casing') > ids.indexOf('highway-centerline'));
   assert.ok(ids.indexOf('metro-lines') > ids.indexOf('metro-casing'));
   assert.ok(ids.indexOf('district-labels') > ids.indexOf('metro-lines'));
-  for (const [id, width, color, zoom] of [['highways', 3.7, '#ebd798', 7.2], ['arterials', 1.6, '#cfd6dd', 9.5], ['local-roads', 1.25, '#b6bec6', 10.2], ['rural-roads', 1.1, '#9aa3ac', 10.2]] as const) {
+  for (const [id, width, color, zoom] of [['highways', 3.4, '#fbd971', 7.2], ['arterials', 1.6, '#ffffff', 9.5], ['local-roads', 1.25, '#ffffff', 10.2], ['rural-roads', 1.1, '#ffffff', 10.2]] as const) {
     const layer = layers.find(l => l.id === id); assert.ok(layer?.type === 'line');
     assert.equal(layer.minzoom, zoom); assert.equal(layer.paint?.['line-color'], color);
     const stops = layer.paint?.['line-width'] as unknown[];
@@ -48,7 +48,7 @@ test('highway shields are deterministic, lie on each route and are spaced at 8 k
 
 test('only common U1/U2 segments have opposite offsets; all metro parts toggle together', () => {
   const display = createMetroDisplay(data.metro_lines), ends = createMetroEnds(data.metro_lines);
-  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 6);
+  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 12);
   for (const [id, offset] of [['U1', -1], ['U2', 1]] as const) assert.ok(display.features.some(f => f.properties.id === id && f.properties.offset === offset));
   assert.ok(display.features.filter(f => f.properties.id === 'U3').every(f => f.properties.offset === 0));
   const layers = createMapStyle('/', data).layers;
@@ -68,7 +68,7 @@ test('only common U1/U2 segments have opposite offsets; all metro parts toggle t
 test('priority plates, serif districts, vertical Reserve label and airport key buildings follow Phase 4', () => {
   const style = createMapStyle('/', data), labels = style.layers.filter(l => l.type === 'symbol');
   const overview = labels.find(l => l.id === 'overview-place-labels'); assert.ok(overview?.type === 'symbol');
-  assert.equal(overview.minzoom, 7.2); assert.equal(overview.layout?.['icon-text-fit'], 'both'); assert.equal(overview.paint?.['text-color'], '#eef2f6');
+  assert.equal(overview.minzoom, 7.2); assert.equal(overview.layout?.['icon-text-fit'], 'both'); assert.equal(overview.paint?.['text-color'], '#1c1c1e');
   const annotations = createPointAnnotations(data);
   assert.equal(annotations.features.filter(f => f.properties.annotationType === 'place' && (OVERVIEW_PLACES as readonly unknown[]).includes(f.properties.id)).length, 6);
   for (const id of OVERVIEW_PLACES) assert.ok(data.pois.features.some(f => f.properties.id === id));

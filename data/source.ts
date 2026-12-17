@@ -298,14 +298,6 @@ const batteryParkRing = closeRing([
   [-1.35, -1.52],
 ]);
 
-export const parks: readonly ParkDefinition[] = [
-  {
-    id: "central-park", name: "中央公园", kind: "park",
-    ring: [[4.336, 5.482], [5.896, 5.482], [5.896, 7.69], [4.336, 7.69], [4.336, 5.482]],
-  },
-  { id: "battery-park", name: "炮台公园", kind: "park", ring: batteryParkRing },
-];
-
 const coastYAtX = (x: number): number => {
   let southernmost: number | undefined;
   for (let index = 1; index < southernCoast.length; index += 1) {
@@ -319,6 +311,38 @@ const coastYAtX = (x: number): number => {
   if (southernmost !== undefined) return southernmost;
   throw new Error("Coastline does not cross the requested x-coordinate.");
 };
+
+/** Central Park: a long north–south strip through the Central district, from its northern blocks down to the shore. */
+export const centralPark = { west: 11.5, east: 12.5, top: 8.8, corner: 0.4 } as const;
+const centralParkRing: Ring = (() => {
+  const { west, east, top, corner } = centralPark;
+  const shoreline = 0.03;
+  const arc = (cx: number, cy: number, from: number, to: number): XY[] => Array.from({ length: 9 }, (_, index) => {
+    const angle = from + (to - from) * index / 8;
+    return [cx + Math.cos(angle) * corner, cy + Math.sin(angle) * corner] as const;
+  });
+  const shore = southernCoast
+    .filter(([x]) => x > west + 0.02 && x < east - 0.02)
+    .sort((a, b) => a[0] - b[0])
+    .map(([x, y]): XY => [x, y + shoreline]);
+  return closeRing([
+    [east, coastYAtX(east) + shoreline],
+    ...arc(east - corner, top - corner, 0, Math.PI / 2),
+    ...arc(west + corner, top - corner, Math.PI / 2, Math.PI),
+    [west, coastYAtX(west) + shoreline],
+    ...shore,
+    [east, coastYAtX(east) + shoreline],
+  ]);
+})();
+
+export const parks: readonly ParkDefinition[] = [
+  {
+    id: "midtown-park", name: "中城公园", kind: "park",
+    ring: [[4.336, 5.482], [5.896, 5.482], [5.896, 7.69], [4.336, 7.69], [4.336, 5.482]],
+  },
+  { id: "battery-park", name: "炮台公园", kind: "park", ring: batteryParkRing },
+  { id: "central-park", name: "中央公园", kind: "park", ring: centralParkRing },
+];
 
 const promenadeCoordinates: Ring = Array.from({ length: 30 }, (_, index) => {
   const x = 1.5 + index * (7.3 / 29);
@@ -335,7 +359,8 @@ export const points: readonly PointDefinition[] = [
   { id: "broadway", name: "百老汇大道", category: "街道", district: "曼哈顿区", position: [4.5, 3.35] },
   { id: "times-square", name: "时代广场", category: "广场", district: "曼哈顿区", position: [5.908, 5.013] },
   { id: "midtown", name: "中城", category: "地段", district: "曼哈顿区", position: [7.65, 5.9] },
-  { id: "central-park", name: "中央公园", category: "公园", district: "曼哈顿区", position: [5.05, 6.25] },
+  { id: "midtown-park", name: "中城公园", category: "公园", district: "曼哈顿区", position: [5.05, 6.25] },
+  { id: "central-park", name: "中央公园", category: "公园", district: "中央区", position: [12, 4.05] },
   { id: "battery-park", name: "炮台公园", category: "公园", district: "曼哈顿区", position: [-1.25, -1.05] },
   { id: "promenade", name: "海滨长廊", category: "地点", district: "曼哈顿区", position: [2.1, coastYAtX(2.1) + 0.025] },
   { id: "star-ferry", name: "天星码头", category: "码头", district: "曼哈顿区", position: [8.1, coastYAtX(8.1) + 0.005] },
@@ -352,39 +377,103 @@ export const points: readonly PointDefinition[] = [
 ];
 
 export const stations: readonly StationDefinition[] = [
+  // Manhattan
   { id: "station-battery-park", name: "炮台公园", district: "曼哈顿区", position: [-0.8, -1.25] },
   { id: "station-strait-exchange", name: "海峡交易所", district: "曼哈顿区", position: [0.473172, 0.149533] },
   { id: "station-times-square", name: "时代广场", district: "曼哈顿区", position: [5.908, 5.013] },
-  { id: "station-central-park", name: "中央公园", district: "曼哈顿区", position: [5.908, 7.129] },
-  { id: "station-st-germain", name: "圣日尔曼", district: "圣日尔曼区", position: [8, 13] },
-  { id: "station-city-hall", name: "市政府", district: "上城区", position: [7.45, 20.75] },
-  { id: "station-hospital", name: "大医院", district: "上城区", position: [10.55, 22.1] },
+  { id: "station-midtown-park", name: "中城公园", district: "曼哈顿区", position: [5.908, 7.129] },
   { id: "station-continental-tower", name: "大陆集团大厦", district: "曼哈顿区", position: [4.627522, 1.762421] },
   { id: "station-exchange-square", name: "交易广场", district: "曼哈顿区", position: [7.425816, 1.860139] },
-  { id: "station-beverly", name: "比弗利", district: "比弗利区", position: [18.5, 2.75] },
-  { id: "station-beverly-east", name: "比弗利东", district: "比弗利区", position: [26.5, 2.75] },
+  // Saint-Germain
+  { id: "station-st-germain-south", name: "圣日尔曼南", district: "圣日尔曼区", position: [6.896692, 9.9] },
+  { id: "station-st-germain-southeast", name: "圣日尔曼东南", district: "圣日尔曼区", position: [7.501147, 11.6] },
+  { id: "station-st-germain", name: "圣日尔曼", district: "圣日尔曼区", position: [8, 13] },
+  { id: "station-market-north-road-west", name: "集市北路西", district: "圣日尔曼区", position: [7.9175, 14.1] },
+  { id: "station-st-germain-north", name: "圣日尔曼北", district: "圣日尔曼区", position: [7.7975, 15.7] },
+  { id: "station-west-shore-avenue", name: "西海滨大道", district: "圣日尔曼区", position: [2, 13.1] },
+  { id: "station-west-bank-avenue", name: "西岸大道", district: "圣日尔曼区", position: [3.9, 13] },
+  { id: "station-st-germain-west-avenue", name: "圣日尔曼西大道", district: "圣日尔曼区", position: [6.1, 13] },
+  { id: "station-st-germain-east", name: "圣日尔曼东", district: "圣日尔曼区", position: [9.75, 12.93] },
+  { id: "station-market-north-road", name: "集市北路", district: "圣日尔曼区", position: [9.75, 15.5] },
+  { id: "station-st-germain-northwest", name: "圣日尔曼西北", district: "圣日尔曼区", position: [5.9, 15.6] },
+  { id: "station-west-bank-avenue-north", name: "西岸大道北", district: "圣日尔曼区", position: [3.75, 15.1] },
+  { id: "station-st-germain-west", name: "圣日尔曼西", district: "圣日尔曼区", position: [3.3, 11.2] },
+  { id: "station-st-germain-southwest", name: "圣日尔曼西南", district: "圣日尔曼区", position: [3.45, 9.7] },
+  // Central
+  { id: "station-central-west", name: "中央区西", district: "中央区", position: [9.7, 2.649039] },
+  { id: "station-strait-road", name: "海峡中路", district: "中央区", position: [10.9, 3.065311] },
+  { id: "station-central-park", name: "中央公园", district: "中央区", position: [12.56, 3.34] },
+  { id: "station-strait-road-east", name: "海峡中路东", district: "中央区", position: [13.3, 3.35] },
+  { id: "station-central-east", name: "中央区东", district: "中央区", position: [14, 5.1] },
+  { id: "station-central-boulevard-north", name: "中央大道北", district: "中央区", position: [14.35, 7.65] },
+  { id: "station-central-south", name: "中央区南", district: "中央区", position: [10.75, 1.2] },
+  { id: "station-central-boulevard", name: "中央大道", district: "中央区", position: [10.7, 4.75] },
+  { id: "station-central-diagonal", name: "中央斜街", district: "中央区", position: [10.55, 6.35] },
+  { id: "station-central-northwest", name: "中央区西北", district: "中央区", position: [10.2, 7.588571] },
+  { id: "station-central-park-north", name: "中央公园北", district: "中央区", position: [12, 9.15] },
+  { id: "station-central-park-south", name: "中央公园南", district: "中央区", position: [12.56, 0.85] },
+  { id: "station-central-diagonal-east", name: "中央斜街东", district: "中央区", position: [12.56, 4.7] },
+  { id: "station-central-boulevard-east", name: "中央大道东", district: "中央区", position: [12.6, 6.3] },
+  { id: "station-central-north", name: "中央区北", district: "中央区", position: [12.78, 8.15] },
+  // The Market
+  { id: "station-market-southwest", name: "集市西南", district: "The Market", position: [10.62, 9.15] },
+  { id: "station-midtown-extension", name: "中城东延线", district: "The Market", position: [10.75, 10.45] },
+  { id: "station-market-west", name: "集市西", district: "The Market", position: [11.05, 11.7] },
+  { id: "station-arcade-street", name: "拱廊横街", district: "The Market", position: [11.25, 12.87] },
+  { id: "station-market-northwest", name: "集市西北", district: "The Market", position: [11.1, 14.5] },
+  { id: "station-market-avenue-south", name: "集市大道南", district: "The Market", position: [13.2, 9.7] },
+  { id: "station-market-south", name: "集市南", district: "The Market", position: [13.2, 11.25] },
+  { id: "station-grand-market", name: "中心集市广场", district: "The Market", position: [13.2, 12.8] },
+  { id: "station-market-middle-road", name: "集市中路", district: "The Market", position: [13.25, 14.2] },
+  { id: "station-market-north", name: "集市北", district: "The Market", position: [13.35, 15.75] },
+  { id: "station-market-southeast", name: "集市东南", district: "The Market", position: [14.85, 10.36] },
+  { id: "station-market-east", name: "集市东", district: "The Market", position: [14.9, 12.85] },
+  { id: "station-market-middle-road-east", name: "集市中路东", district: "The Market", position: [14.8, 14.7] },
+  { id: "station-market-northeast", name: "集市东北", district: "The Market", position: [14.6, 16.3] },
+  // Harlem
+  { id: "station-harlem-south", name: "哈林南", district: "哈林区", position: [18.4, 11.67] },
+  { id: "station-brooklyn-west-avenue", name: "布鲁克林西大道", district: "哈林区", position: [17.3, 13] },
+  { id: "station-harlem-west", name: "哈林西", district: "哈林区", position: [19.7, 13] },
   { id: "station-harlem", name: "哈林", district: "哈林区", position: [22, 13] },
+  { id: "station-airport", name: "机场", district: "哈林区", position: [23.442382, 11.907757] },
+  { id: "station-harlem-north", name: "哈林北", district: "哈林区", position: [22, 15.6] },
+  // Uptown, Brooklyn and the Reserve
+  { id: "station-uptown-south", name: "上城南", district: "上城区", position: [7.613333, 18.3] },
+  { id: "station-city-hall", name: "市政府", district: "上城区", position: [7.45, 20.75] },
+  { id: "station-hospital", name: "大医院", district: "上城区", position: [10.55, 22.1] },
+  { id: "station-uptown-east", name: "上城东", district: "上城区", position: [13.05, 17.9] },
+  { id: "station-library", name: "图书馆", district: "上城区", position: [12.4, 19.85] },
+  { id: "station-brooklyn-south", name: "布鲁克林南", district: "布鲁克林区", position: [22, 18.2] },
   { id: "station-brooklyn", name: "布鲁克林", district: "布鲁克林区", position: [22, 21] },
   { id: "station-reserve-south", name: "保留地南", district: "保留地", position: [22, 25.3] },
 ];
 
+/**
+ * Six lines. Saint-Germain, the Central district and The Market carry a dense grid of them; Beverly has none.
+ * Inside Manhattan every route keeps to a road; outside it lines only meet at stations.
+ */
 export const transitLines: readonly TransitLineDefinition[] = [
   {
     id: "U1", color: "#D32F2F",
-    stations: ["station-battery-park", "station-strait-exchange", "station-times-square", "station-central-park", "station-st-germain", "station-city-hall", "station-hospital"],
+    stations: ["station-battery-park", "station-strait-exchange", "station-times-square", "station-midtown-park",
+      "station-st-germain-south", "station-st-germain-southeast", "station-st-germain", "station-market-north-road-west",
+      "station-st-germain-north", "station-uptown-south", "station-city-hall", "station-hospital"],
     routes: {
       "station-battery-park>station-strait-exchange": [[-0.8, -1.25], [-0.05, -1.25], [-0.05, -0.65], [0.473172, 0.149533]],
       "station-strait-exchange>station-times-square": [
         [0.473172, 0.149533], [1.5, 0.75], [2.8, 1.6], [3.7, 2.5], [4.5, 3.35], [5.908, 5.013],
       ],
-      "station-times-square>station-central-park": [[5.908, 5.013], [5.908, 7.129]],
-      "station-st-germain>station-city-hall": [[8, 13], [7.7, 17], [7.45, 20.75]],
+      "station-times-square>station-midtown-park": [[5.908, 5.013], [5.908, 7.129]],
+      "station-st-germain-north>station-uptown-south": [[7.7975, 15.7], [7.7, 17], [7.613333, 18.3]],
       "station-city-hall>station-hospital": [[7.45, 20.75], [8, 21], [9.4, 22], [10.55, 22.1]],
     },
   },
   {
     id: "U2", color: "#1976D2",
-    stations: ["station-strait-exchange", "station-continental-tower", "station-exchange-square", "station-beverly", "station-beverly-east"],
+    stations: ["station-strait-exchange", "station-continental-tower", "station-exchange-square", "station-central-west",
+      "station-strait-road", "station-central-park", "station-strait-road-east", "station-central-east",
+      "station-central-boulevard-north", "station-market-southeast", "station-market-east", "station-market-middle-road-east",
+      "station-market-northeast"],
     routes: {
       "station-strait-exchange>station-continental-tower": [
         [0.473172, 0.149533], [1.5, 0.75], [2.8, 1.6], [4.627522, 1.762421],
@@ -392,15 +481,45 @@ export const transitLines: readonly TransitLineDefinition[] = [
       "station-continental-tower>station-exchange-square": [
         [4.627522, 1.762421], [5.4, 1.79], [6.4, 1.82], [7.425816, 1.860139],
       ],
-      "station-exchange-square>station-beverly": [[7.425816, 1.860139], [11, 3.1], [15.3, 2.9], [18.5, 2.75]],
-      "station-beverly>station-beverly-east": [[18.5, 2.75], [22, 2.75], [26.5, 2.75]],
+      "station-strait-road-east>station-central-east": [[13.3, 3.35], [14.05, 3.8], [14, 5.1]],
     },
   },
   {
     id: "U3", color: "#388E3C",
-    stations: ["station-times-square", "station-harlem", "station-brooklyn", "station-reserve-south"],
+    stations: ["station-times-square", "station-central-northwest", "station-central-park-north", "station-market-avenue-south",
+      "station-market-southeast", "station-harlem-south", "station-harlem", "station-harlem-north", "station-brooklyn-south",
+      "station-brooklyn", "station-reserve-south"],
     routes: {
-      "station-times-square>station-harlem": [[5.908, 5.013], [9, 6.8], [12.5, 9.1], [16, 11], [19, 12.3], [22, 13]],
+      "station-times-square>station-central-northwest": [[5.908, 5.013], [9, 6.8], [10.2, 7.588571]],
+      "station-central-northwest>station-central-park-north": [[10.2, 7.588571], [11.1, 8.35], [12, 9.15]],
+    },
+  },
+  {
+    id: "U4", color: "#7B1FA2",
+    stations: ["station-central-park-south", "station-central-park", "station-central-diagonal-east", "station-central-boulevard-east",
+      "station-central-north", "station-market-avenue-south", "station-market-south", "station-grand-market",
+      "station-market-middle-road", "station-market-north", "station-uptown-east", "station-library", "station-hospital"],
+  },
+  {
+    id: "U5", color: "#F57C00",
+    stations: ["station-west-shore-avenue", "station-west-bank-avenue", "station-st-germain-west-avenue", "station-st-germain",
+      "station-st-germain-east", "station-arcade-street", "station-grand-market", "station-market-east",
+      "station-brooklyn-west-avenue", "station-harlem-west", "station-harlem", "station-airport"],
+    routes: {
+      "station-harlem>station-airport": [[22, 13], [22.9, 12.6], [23.442382, 11.907757]],
+    },
+  },
+  {
+    id: "U6", color: "#0097A7",
+    stations: ["station-central-south", "station-strait-road", "station-central-boulevard", "station-central-diagonal",
+      "station-central-northwest", "station-market-southwest", "station-midtown-extension", "station-market-west",
+      "station-arcade-street", "station-market-northwest", "station-market-north-road", "station-st-germain-north",
+      "station-st-germain-northwest", "station-west-bank-avenue-north", "station-west-bank-avenue", "station-st-germain-west",
+      "station-st-germain-southwest"],
+    routes: {
+      "station-market-northwest>station-market-north-road": [[11.1, 14.5], [10.75, 15.2], [9.75, 15.5]],
+      "station-st-germain-northwest>station-west-bank-avenue-north": [[5.9, 15.6], [4.4, 15.5], [3.75, 15.1]],
+      "station-west-bank-avenue-north>station-west-bank-avenue": [[3.75, 15.1], [3.62, 14.2], [3.9, 13]],
     },
   },
 ];

@@ -426,7 +426,18 @@ for (const [lineId, expected] of Object.entries(fixture)) {
   assert.ok(turnsOverSixtyDegrees <= 6, `${lineId}: no more than six Manhattan turns may exceed 60 degrees`);
 }
 const transfers = stationCollection.features.filter((feature) => feature.properties?.transfer === 1).map((feature) => feature.properties?.id).sort();
-assert.deepEqual(transfers, ['station-strait-exchange', 'station-times-square']);
+const expectedTransfers = sourceStations
+  .filter((station) => sourceTransitLines.filter((line) => line.stations.includes(station.id)).length > 1)
+  .map((station) => station.id).sort();
+assert.deepEqual(transfers, expectedTransfers);
+assert.ok(['station-strait-exchange', 'station-times-square'].every((id) => transfers.includes(id)), 'the two Manhattan interchanges remain');
+assert.equal(sourceTransitLines.length, 6, 'the network has six lines');
+const beverlyDistrict = districtCollection.features.find((feature) => feature.properties?.id === 'beverly') as Feature<Polygon, Properties>;
+assert.ok(stationCollection.features.every((station) => station.properties?.district !== '比弗利区' && !booleanWithin(station, beverlyDistrict)), 'Beverly has no metro station');
+for (const line of lineCollection.features) assert.ok(!booleanIntersects(line, beverlyDistrict), 'no metro line runs through Beverly');
+for (const [district, minimum] of [['圣日尔曼区', 12], ['中央区', 12], ['The Market', 12]] as const) {
+  assert.ok(stationCollection.features.filter((station) => station.properties?.district === district).length >= minimum, district + ' needs a dense set of stations');
+}
 assert.equal(new Set(sourceTransitLines.flatMap((route) => route.stations)).size, sourceStations.length);
 
 const originPlace = featureById(poiCollection, 'strait-exchange');
@@ -623,17 +634,31 @@ for (const station of stationCollection.features.filter((item) => item.propertie
   assert.ok(Math.hypot(current[0] - old[0], current[1] - old[1]) <= 0.3, id + ': station moved more than 300 m');
 }
 const treeCollection = datasets.get('trees')!;
-const centralTrees = treeCollection.features.filter((item) => item.properties?.park === 'central-park');
+const centralTrees = treeCollection.features.filter((item) => item.properties?.park === 'midtown-park');
 const batteryTrees = treeCollection.features.filter((item) => item.properties?.park === 'battery-park');
 assert.equal(centralTrees.length, 800);
+assert.equal(treeCollection.features.filter((item) => item.properties?.park === 'central-park').length, 1800);
 assert.equal(batteryTrees.length, 150);
-const lake = datasets.get('surface')!.features.find((item) => item.properties?.kind === 'lake') as Feature<Polygon, Properties>;
-assert.ok(lake, 'Central Park lake surface is required');
-assert.ok(booleanWithin(lake, parkCollection.features.find((item) => item.properties?.id === 'central-park') as Feature<Polygon, Properties>));
+const lakes = datasets.get('surface')!.features.filter((item) => item.properties?.kind === 'lake') as Feature<Polygon, Properties>[];
+assert.equal(lakes.length, 3, 'the Manhattan park pond and the two Central Park lakes are required');
+for (const water of lakes) {
+  const park = parkCollection.features.find((item) => item.properties?.id === water.properties?.park) as Feature<Polygon, Properties>;
+  assert.ok(park && booleanWithin(water, park), 'a lake lies inside its park');
+}
+const centralParkFeature = parkCollection.features.find((item) => item.properties?.id === 'central-park') as Feature<Polygon, Properties>;
+const centralDistrict = districtCollection.features.find((feature) => feature.properties?.id === 'central') as Feature<Polygon, Properties>;
+assert.ok(centralParkFeature && booleanWithin(centralParkFeature, centralDistrict), 'Central Park lies in the Central district');
+{
+  const ring = centralParkFeature.geometry.coordinates[0]!.map(localPosition);
+  const ys = ring.map((point) => point[1]), xs = ring.map((point) => point[0]);
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 7 && Math.max(...xs) - Math.min(...xs) < 1.2, 'Central Park is a long north-south strip');
+  const southEnd = ring.filter((point) => point[1] < Math.min(...ys) + 0.2);
+  assert.ok(southEnd.every((point) => Math.abs(point[1] - coastlineYAtX(point[0])) < 0.05), 'Central Park reaches the shore');
+}
 for (const tree of treeCollection.features) {
   const park = parkCollection.features.find((item) => item.properties?.id === tree.properties?.park);
   assert.ok(park && booleanWithin(tree, park as Feature<Polygon, Properties>));
-  assert.ok(!booleanIntersects(tree, lake), 'tree must not intersect the lake');
+  assert.ok(lakes.every((water) => !booleanIntersects(tree, water)), 'tree must not intersect a lake');
   assert.ok(Number(tree.properties?.w) >= 12 && Number(tree.properties?.w) <= 22);
   assert.ok(Number(tree.properties?.d) >= 12 && Number(tree.properties?.d) <= 22);
   assert.ok(Number(tree.properties?.h) >= 10 && Number(tree.properties?.h) <= 24);
@@ -1153,7 +1178,7 @@ const u1Route = routeFor('U1');
 const u1Positions = u1Route.geometry.coordinates.map(localPosition);
 const straitIndex = stationRouteIndex(u1Route, 'station-strait-exchange');
 const timesIndex = stationRouteIndex(u1Route, 'station-times-square');
-const centralIndex = stationRouteIndex(u1Route, 'station-central-park');
+const centralIndex = stationRouteIndex(u1Route, 'station-midtown-park');
 assert.ok(u1Positions.slice(straitIndex, timesIndex + 1).some((position) => Math.hypot(position[0] - 4.5, position[1] - 3.35) < 0.005), 'U1 must use Broadway');
 for (let index = timesIndex + 1; index <= centralIndex; index += 1) {
   const midpoint: [number, number] = [(u1Positions[index - 1]![0] + u1Positions[index]![0]) / 2, (u1Positions[index - 1]![1] + u1Positions[index]![1]) / 2];

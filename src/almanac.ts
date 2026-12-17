@@ -168,7 +168,7 @@ export class AlmanacModal {
         row.className = 'almanac-row';
         const swatch = document.createElement('span');
         swatch.className = 'almanac-swatch';
-        swatch.style.background = DISTRICT_LENS_COLORS[doc.metadata.id]?.color ?? '#8b836c';
+        swatch.style.background = DISTRICT_LENS_COLORS[doc.metadata.id]?.color ?? '#8e8e93';
 
         const main = document.createElement('span');
         main.className = 'almanac-row-main';
@@ -264,7 +264,7 @@ export class AlmanacModal {
 
     for (const line of this.datasets.metro_lines.features) {
       const lineId = String(line.properties?.id ?? '');
-      const color = METRO_COLORS[lineId as keyof typeof METRO_COLORS] ?? String(line.properties?.color ?? '#c9a45c');
+      const color = METRO_COLORS[lineId as keyof typeof METRO_COLORS] ?? String(line.properties?.color ?? '#8e8e93');
       const stops = String(line.properties?.stations ?? '').split(',').filter(Boolean);
 
       const section = document.createElement('section');

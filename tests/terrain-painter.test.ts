@@ -57,7 +57,11 @@ test('dataset-backed world surfaces cover every district and airport without DOM
   for (const id of ['reserve', 'beverly', 'fleet-port']) assert.ok(seen.get(id)?.has('wood'));
   assert.ok(seen.get('reserve')?.has('town'));
   for (const [id, expected] of Object.entries({ manhattan: 'highrise', central: 'midrise', beverly: 'lowdensity', 'st-germain': 'lowrise', 'the-market': 'highrise', harlem: 'airport', uptown: 'midrise', brooklyn: 'lowrise', richmond: 'lowdensity', 'fleet-port': 'military', reserve: 'farm' })) assert.ok(seen.get(id)?.has(expected), `${id} must contain ${expected}`);
-  assert.equal(world.sample(11.6, 3.6).surface, 'highrise');
+  // The Central district's towers stand on both sides of Central Park, which runs through the middle of the core.
+  assert.equal(world.sample(11.3, 3.6).surface, 'highrise');
+  assert.equal(world.sample(12.7, 3.6).surface, 'highrise');
+  assert.equal(world.sample(12, 5).surface, 'park');
+  assert.equal(world.sample(12, 7.35).surface, 'lake');
   for (const f of data.surface.features.filter(f => f.properties.kind === 'airport')) {
     assert.equal(f.geometry.type, 'Polygon');
     if (f.geometry.type !== 'Polygon') continue;

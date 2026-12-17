@@ -46,11 +46,11 @@ test('painted terrain and its first-frame fallback do not cross-fade', () => {
 test('style includes local sky, light, generated borders, and all dataset sources', () => {
   const style = createMapStyle('/map/', emptyMapDatasets());
   assert.equal(style.glyphs, '/map/fonts/{fontstack}/{range}.pbf');
-  assert.deepEqual(style.light, { anchor: 'map', position: [1.4, 315, 42], intensity: 0.45, color: '#f0f4f8' });
+  assert.deepEqual(style.light, { anchor: 'map', position: [1.4, 315, 42], intensity: 0.3, color: '#ffffff' });
   assert.deepEqual(style.sky, {
-    'sky-color': '#212932',
-    'horizon-color': '#38424c',
-    'fog-color': '#2b333c',
+    'sky-color': '#bcdcf6',
+    'horizon-color': '#e6f2fb',
+    'fog-color': '#eef5fa',
     'sky-horizon-blend': 0.6,
     'horizon-fog-blend': 0.7,
     'fog-ground-blend': 0.55,
@@ -128,14 +128,14 @@ test('rendering layers use the requested LOD and building-height expressions', (
   const shadow = byId.get('building-shadows-high');
   assert.ok(shadow?.type === 'fill');
   assert.equal(shadow.minzoom, 13.5);
-  assert.deepEqual(shadow.paint?.['fill-opacity'], ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14, 0.3]);
+  assert.deepEqual(shadow.paint?.['fill-opacity'], ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14, 0.2]);
   assert.deepEqual(shadow.paint?.['fill-translate'], ['interpolate', ['linear'], ['zoom'],
     13.5, ['literal', [0, 0]], 16, ['literal', [7, 7]], 20, ['literal', [9, 9]]]);
   assert.equal(shadow.paint?.['fill-translate-anchor'], 'map');
   const lowShadow = byId.get('building-shadows-low');
   assert.ok(lowShadow?.type === 'fill');
   assert.equal(lowShadow.minzoom, 13.5);
-  assert.deepEqual(lowShadow.paint?.['fill-opacity'], ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14, 0.22]);
+  assert.deepEqual(lowShadow.paint?.['fill-opacity'], ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14, 0.14]);
   assert.deepEqual(lowShadow.paint?.['fill-translate'], ['interpolate', ['linear'], ['zoom'],
     13.5, ['literal', [0, 0]], 16, ['literal', [3, 3]], 20, ['literal', [5, 5]]]);
   const blockFill = byId.get('blocks-fill');
@@ -186,7 +186,7 @@ test('block and building palettes match the legend and distinguish named landmar
   const metroLayer = byId.get('metro-lines');
   assert.ok(metroLayer?.type === 'line');
   assert.deepEqual(metroLayer.paint?.['line-color'], ['match', ['get', 'id'],
-    'U1', '#D32F2F', 'U2', '#1976D2', 'U3', '#388E3C', ['get', 'color']]);
+    'U1', '#D32F2F', 'U2', '#1976D2', 'U3', '#388E3C', 'U4', '#7B1FA2', 'U5', '#F57C00', 'U6', '#0097A7', ['get', 'color']]);
   const districtBoundary = byId.get('district-boundaries');
   assert.ok(districtBoundary?.type === 'line');
   assert.equal(districtBoundary.paint?.['line-color'], MAP_PALETTE.districtBoundary);
@@ -197,7 +197,7 @@ test('block and building palettes match the legend and distinguish named landmar
   const plate = byId.get('overview-place-labels');
   assert.ok(plate?.type === 'symbol');
   assert.equal(plate.layout?.['icon-text-fit'], 'both');
-  assert.equal(plate.paint?.['text-color'], '#eef2f6');
+  assert.equal(plate.paint?.['text-color'], '#1c1c1e');
   const selected = buildingColorExpression('church') as unknown[];
   assert.deepEqual(selected.slice(0, 3), ['case', ['==', ['get', 'id'], 'church'], MAP_PALETTE.selected]);
   assert.deepEqual(selected[3], buildingColorExpression(undefined));
@@ -248,8 +248,8 @@ test('LOD appearances fade from zero, with real geometry fading in', () => {
   const fades: Array<[string, string, number, number, number?]> = [
     ['blocks-fill', 'fill-opacity', 13.5, 1, 0.3],
     ['trees-3d', 'fill-extrusion-opacity', 13.5, 1],
-    ['terrain-contours', 'line-opacity', 13, 0.18],
-    ['terrain-contour-labels', 'text-opacity', 13, 0.5],
+    ['terrain-contours', 'line-opacity', 13, 0.3],
+    ['terrain-contour-labels', 'text-opacity', 13, 0.7],
   ];
   for (const [layerId, property, minZoom, target, span = 0.5] of fades) {
     const layer = byId.get(layerId);

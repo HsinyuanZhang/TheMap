@@ -4,14 +4,22 @@ import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from '
 
 /** `close` is the zoom at which Manhattan's surveyed blocks take over from the painted ground, fading in over `fade`. */
 export const PAINT = { tileSize: 512, bleed: 4, minzoom: 7, maxzoom: 14, close: 13.5, fade: 0.3, cacheBytes: 32 * 1024 * 1024 } as const;
+/**
+ * A light, daytime palette in the manner of a consumer map: pale warm ground, soft greens, clear blue water.
+ * Every colour the painter uses is named here, so the whole look can be changed in one place.
+ */
 export const SURFACE_COLORS: Record<Surface, readonly [number, number, number]> = {
-  sea: [20, 25, 31], wood: [50, 64, 52], farm: [78, 85, 73], meadow: [70, 81, 70], lowdensity: [76, 84, 80],
-  lowrise: [84, 90, 95], midrise: [88, 94, 100], highrise: [95, 101, 109], town: [85, 90, 92],
-  park: [62, 82, 64], military: [74, 82, 88], airport: [72, 78, 84], foreign: [60, 66, 58], lake: [30, 39, 48], pier: [92, 98, 104],
+  sea: [160, 207, 244], wood: [186, 222, 168], farm: [224, 238, 202], meadow: [224, 238, 202], lowdensity: [238, 236, 228],
+  lowrise: [235, 232, 225], midrise: [230, 227, 221], highrise: [224, 222, 218], town: [235, 231, 222],
+  park: [196, 234, 178], military: [229, 226, 216], airport: [233, 232, 243], foreign: [243, 240, 231], lake: [160, 207, 244], pier: [235, 232, 225],
 };
 /** Field tones stay close to the farm colour: from a distance farmland is one mottled surface, not a quilt. */
-const FIELDS = [[81, 88, 75], [76, 83, 72], [84, 90, 78], [72, 80, 69], [82, 84, 74], [79, 87, 75], [75, 81, 71]];
-const OPEN = [70, 78, 66], ARID = [74, 68, 58];
+const FIELDS = [[227, 240, 205], [220, 236, 198], [230, 241, 209], [216, 233, 194], [229, 238, 204], [223, 239, 201], [219, 234, 197]];
+const GROUND = {
+  shallows: [184, 221, 248], shore: [246, 241, 224], hedge: [198, 220, 178], pasture: [224, 236, 203], arid: [245, 235, 211],
+  canopy: [[176, 215, 158], [198, 229, 180]], street: [255, 255, 255], yard: [236, 233, 224], yardLane: [250, 249, 245],
+  runway: [203, 200, 220], apron: [221, 219, 235], taxiway: [213, 210, 228], terminal: [200, 196, 221], aircraft: [255, 255, 255], terminalShadow: [150, 146, 176],
+} as const;
 export interface PaintView { west: number; north: number; east: number; south: number; width: number; height: number; buildings?: boolean; pixelRatio?: number; }
 export interface Pixels { width: number; height: number; data: Uint8ClampedArray; }
 /** One painted pixel per device pixel: the ground is drawn already filtered, so supersampling it buys nothing. */
@@ -90,13 +98,11 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
   const blocks = smooth((scale - 22) / 40), fields = smooth((scale - 14) / 30), canopy = smooth((scale - 30) / 60);
   for (let py = 0; py < height; py++) for (let px = 0; px < width; px++) {
     const x = west + (px + 0.5) / (sx * pixelRatio), y = north - (py + 0.5) / (sy * pixelRatio), sample = world.sample(x, y);
-    let color: number[], texture = (noise(x * 3, y * 3) - 0.5) * 2;
+    let color: number[], texture = (noise(x * 3, y * 3) - 0.5) * 1.2;
     const coast = world.coastDistance(x, y);
     if (sample.surface === 'sea') {
-      color = blend([...SURFACE_COLORS.sea], [30, 38, 46], 1 - smooth(coast / 4.2));
-      color = blend(color, [44, 54, 65], smooth(1 - coast / 0.45) * 0.55);
-      texture = (noise(x * 0.28, y * 0.28) - 0.5) * 4;
-      color = color.map(v => v * (1 - Math.min(0.1, Math.hypot(x - 19, y - 17.5) / 520)));
+      color = blend([...SURFACE_COLORS.sea], GROUND.shallows, smooth(1 - coast / 0.9) * 0.8);
+      texture = (noise(x * 0.28, y * 0.28) - 0.5) * 2;
     } else {
       const relief = world.reliefContext(x, y, sample.district, coast);
       // The plain under the city is level: only ground with real relief pays for a slope.
@@ -105,63 +111,59 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
       const up = level ? 0 : world.reliefAt(x, y + step, relief), down = level ? 0 : world.reliefAt(x, y - step, relief);
       const ex = (east - west) * 8 / (step * 2000), ey = (up - down) * 8 / (step * 2000);
       const illumination = (-ex * MAP_LIGHT.east * lightSide - ey * MAP_LIGHT.north * lightSide + lightUp) / Math.hypot(ex, ey, 1);
-      let shade = 0.8 + 0.4 * illumination;
+      // Level ground keeps its colour exactly; slopes are only tinted, the way relief is on a light map.
+      const built = sample.density > 0 || sample.surface === 'military' || sample.surface === 'airport';
+      let shade = Math.max(0.86, Math.min(1.04, 1 + (illumination - lightUp) * (built ? 0.2 : 0.32)));
       color = [...SURFACE_COLORS[sample.surface]];
       if (sample.surface === 'wood') {
         const mottle = noise(x * 2.5, y * 2.5) * 0.45 + noise(x * 9, y * 9) * 0.55 * canopy;
-        color = blend([42, 54, 44], [62, 78, 61], mottle);
-        texture += (noise(x * 19, y * 19) - 0.5) * 4 * smooth((scale - 60) / 80);
+        color = blend([...GROUND.canopy[0]], GROUND.canopy[1], mottle);
+        texture += (noise(x * 19, y * 19) - 0.5) * 3 * smooth((scale - 60) / 80);
       } else if (sample.surface === 'farm' || sample.surface === 'meadow') {
         // Fields run on past the reserve line into the unbuilt edge of town, and close to the border they give
         // out into rough pasture, which is also what lies beyond it.
         const tilled = smooth((relief.border - 0.3) / 2.4);
         color = blend([...SURFACE_COLORS.farm], FIELDS[sample.tone], fields);
-        color = blend(color, [58, 68, 56], clamp((0.007 - sample.fieldEdge) / footprint + 0.5) * 0.42 * fields);
-        color = blend(blend([...OPEN], ARID, relief.arid * 0.6), color, tilled);
-        texture += (noise(x * 0.7 + 9, y * 0.7) - 0.5) * 5;
+        color = blend(color, GROUND.hedge, clamp((0.007 - sample.fieldEdge) / footprint + 0.5) * 0.55 * fields);
+        color = blend(blend([...GROUND.pasture], GROUND.arid, relief.arid * 0.6), color, tilled);
+        texture += (noise(x * 0.7 + 9, y * 0.7) - 0.5) * 2.5;
       } else if (sample.surface === 'foreign') {
-        // The same country as inside the border, a shade dimmer: woods on the hills, pasture below, dry ground to the north.
-        color = world.wildAt(x, y) ? blend([42, 54, 44], [62, 78, 61], noise(x * 2.5, y * 2.5) * 0.45 + noise(x * 9, y * 9) * 0.55 * canopy) : blend([...OPEN], ARID, relief.arid);
-        color = color.map(v => v * (1 - 0.14 * smooth(relief.border / 2.5)));
-        texture += (noise(x * 0.7 + 9, y * 0.7) - 0.5) * 5;
-        shade = lerp(shade, 0.72 + 0.5 * illumination, relief.far);
+        // The same country as inside the border, a shade paler: woods on the hills, pasture below, dry ground to the north.
+        color = world.wildAt(x, y) ? blend([...GROUND.canopy[0]], GROUND.canopy[1], noise(x * 2.5, y * 2.5) * 0.45 + noise(x * 9, y * 9) * 0.55 * canopy) : blend([...GROUND.pasture], GROUND.arid, relief.arid);
+        color = blend(color, SURFACE_COLORS.foreign, 0.38 * smooth(relief.border / 2.5));
+        texture += (noise(x * 0.7 + 9, y * 0.7) - 0.5) * 2.5;
+        shade = lerp(shade, Math.max(0.82, Math.min(1.05, 1 + (illumination - lightUp) * 0.46)), relief.far);
       } else if (sample.surface === 'military') {
-        color = blend([68, 76, 81], [84, 92, 98], noise(x * 0.8, y * 0.8) * 0.7 + noise(x * 3.2, y * 3.2) * 0.3);
+        color = blend([...SURFACE_COLORS.military], GROUND.yard, noise(x * 0.8, y * 0.8) * 0.7 + noise(x * 3.2, y * 3.2) * 0.3);
         const yard = world.streetAt(x, y, 0.3, 0.5);
-        color = blend(color, [112, 120, 128], (1 - (1 - stripeCoverage(yard.u, 0.42, 0.012, footprint)) * (1 - stripeCoverage(yard.v, 0.3, 0.012, footprint))) * 0.3 * blocks);
+        color = blend(color, GROUND.yardLane, (1 - (1 - stripeCoverage(yard.u, 0.42, 0.012, footprint)) * (1 - stripeCoverage(yard.v, 0.3, 0.012, footprint))) * 0.8 * blocks);
       } else if (sample.surface === 'park') {
-        texture += (noise(x * 6, y * 6) - 0.5) * 3 * canopy;
+        texture += (noise(x * 6, y * 6) - 0.5) * 2 * canopy;
       } else if (['lowdensity', 'lowrise', 'midrise', 'highrise', 'town'].includes(sample.surface)) {
         const suburb = sample.surface === 'lowdensity';
         color = [...SURFACE_COLORS[sample.surface]];
         // A street grid per neighbourhood. Suburban blocks are larger and their lanes fainter.
         const cell = world.streetAt(x, y, sample.angle, sample.quarter), grain = suburb ? 1.55 : 1;
-        const lane = suburb ? 0.009 : sample.surface === 'highrise' ? 0.017 : 0.013;
+        const lane = suburb ? 0.011 : sample.surface === 'highrise' ? 0.019 : 0.015;
         let streets = 1 - (1 - stripeCoverage(cell.u, cell.w * grain, lane, footprint)) * (1 - stripeCoverage(cell.v, cell.h * grain, lane, footprint));
         streets = Math.max(streets, clamp((lane * 0.5 - sample.quarterEdge) / footprint + 0.5));
-        let tone = (worldHash(Math.floor(cell.u / (cell.w * grain)), Math.floor(cell.v / (cell.h * grain)), Math.floor(sample.quarter * 10000)) - 0.5) * (suburb ? 4 : 8) * blocks;
+        let tone = (worldHash(Math.floor(cell.u / (cell.w * grain)), Math.floor(cell.v / (cell.h * grain)), Math.floor(sample.quarter * 10000)) - 0.5) * (suburb ? 3 : 6) * blocks;
         if (sample.district === 'beverly' && suburb) {
           // On the hillside the lanes follow the contours instead: one every 24 m of climb. The grid survives only on level ground.
           const height = (east + west + up + down) / 4, climb = Math.hypot(east - west, up - down) / (step * 2), steep = smooth((climb - 25) / 50);
-          streets = streets * (1 - steep) + stripeCoverage(height + 6 * noise(x * 2.1, y * 2.1), 24, 2.4, Math.max(0.02, climb * footprint)) * steep;
+          streets = streets * (1 - steep) + stripeCoverage(height + 6 * noise(x * 2.1, y * 2.1), 24, 2.8, Math.max(0.02, climb * footprint)) * steep;
           tone *= 1 - steep;
-          texture += (noise(x * 7, y * 7) - 0.5) * 4 * canopy + (noise(x * 1.3 + 5, y * 1.3) - 0.5) * 5;
+          texture += (noise(x * 7, y * 7) - 0.5) * 2 * canopy + (noise(x * 1.3 + 5, y * 1.3) - 0.5) * 3;
         }
         color = color.map(v => v + tone + (sample.quarter - 0.5) * 2);
-        color = blend(color, color.map(v => v + 38), streets * (suburb ? 0.4 : 0.7) * (0.35 + 0.65 * blocks));
+        color = blend(color, GROUND.street, streets * (suburb ? 0.75 : 0.95) * (0.45 + 0.55 * blocks));
       } else if (sample.surface === 'airport') {
-        // An airfield is mostly grass: only the runways, taxiways and apron are paved.
-        color = blend([...SURFACE_COLORS.farm], OPEN, 0.6);
-        if (sample.part === 'runway') color = [38, 42, 47];
-        const airportColors: Record<string, number[]> = { 'airport-apron': [102, 108, 115], 'airport-taxiway': [56, 62, 68], 'airport-pier': [132, 138, 146], 'airport-aircraft': [178, 184, 192] };
-        if (airportColors[sample.part]) color = [...airportColors[sample.part]];
-        texture += (noise(x * 5, y * 5) - 0.5) * 3;
+        const paved: Record<string, readonly number[]> = { runway: GROUND.runway, 'airport-apron': GROUND.apron, 'airport-taxiway': GROUND.taxiway, 'airport-pier': GROUND.terminal, 'airport-aircraft': GROUND.aircraft };
+        if (paved[sample.part]) color = [...paved[sample.part]];
       }
       color = color.map(v => v * shade);
-      if (sample.district !== 'ottoman' && sample.district !== 'east-region') {
-        if (coast < 0.1) color = blend(color, [112, 120, 128], (1 - coast / 0.1) * 0.35);
-        if (coast < 0.65 / scale) color = blend(color, [138, 146, 154], 0.75);
-      }
+      // A pale strand where open country meets the sea; the built-up shore and the neighbours' coasts have none.
+      if (coast < 0.09 && (sample.surface === 'farm' || sample.surface === 'wood' || sample.surface === 'meadow')) color = blend(color, GROUND.shore, (1 - coast / 0.09) * 0.7);
     }
     const index = (py * width + px) * 4;
     for (let c = 0; c < 3; c++) data[index + c] = color[c] + texture;
@@ -169,8 +171,8 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
   }
   for (const building of view.buildings === false ? [] : world.airportBuildings) {
     const ring = building.rings[0].map(p => screen(p[0], p[1]));
-    brush.polygon(ring.map(p => [p[0] + 2, p[1] + 3]), [22, 26, 30], 0.35);
-    brush.polygon(ring, [142, 149, 156]);
+    brush.polygon(ring.map(p => [p[0] + 1.5, p[1] + 2]), GROUND.terminalShadow, 0.3);
+    brush.polygon(ring, GROUND.terminal);
   }
   const horizontal = new Uint8ClampedArray(data.length);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) for (let c = 0; c < 4; c++) {

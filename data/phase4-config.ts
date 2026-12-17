@@ -1,7 +1,8 @@
 import { rectangleRing } from './geometry';
 import type { XY } from './source';
 
-export const centralTerrain = { core: [11.6, 3.6] as XY, coreRadiusKm: 1.5, angleDegrees: 11 };
+/** The Central district's cluster of towers is centred on the axis of Central Park, so it stands on both sides of it. */
+export const centralTerrain = { core: [12, 3.6] as XY, coreRadiusKm: 1.5, angleDegrees: 11 };
 export const airport = {
   center: [25.5, 12.5] as XY,
   angle: 8 * Math.PI / 180,

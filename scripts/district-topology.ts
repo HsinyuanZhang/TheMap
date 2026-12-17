@@ -235,8 +235,6 @@ export function validateDistrictTopology(): DistrictTopologyReport {
   }
 
   const movedStationDistricts: Record<string, string> = {
-    'station-beverly': '比弗利区',
-    'station-beverly-east': '比弗利区',
     'station-harlem': '哈林区',
     'station-brooklyn': '布鲁克林区',
     'station-reserve-south': '保留地',

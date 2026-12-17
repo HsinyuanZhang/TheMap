@@ -7,7 +7,7 @@ import {
   closeRing, distanceToSegment, pointInRing, polygonArea, rectangleRing, reversePath,
 } from "./geometry";
 import { airport, airportAircraft, airportApron, airportPiers, airportPosition, airportRing, airportRunways, airportTaxiways } from "./phase4-config";
-import { metroPaths, regionalArterials } from "./phase4-roads";
+import { inManhattanBox, metroPaths, regionalArterials, smoothMainRoads } from "./phase4-roads";
 import { cleanRoundedPath, finalizeRoadNetwork, prepareRoadNetwork } from "./phase4-network";
 import { roundHillroadTurns } from "./hillroad-arcs";
 import { beverlyHeight } from "../src/terrain-elevation";
@@ -375,7 +375,20 @@ function generateRoadNetwork(): RoadDefinition[] {
   const result = [...sourceRoads];
   let sequence = 0;
 
-  for (const [id, coordinates] of metroPaths()) addRoad(result, `metro-corridor-${id}`, "", "local", 0.022, coordinates);
+  // A service road follows each line through Manhattan, where the grid has to make room for it. Beyond Manhattan the
+  // lines run under the districts and leave no trace on the surface.
+  for (const [id, coordinates] of metroPaths()) {
+    let run: XY[] = [], piece = 0;
+    const flush = (): void => {
+      if (run.length > 1) addRoad(result, `metro-corridor-${id}${piece++ ? "-" + piece : ""}`, "", "local", 0.022, run);
+      run = [];
+    };
+    coordinates.forEach((point, index) => {
+      const near = [coordinates[index - 1], point, coordinates[index + 1]].some(p => p && inManhattanBox(p));
+      if (near) run.push(point); else flush();
+    });
+    flush();
+  }
 
   const grid = urbanGrid.grid;
   for (let x = grid.west; x + grid.blockWidth <= grid.east; x += grid.stepX) {
@@ -1855,18 +1868,34 @@ function generateFarmAndPortSurfaces(
 
 
 
+/** Still water inside the parks: the pond of the Manhattan park, and a reservoir and a pond in Central Park. */
+const ellipseRing = (center: XY, rx: number, ry: number): Ring => close(Array.from({ length: 28 }, (_, index): XY => {
+  const angle = index / 28 * Math.PI * 2, wobble = 1 + 0.07 * Math.sin(angle * 3 + center[1]);
+  return [center[0] + Math.cos(angle) * rx * wobble, center[1] + Math.sin(angle) * ry * wobble];
+}));
+export const parkLakes: readonly { park: string; ring: Ring }[] = [
+  { park: "midtown-park", ring: close([[4.72, 6.08], [5.2, 6.08], [5.28, 6.52], [4.78, 6.58]]) },
+  { park: "central-park", ring: ellipseRing([12, 7.35], 0.27, 0.48) },
+  { park: "central-park", ring: ellipseRing([12.02, 1.55], 0.2, 0.27) },
+];
+
 function generateTrees(): Feature<Polygon, Properties>[] {
-  const lake: Ring = close([[4.72, 6.08], [5.2, 6.08], [5.28, 6.52], [4.78, 6.58]]);
   const trees: Feature<Polygon, Properties>[] = [];
-  for (const [parkId, count] of [["central-park", 800], ["battery-park", 150]] as const) {
+  // Central Park is crossed by the avenues that run through the district; its trees stand clear of them.
+  const crossings = [...smoothMainRoads(), ...regionalArterials()].map(road => road.coordinates);
+  const onRoad = (position: XY): boolean => crossings.some(path =>
+    path.slice(1).some((next, index) => distanceToSegment(position, path[index]!, next) < 0.035));
+  for (const [parkId, count] of [["midtown-park", 800], ["battery-park", 150], ["central-park", 1800]] as const) {
     const park = parkById.get(parkId)!;
+    const lakes = parkLakes.filter(lake => lake.park === parkId);
     let created = 0;
     for (let attempt = 0; created < count && attempt < count * 2000; attempt += 1) {
       const width = 0.012 + rand() * 0.01;
       const depth = 0.012 + rand() * 0.01;
       const position = randomInsideRing(park.ring, width, depth);
       const ring = localRect(position, width, depth);
-      if (parkId === "central-park" && !disjoint(ring, lake)) continue;
+      if (lakes.some(lake => !disjoint(ring, lake.ring))) continue;
+      if (parkId === "central-park" && onRoad(position)) continue;
       trees.push(feature(polygonGeometry([ring]), {
         h: 10 + Math.round(rand() * 14),
         w: Math.round(width * 1000),
@@ -1917,8 +1946,7 @@ function generateMetro(): { lines: Feature<LineString, Properties>[]; stationFea
 
 function generateSurfaces(woods: readonly Feature<Polygon, Properties>[], woodsRings: readonly Ring[], towns: readonly TownArea[]): Feature<Polygon, Properties>[] {
   const surfaces = generateFarmAndPortSurfaces(woodsRings, towns, woods);
-  const lake: Ring = close([[4.72, 6.08], [5.2, 6.08], [5.28, 6.52], [4.78, 6.58]]);
-  surfaces.push(feature({ type: "Polygon", coordinates: [lake.map(coordinate)] }, { kind: "lake" }));
+  for (const lake of parkLakes) surfaces.push(feature({ type: "Polygon", coordinates: [lake.ring.map(coordinate)] }, { kind: "lake", park: lake.park }));
   return surfaces;
 }
 

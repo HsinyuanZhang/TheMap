@@ -398,15 +398,16 @@ export class MapController {
     const isDistricts = this.activeLens === 'districts';
 
     if (this.map.getLayer('painted-terrain')) {
-      this.map.setPaintProperty('painted-terrain', 'raster-saturation', isTransit ? -0.58 : isBuildings ? -0.35 : isDistricts ? -0.45 : 0);
-      this.map.setPaintProperty('painted-terrain', 'raster-brightness-max', isTransit ? 0.68 : isBuildings ? 0.8 : isDistricts ? 0.78 : 1);
+      // On a light map a lens steps the ground back by washing it out, not by darkening it.
+      this.map.setPaintProperty('painted-terrain', 'raster-saturation', isTransit ? -0.7 : isBuildings ? -0.4 : isDistricts ? -0.55 : 0);
+      this.map.setPaintProperty('painted-terrain', 'raster-brightness-min', isTransit ? 0.2 : isBuildings ? 0.08 : isDistricts ? 0.12 : 0);
     }
     if (this.map.getLayer('district-lens-fill')) {
-      this.map.setPaintProperty('district-lens-fill', 'fill-opacity', isDistricts ? 0.54 : 0);
+      this.map.setPaintProperty('district-lens-fill', 'fill-opacity', isDistricts ? 0.46 : 0);
     }
     if (this.map.getLayer('district-boundaries')) {
       this.map.setPaintProperty('district-boundaries', 'line-width', isDistricts ? 2 : 0.9);
-      this.map.setPaintProperty('district-boundaries', 'line-opacity', isDistricts ? 0.85 : 0.2);
+      this.map.setPaintProperty('district-boundaries', 'line-opacity', isDistricts ? 0.9 : 0.34);
     }
     if (this.map.getLayer('metro-lines')) {
       this.map.setPaintProperty('metro-lines', 'line-opacity', isTransit ? 1 : metroOpacity);

@@ -25,14 +25,14 @@ export const MAP_LENSES: readonly MapLensDefinition[] = [
     id: 'standard',
     label: '城市全貌',
     shortLabel: '全貌',
-    description: '暗灰高对比开放世界地图，突出主干道网、地形起伏与街区肌理。',
-    ramp: 'linear-gradient(90deg, #14191f, #425443, #687078, #ebd798)',
+    description: '明亮的日间地图：浅色的地面、绿色的林地与公园、蓝色的海，突出主干道网与街区肌理。',
+    ramp: `linear-gradient(90deg, ${MAP_PALETTE.water}, ${MAP_PALETTE.woods}, ${MAP_PALETTE.blockTypes.lowrise}, ${MAP_PALETTE.highways})`,
   },
   {
     id: 'transit',
     label: '轨道交通',
     shortLabel: '轨交',
-    description: '压暗底图肌理，突出地铁 U1 / U2 / U3 线路走向与换乘枢纽。',
+    description: '淡化底图，突出六条地铁线的走向与换乘枢纽。',
     ramp: 'linear-gradient(90deg, #D32F2F 0 33%, #1976D2 33% 66%, #388E3C 66% 100%)',
   },
   {
@@ -111,7 +111,7 @@ export function buildingBandColorExpression(
     'case',
     ...(selectedId ? [['==', ['get', 'id'], selectedId], MAP_PALETTE.selected] : []),
     matchBand, band.color,
-    '#32414e',
+    '#ece9e2',
   ];
   return highlighted as unknown as ExpressionSpecification;
 }

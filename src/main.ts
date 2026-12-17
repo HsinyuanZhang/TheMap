@@ -507,9 +507,9 @@ function closeSearchResults(): void {
 function entryDotColor(entry: SearchEntry): string {
   if (entry.kind === 'station') {
     const firstLine = entry.subtitle.split(' ')[0] as keyof typeof METRO_COLORS;
-    return METRO_COLORS[firstLine] ?? '#c9a45c';
+    return METRO_COLORS[firstLine] ?? '#8e8e93';
   }
-  if (entry.category === '城区') return DISTRICT_LENS_COLORS[entry.id]?.color ?? '#c9a45c';
+  if (entry.category === '城区') return DISTRICT_LENS_COLORS[entry.id]?.color ?? '#8e8e93';
   return PLACE_COLORS[placeKind({ id: entry.id, category: entry.category })];
 }
 
