@@ -164,7 +164,7 @@ function plate(id: string, filter: ExpressionSpecification, minzoom: number, ove
 }
 
 /** From the middle zooms on, a district's name carries a line saying what kind of place it is. */
-const districtText = expr(['step', ['zoom'], ['get', 'name'], 9.9,
+const districtText = expr(['step', ['zoom'], ['get', 'name'], 10.2,
   ['case', ['has', 'note'], ['format', ['get', 'name'], {}, '\n', {}, ['get', 'note'], { 'font-scale': 0.52 }], ['get', 'name']]]);
 
 export function labelLayers(): LayerSpecification[] {
