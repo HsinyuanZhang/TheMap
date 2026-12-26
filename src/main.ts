@@ -1,4 +1,5 @@
 import './style.css';
+import { MAP_ONLY, siteBase } from './edition';
 import { getAbout, getPlace, getPlaces } from './content';
 import {
   DatasetLoader,
@@ -82,8 +83,8 @@ const almanacModal = new AlmanacModal(
   element<HTMLElement>('almanac-body'),
 );
 
-const datasetLoader = new DatasetLoader(import.meta.env.BASE_URL, async (path) => {
-  const url = new URL(path, location.origin);
+const datasetLoader = new DatasetLoader(siteBase(), async (path) => {
+  const url = new URL(MAP_ONLY ? path.replace(/\.geojson$/, '.json') : path, location.origin);
   if (url.origin !== location.origin) throw new Error('Map data must be same-origin.');
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Map data failed: ${path}`);
@@ -111,6 +112,8 @@ function showToast(message: string): void {
     toastElement.hidden = true;
   }, 2400);
 }
+
+if (MAP_ONLY) document.documentElement.classList.add('map-only');
 
 function hydrateStaticIcons(): void {
   element<HTMLSpanElement>('search-icon').innerHTML = UI_ICONS.search;

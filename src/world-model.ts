@@ -138,6 +138,7 @@ export class WorldModel {
   private readonly uniform = new Map<number, string>();
   private readonly cores: Core[] = [];
   private readonly towns: XY[] = [];
+  readonly stadium: XY | undefined;
   private readonly urbanBlocks = new Map<string, UrbanBlock>();
   private readonly airfield: XY | undefined;
   private readonly landExtent: readonly [number, number] | undefined;
@@ -209,6 +210,7 @@ export class WorldModel {
     const points = (set: Dataset): Array<{ id: string; category: string; at: XY }> => set.features.flatMap(f =>
       f.geometry.type === 'Point' ? [{ id: String(f.properties.id), category: String(f.properties.category ?? ''), at: toKm(f.geometry.coordinates) }] : []);
     this.cores.push({ x: centralTerrain.core[0], y: centralTerrain.core[1], peak: 0.98, spread: 1.9 });
+    this.stadium = points(data.pois).find(place => place.id === 'stadium')?.at;
     for (const place of points(data.pois)) {
       const district = this.districtAt(place.at[0], place.at[1]);
       if (URBAN_BASE[district] === undefined || place.category !== '地标') continue;
@@ -430,10 +432,8 @@ export class WorldModel {
     else if (district === 'reserve') surface = 'farm';
     else if (district === 'beverly') {
       // The city's terraces climb a little way into the foot of the hills before the scattered houses begin.
-      const foot = this.urbanEdgeDistance(x, y) < 0.15 + 0.9 * noise(x * 0.9 + 17, y * 0.9 + 4) * smooth((150 - elevation) / 90);
-      // So do the streets of Central along the level shore, as far as the first station or so.
-      const shore = elevation < 45 && x < 18 + 3.5 * noise(x * 0.5 + 3, y * 0.5 + 9);
-      surface = this.fringeAt(x, y) <= 0.5 ? this.wildAt(x, y) ? 'wood' : 'meadow' : foot || shore ? 'lowrise' : 'lowdensity';
+      const foot = this.urbanEdgeDistance(x, y) < 0.15 + 0.9 * noise(x * 0.9 + 17, y * 0.9 + 4) * smooth((150 - elevation) / 90) * smooth((y - 5) / 2);
+      surface = this.fringeAt(x, y) <= 0.5 ? this.wildAt(x, y) ? 'wood' : 'meadow' : foot ? 'lowrise' : 'lowdensity';
     }
     else if (district === 'fleet-port') {
       // The base keeps to the harbour; the rest of its ground is left as cover.

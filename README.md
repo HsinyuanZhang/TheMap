@@ -40,7 +40,9 @@ npm run build
 - 两条未命名的河流定义在 `data/source.ts` 的 `rivers` 中，随 `terrain` 数据输出，由样式里的 `rivers` 图层绘制。
 - 中央公园是中央区里一条纵向的长公园，南端到海岸，范围由 `data/source.ts` 的 `centralPark` 给出；园内的湖定义在 `data/generate.ts` 的 `parkLakes` 中。
 - 街区的用途和楼房轮廓在 `src/city-fabric.ts`：曼哈顿区和中央区以写字楼为主、夹一些高层公寓；上城区和圣日尔曼区是围合式老住宅与花园广场；比弗利区的山坡上是带泳池的别墅；哈林区和布鲁克林区是密集民居，夹着成片的工业街区；Richmond 是低密度住宅、少量工业和待开发的空地。约 13 级以上才显出轮廓，再远只剩底色。地名下的一行说明来自 `data/source.ts` 里城区的 `note`。
-- 保留地有四个小镇，位置在 `reserveTownCenters`。
+- `npm run build:map` 生成只有地图的版本（`dist-map/`）：相对路径、不含地点文字和图志，可以放在任意目录下。
+- 保留地有四个小镇（莱茵贝克、汉诺威、伯利恒、新不伦瑞克），位置在 `reserveTownCenters`，名字在 `points` 里，两处坐标要一致。
+- 圣日尔曼区的大球场画在地面上，位置是 `points` 里的 `stadium`，画法在 `src/city-fabric.ts` 的 `stadiumAt`。
 - 配色是浅色的：米白的城区、白色的街道、黄色的高速公路、浅绿的公园和林地、浅蓝的海。地面的颜色在 `src/terrain-painter.ts`，矢量图层和图例的颜色在 `src/map-style.ts` 与 `src/map-overlays.ts`，界面的颜色在 `src/style.css` 开头的变量里。
 
 `npx tsx scripts/render-terrain.ts [目录]` 可以不开浏览器，直接把几个参考视角画成 PNG，用来在改动地表规则后快速查看效果。

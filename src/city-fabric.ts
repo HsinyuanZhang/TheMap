@@ -28,9 +28,9 @@ export const FABRIC = { lawn: [207, 232, 189] as RGB, garden: [218, 235, 202] as
 export function districtUse(district: string, density: number, pick: number, industry = 0): BlockUse {
   switch (district) {
     case 'central': return pick < (density > 0.5 ? 0.84 : 0.72) ? 'office' : 'apartment';
-    case 'the-market': return pick < 0.8 ? 'market' : 'row';
+    case 'the-market': return pick < 0.66 ? 'market' : 'row';
     case 'uptown': case 'st-germain': return pick < 0.075 ? 'square' : 'terrace';
-    case 'beverly': return pick < 0.3 ? 'apartment' : 'house';
+    case 'beverly': return 'house';
     case 'harlem': case 'brooklyn': return industry > (district === 'brooklyn' ? 0.68 : 0.57) && pick < 0.88 ? 'works' : 'row';
     // Still filling up: works in one part, houses in another, and staked-out empty lots in between.
     case 'richmond': return industry > 0.63 ? (pick < 0.7 ? 'works' : 'vacant') : pick < (industry < 0.45 ? 0.75 : 0.25) ? 'vacant' : 'house';
@@ -109,6 +109,13 @@ export function fabricAt(use: BlockUse, plot: Plot): Mark[] {
   } else if (use === 'works') {
     // Long sheds with ridged roofs, and a yard with a pair of tanks.
     const count = random(1) < 0.4 ? 1 : 2, split = count === 1 ? h : h * (0.42 + random(2) * 0.16), upper = count === 2 && v > split, v0 = upper ? split + 0.004 : 0.006, v1 = upper || count === 1 ? h - 0.006 : split - 0.004;
+    if (random(8) < 0.24) {
+      // The old factories have closed: a shell with half its roof gone, and scrub in the yard.
+      add(FABRIC.garden, box(u, v, 0.006, 0.006, w - 0.006, h - 0.006), 0.55);
+      const shell = box(u, v, w * 0.14, h * 0.16, w * 0.8, h * 0.8);
+      add([186, 187, 190], Math.min(shell, 0.004 - shell)); add([206, 206, 207], Math.min(shell, w * (0.35 + random(9) * 0.2) - u));
+      return marks;
+    }
     const yard = random(upper ? 4 : 3) < 0.55 ? 0.05 + random(5) * 0.03 : 0, shed = box(u, v, 0.006, v0, w - 0.006 - yard, v1);
     roof(shed);
     const ridge = 0.021, along = Math.abs(u / ridge - Math.floor(u / ridge) - 0.5) * ridge;
@@ -129,6 +136,19 @@ export function fabricAt(use: BlockUse, plot: Plot): Mark[] {
       roof(box(u, v, cx - a, cy - b, cx + a, cy + b));
     }
   }
+  return marks;
+}
+
+/** The stadium, seen from above: a paved apron, an oval of stands and the pitch. `a` and `b` are kilometres along its axes. */
+export function stadiumAt(a: number, b: number, pixel: number): Mark[] {
+  const marks: Mark[] = [], oval = (rx: number, ry: number): number => (1 - Math.hypot(a / rx, b / ry)) * Math.min(rx, ry);
+  const add = (color: RGB, inside: number): void => { const cover = clamp(inside / pixel + 0.5); if (cover > 0) marks.push({ color, cover }); };
+  add(FABRIC.path, oval(0.235, 0.205));
+  add([150, 163, 186], oval(0.16, 0.128)); add([188, 200, 220], oval(0.157, 0.125)); add([166, 180, 204], oval(0.118, 0.09)); add([205, 214, 228], oval(0.115, 0.087));
+  add([150, 212, 132], oval(0.085, 0.06));
+  const pitch = box(a, b, -0.0525, -0.034, 0.0525, 0.034);
+  add([134, 203, 118], pitch); add([255, 255, 255], Math.min(pitch, 0.0014 - pitch)); add([255, 255, 255], Math.min(pitch, 0.0008 - Math.abs(a)));
+  add([255, 255, 255], 0.0008 - Math.abs(Math.hypot(a, b) - 0.00915));
   return marks;
 }
 

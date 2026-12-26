@@ -1,4 +1,4 @@
-import { BLOCK_USES, fabricAt, villaAt, type Mark } from './city-fabric';
+import { BLOCK_USES, fabricAt, stadiumAt, villaAt, type Mark } from './city-fabric';
 import { MAP_LIGHT } from './map-light';
 import { smooth } from './terrain-elevation';
 import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from './world-model';
@@ -99,6 +99,7 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
   // How much of each kind of fine structure survives at this scale (pixels per kilometre).
   const blocks = smooth((scale - 22) / 40), fields = smooth((scale - 14) / 30), canopy = smooth((scale - 30) / 60);
   const roofs = view.buildings === false ? 0 : smooth((scale - 105) / 65);
+  const stadiumAngle = world.stadium ? world.quarterAt(world.stadium[0], world.stadium[1]).angle : 0;
   for (let py = 0; py < height; py++) for (let px = 0; px < width; px++) {
     const x = west + (px + 0.5) / (sx * pixelRatio), y = north - (py + 0.5) / (sy * pixelRatio), sample = world.sample(x, y);
     let color: number[], texture = (noise(x * 3, y * 3) - 0.5) * 1.2;
@@ -181,7 +182,14 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         const paved: Record<string, readonly number[]> = { runway: GROUND.runway, 'airport-apron': GROUND.apron, 'airport-taxiway': GROUND.taxiway, 'airport-pier': GROUND.terminal, 'airport-aircraft': GROUND.aircraft };
         if (paved[sample.part]) color = [...paved[sample.part]];
       }
+      const stadium = world.stadium;
+      if (stadium && Math.abs(x - stadium[0]) < 0.3 && Math.abs(y - stadium[1]) < 0.3) {
+        const c = Math.cos(stadiumAngle), s = Math.sin(stadiumAngle), dx = x - stadium[0], dy = y - stadium[1];
+        for (const mark of stadiumAt(dx * c + dy * s, -dx * s + dy * c, footprint)) color = blend(color, mark.color, mark.cover);
+      }
       color = color.map(v => v * shade);
+      // The Beverly shore is one long beach.
+      if (coast < 0.05 && sample.district === 'beverly') color = blend(color, [249, 238, 208], 0.95 * smooth((0.05 - coast) / 0.012));
       // A pale strand where open country meets the sea; the built-up shore and the neighbours' coasts have none.
       if (coast < 0.09 && (sample.surface === 'farm' || sample.surface === 'wood' || sample.surface === 'meadow')) color = blend(color, GROUND.shore, (1 - coast / 0.09) * 0.7);
     }

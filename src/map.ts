@@ -1,12 +1,14 @@
 import {
   Map as MapLibreMap,
   ScaleControl,
+  addProtocol,
   setWorkerUrl,
   type GeoJSONSource,
   type MapMouseEvent,
   type MapGeoJSONFeature,
 } from 'maplibre-gl';
 import type { Feature, Geometry, Position } from 'geojson';
+import { MAP_ONLY, siteBase } from './edition';
 import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type {
   Dataset,
@@ -63,6 +65,12 @@ type ErrorHandler = (message: string) => void;
 const longitudeScale = 111.32 * Math.cos((40 * Math.PI) / 180);
 const latitudeScale = 110.574;
 setWorkerUrl(mapLibreWorkerUrl);
+if (MAP_ONLY) addProtocol('glyphs', async (params) => {
+  const response = await fetch(siteBase() + 'data/glyphs.json');
+  const ranges = await response.json() as Record<string, string>;
+  const range = ranges[params.url.split('/').pop()!];
+  return { data: range ? Uint8Array.from(atob(range), c => c.charCodeAt(0)).buffer : new ArrayBuffer(0) };
+});
 
 const toGeographic = (x: number, y: number): [number, number] => [
   -150 + x / longitudeScale,
@@ -163,7 +171,8 @@ export class MapController {
     this.onError = onError;
     this.panel = panel;
     this.painter = new PaintProtocol(datasets, onError);
-    const initialStyle = deferRegionalPatternLayers(createMapStyle(import.meta.env.BASE_URL, datasets, undefined, this.painter.tiles()));
+    const initialStyle = deferRegionalPatternLayers(createMapStyle(siteBase(), datasets, undefined, this.painter.tiles()));
+    if (MAP_ONLY) initialStyle.style.glyphs = 'glyphs://{fontstack}/{range}';
     this.map = new MapLibreMap({
       container,
       style: initialStyle.style,
@@ -289,7 +298,7 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'overview-place-labels', 'landmark-labels', 'other-place-labels', 'park-labels', 'airport-hit',
+      'overview-place-labels', 'landmark-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit',
       'transfer-stations', 'normal-stations',
       'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'district-fill', 'land-fill',
     ];

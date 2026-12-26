@@ -1198,3 +1198,6 @@ body.panel-open .atlas-dock { right: 416px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- map-only edition: no written atlas, no links to share ---------- */
+.map-only #open-almanac, .map-only #open-share, .map-only #share-area, .map-only .panel-body, .map-only .help-foot { display: none !important; }

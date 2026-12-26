@@ -260,9 +260,9 @@ const reserveRing = closeRing(stitchPaths(
 export const districts: readonly DistrictDefinition[] = [
   { id: "manhattan", name: "曼哈顿区", kind: "urban", note: "商业 · 办公", ring: manhattanRing },
   { id: "central", name: "中央区", kind: "urban", note: "商业 · 办公", ring: centralRing },
-  { id: "beverly", name: "比弗利区", kind: "urban", note: "新富区 · 近三十年兴起", ring: beverlyRing },
+  { id: "beverly", name: "比弗利区", kind: "urban", note: "世界顶级住宅区 · 近三十年兴起", ring: beverlyRing },
   { id: "st-germain", name: "圣日尔曼区", kind: "urban", note: "昔日富人区 · 今日中产区", ring: stGermainRing },
-  { id: "the-market", name: "The Market", kind: "urban", ring: theMarketRing },
+  { id: "the-market", name: "The Market", kind: "urban", note: "商业 · 部分住宅", ring: theMarketRing },
   { id: "harlem", name: "哈林区", kind: "urban", note: "穷人区 · 部分工业", ring: harlemRing },
   { id: "uptown", name: "上城区", kind: "urban", note: "昔日富人区 · 今日中产区", ring: uptownRing },
   { id: "brooklyn", name: "布鲁克林区", kind: "urban", note: "穷人区 · 部分工业", ring: brooklynRing },
@@ -375,6 +375,11 @@ export const points: readonly PointDefinition[] = [
   { id: "library", name: "图书馆", category: "地标", district: "上城区", position: [12.6, 20.2] },
   { id: "grand-market", name: "中心集市广场", category: "地标", district: "The Market", position: [13.2, 12.8] },
   { id: "richmond-gardens", name: "Richmond 花园广场", category: "地标", district: "Richmond", position: [25.2, 21.4] },
+  { id: "stadium", name: "大球场", category: "地标", district: "圣日尔曼区", position: [5.6, 12.7] },
+  { id: "rhinebeck", name: "莱茵贝克", category: "城镇", district: "保留地", position: [15.2, 27.6] },
+  { id: "hanover", name: "汉诺威", category: "城镇", district: "保留地", position: [24.6, 26.9] },
+  { id: "bethlehem", name: "伯利恒", category: "城镇", district: "保留地", position: [29.4, 17.8] },
+  { id: "new-brunswick", name: "新不伦瑞克", category: "城镇", district: "保留地", position: [31.6, 11.3] },
   { id: "north-checkpoint", name: "北部口岸", category: "口岸", district: "北部边境", position: [13, 34] },
 ];
 
@@ -585,6 +590,7 @@ export const generatedBoundaries: readonly BoundaryDefinition[] = [
 export const districtLabelPositions: Readonly<Record<string, readonly XY[]>> = {
   reserve: [[22, 29.5], [32, 14]],
   uptown: [[4, 23]],
+  "st-germain": [[5.2, 10.7]],
   "the-market": [[13.2, 13.4]],
   richmond: [[25.4, 21.6]],
 };

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { districts, reserveTownCenters } from '../data/source';
+import { districts, points, reserveTownCenters } from '../data/source';
 import { BLOCK_USES, districtUse, fabricAt, manhattanUse, type BlockUse, type Mark } from '../src/city-fabric';
 import { datasetNames, type Dataset, type MapDatasets } from '../src/dataset-loader';
 import { tagManhattanGeometry } from '../src/map-overlays';
-import { WorldModel, worldHash } from '../src/world-model';
+import { WorldModel, segmentDistance, toKm, worldHash } from '../src/world-model';
 
 const load = async (name: string): Promise<Dataset> => JSON.parse(await readFile(new URL(`../public/data/${name}.geojson`, import.meta.url), 'utf8')) as Dataset;
 const share = (district: string, density: number, use: BlockUse): number => {
@@ -49,6 +49,18 @@ test('Harlem and Brooklyn are crowded housing with some industry gathered in qua
       assert.ok(use === 'row' || use === 'works'); all++; if (use === 'works') works++;
     }
     assert.ok(works / all > 0.08 && works / all < 0.45, `${id}: ${(works / all * 100).toFixed(0)}% industry`);
+  }
+});
+
+test('the four towns are named places at the town centres, and the stadium stands clear of the roads', async () => {
+  const [pois, roads] = await Promise.all([load('pois'), load('roads')]);
+  const towns = points.filter(p => p.category === '城镇');
+  assert.deepEqual(towns.map(t => t.position), reserveTownCenters.map(t => t.position));
+  for (const town of towns) assert.ok(pois.features.some(f => f.properties.id === town.id && f.properties.name === town.name));
+  const [x, y] = points.find(p => p.id === 'stadium')!.position;
+  for (const road of roads.features) if (road.geometry.type === 'LineString') {
+    const path = road.geometry.coordinates.map(toKm);
+    for (let i = 1; i < path.length; i++) assert.ok(segmentDistance(x, y, path[i - 1]!, path[i]!) > 0.24, `${road.properties.id} crosses the stadium`);
   }
 });
 
