@@ -87,7 +87,7 @@ test('style includes local sky, light, generated borders, and all dataset source
   assert.ok(painted?.type === 'raster');
   assert.equal(painted.tileSize, 512);
   assert.equal(painted.minzoom, 7);
-  assert.equal(painted.maxzoom, 14);
+  assert.equal(painted.maxzoom, 15);
   assert.ok(painted.tiles?.every(url => url.startsWith('paint://')));
 });
 
@@ -150,9 +150,9 @@ test('block and building palettes match the legend and distinguish named landmar
   const byId = new Map(style.layers.map((layer) => [layer.id, layer]));
   const swatches = new Map<string, string>();
   for (const item of MAP_LEGEND_ITEMS) swatches.set(item.label, item.swatch);
-  for (const type of ['highrise', 'midrise', 'lowrise', 'lowdensity', 'town', 'plaza'] as const) {
-    const label = { highrise: '高层区', midrise: '中层区', lowrise: '低层密集', lowdensity: '低密度住宅', town: '小城镇', plaza: '广场' }[type];
-    assert.equal(swatches.get(label), MAP_PALETTE.blockTypes[type]);
+  for (const type of ['town', 'plaza'] as const) assert.equal(swatches.get({ town: '小城镇', plaza: '广场' }[type]), MAP_PALETTE.blockTypes[type]);
+  for (const [label, use] of Object.entries({ 商业与办公: 'office', 高层公寓: 'apartment', 集市商街: 'market', 老城联排住宅: 'terrace', 密集民居: 'row', 工业区: 'works', 待开发空地: 'vacant', 山坡别墅: 'villa' } as const)) {
+    assert.equal(swatches.get(label), MAP_PALETTE.uses[use]);
   }
   const buildingColor = buildingColorExpression(undefined) as unknown[];
   assert.deepEqual(buildingColor.slice(0, 7), [
@@ -160,7 +160,9 @@ test('block and building palettes match the legend and distinguish named landmar
     ['==', ['get', 'kind'], 'monument'], MAP_PALETTE.monument,
     ['==', ['get', 'kind'], 'landmark'], MAP_PALETTE.landmark,
   ]);
-  assert.deepEqual(buildingColor.at(7), [
+  assert.deepEqual(buildingColor.at(7), ['==', ['get', 'use'], 'apartment']);
+  assert.deepEqual(buildingColor.at(8), ['step', ['get', 'top'], ...Object.values(MAP_PALETTE.apartmentHeights).flatMap((color, i) => i ? [[45, 90, 150][i - 1], color] : [color])]);
+  assert.deepEqual(buildingColor.at(9), [
     'step', ['get', 'top'],
     MAP_PALETTE.buildingHeights.low, 45,
     MAP_PALETTE.buildingHeights.medium, 90,

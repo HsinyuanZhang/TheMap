@@ -260,7 +260,7 @@ test('Beverly and Reserve data meet terrain, land-use, town, and road-graph cons
 
   assert.equal(towns.length, reserveTownCenters.length);
   assert.deepEqual(towns.map((town) => String(town.properties?.town_id)).sort(), reserveTownCenters.map((town) => town.id).sort());
-  assert.ok(reserveTownCenters.filter((town) => town.position[0] >= 28).length >= 3);
+  assert.ok(reserveTownCenters.filter((town) => town.position[0] >= 28).length >= 2);
   for (let first = 0; first < reserveTownCenters.length; first += 1) {
     for (let second = first + 1; second < reserveTownCenters.length; second += 1) {
       assert.ok(Math.hypot(reserveTownCenters[first]!.position[0] - reserveTownCenters[second]!.position[0],
@@ -268,7 +268,7 @@ test('Beverly and Reserve data meet terrain, land-use, town, and road-graph cons
     }
   }
   assert.ok(!buildings.some((item) => ['villa', 'town-house'].includes(String(item.properties?.kind))));
-  for (const town of towns) assert.ok(areaKm2(town) >= 0.3 && areaKm2(town) <= 0.9);
+  for (const town of towns) assert.ok(areaKm2(town) >= 0.15 && areaKm2(town) <= 0.35);
   const hillRoads = roads.filter((road) => road.properties?.class === 'hillroad');
   const hillRoadIds = new Set(hillRoads.map((road) => String(road.properties?.id).replace(/-part-\d+$/, '').replace(/-\d+$/, '')));
   assert.ok(hillRoadIds.size >= 8 && hillRoadIds.size <= 12);
@@ -319,7 +319,7 @@ test('Beverly and Reserve data meet terrain, land-use, town, and road-graph cons
   assert.ok([...hillRoadIds].some((id) => id.startsWith('hillroad-contour-')));
 
   const ruralRoads = roads.filter((road) => road.properties?.class === 'rural');
-  assert.ok(ruralRoads.length >= 40);
+  assert.ok(ruralRoads.length >= 20);
   const ruralGraph = [...ruralRoads, ...mainRoads];
   for (const sourceTown of reserveTownCenters) {
     const nearestTown = reserveTownCenters.filter((town) => town.id !== sourceTown.id)

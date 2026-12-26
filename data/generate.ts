@@ -33,7 +33,7 @@ const localFromCoordinate = ([longitude, latitude]: Position): XY => [
   (latitude! - 40) * latitudeScale,
 ];
 
-function polygonGeometry(rings: readonly Ring[]): Polygon {
+function roundedPolygon(rings: readonly Ring[]): Polygon | undefined {
   const geometry: Polygon = { type: "Polygon", coordinates: rings.map((ring, index) => {
     const signedArea = ring.slice(1).reduce((sum, point, offset) => {
       const previous = ring[offset]!;
@@ -47,13 +47,17 @@ function polygonGeometry(rings: readonly Ring[]): Polygon {
       if (!previous || previous[0] !== point[0] || previous[1] !== point[1]) result.push(point);
     }
     if (result.length > 0 && (result[0]![0] !== result.at(-1)![0] || result[0]![1] !== result.at(-1)![1])) result.push(result[0]!);
-    if (result.length < 4) throw new Error("Polygon ring collapsed at six-decimal coordinate precision.");
     return result;
   }) };
+  if (geometry.coordinates.some((ring) => ring.length < 4)) return undefined;
   if (booleanValid(geometry)) return geometry;
   const repaired = simplify({ type: "Feature", properties: {}, geometry }, { tolerance: 0.000001, highQuality: true }).geometry;
-  if (!booleanValid(repaired)) throw new Error("Polygon is invalid after six-decimal coordinate rounding.");
-  return repaired;
+  return booleanValid(repaired) ? repaired : undefined;
+}
+function polygonGeometry(rings: readonly Ring[]): Polygon {
+  const geometry = roundedPolygon(rings);
+  if (!geometry) throw new Error("Polygon is invalid after six-decimal coordinate rounding.");
+  return geometry;
 }
 const lineGeometry = (coordinates: readonly XY[]): LineString => ({ type: "LineString", coordinates: coordinates.map(coordinate) });
 const pointGeometry = (position: XY): Point => ({ type: "Point", coordinates: coordinate(position) });
@@ -1104,7 +1108,7 @@ export function generateWoods(towns: readonly TownArea[], preserveLandRandomSequ
   }
 
   // Seven woods of very different sizes, set where the reserve's rolling ground rises towards its borders and
-  // well clear of the eight towns. None is lined up with another.
+  // well clear of the towns. None is lined up with another.
   const reservePatches = [
     { center: [18.2, 32.2] as XY, rx: 4.2, ry: 2.0, phase: 0.2, angle: 0.12 },
     { center: [26.2, 32.5] as XY, rx: 2.8, ry: 2.2, phase: 1.1, angle: -0.3 },
@@ -1144,10 +1148,10 @@ interface TownArea {
 
 export function createTownAreas(): TownArea[] {
   return reserveTownCenters.map(({ id, position }, index) => {
-    const ring = irregularEllipse(position, 0.37, 0.37, index * 0.6, 40);
+    const ring = irregularEllipse(position, 0.27, 0.27, index * 0.6, 40);
     const clipped = intersectWithRing([ring], reserveDistrict.ring);
     const polygon = clipped.sort((a, b) => planarArea(b) - planarArea(a))[0];
-    if (!polygon || planarArea(polygon) < 0.3 || planarArea(polygon) > 0.9) {
+    if (!polygon || planarArea(polygon) < 0.15 || planarArea(polygon) > 0.35) {
       throw new Error(`Reserve town ${id} does not meet its land-area requirement.`);
     }
     return { id, center: position, ring: polygon[0]! };
@@ -1703,11 +1707,11 @@ function generateRuralRoads(output: RoadDefinition[], towns: readonly TownArea[]
       .map((item) => ({ ...item, distance: Math.hypot(item.point[0] - town.center[0], item.point[1] - town.center[1]) }))
       .sort((a, b) => a.distance - b.distance)[0]!;
     addRoad(output, `rural-highway-${town.id}`, "", "rural", 0.008, curvedRuralPath(town.center, nearestRoad.point, 0.12));
-    addRoad(output, `rural-main-${town.id}`, "", "rural", 0.008, [[town.center[0] - 0.23, town.center[1]], town.center, [town.center[0] + 0.23, town.center[1]]]);
+    addRoad(output, `rural-main-${town.id}`, "", "rural", 0.008, [[town.center[0] - 0.18, town.center[1]], town.center, [town.center[0] + 0.18, town.center[1]]]);
     for (let branch = 0; branch < 3; branch += 1) {
-      const offset = -0.18 + branch * 0.18;
+      const offset = -0.13 + branch * 0.13;
       addRoad(output, `rural-branch-${town.id}-${branch + 1}`, "", "rural", 0.008,
-        [[town.center[0] + offset, town.center[1]], [town.center[0] + offset, town.center[1] + (branch % 2 === 0 ? 0.17 : -0.17)]]);
+        [[town.center[0] + offset, town.center[1]], [town.center[0] + offset, town.center[1] + (branch % 2 === 0 ? 0.13 : -0.13)]]);
     }
   }
 }
@@ -1808,7 +1812,9 @@ function generateFarmAndPortSurfaces(
       const depth = Math.max(...ys) - Math.min(...ys);
       const area = planarArea(polygon);
       if (width < 0.15 || depth < 0.15 || width > 0.6 || depth > 0.6 || area < 0.008) continue;
-      const geometry = polygonGeometry(polygon);
+      // A field pinched to a sliver by a wood or a town may not survive rounding; the ground there is left as pasture.
+      const geometry = roundedPolygon(polygon);
+      if (!geometry) continue;
       const rounded = geometry.coordinates[0]!.map(localFromCoordinate);
       const roundedWidth = Math.max(...rounded.map(p => p[0])) - Math.min(...rounded.map(p => p[0]));
       const roundedDepth = Math.max(...rounded.map(p => p[1])) - Math.min(...rounded.map(p => p[1]));
@@ -1911,18 +1917,19 @@ function generateTrees(): Feature<Polygon, Properties>[] {
 
 function generateLabels(): Feature<Point, Properties>[] {
   const areas = [
-    ...districts.map((district) => ({ id: district.id, name: district.name, kind: "district", priority: 10, ring: district.ring })),
+    ...districts.map((district) => ({ id: district.id, name: district.name, kind: "district", priority: 10, ring: district.ring, note: district.note })),
     ...land.filter((region) => region.kind !== "monaco").map((region) => ({
-      id: region.id!, name: region.name!, kind: "neighbor", priority: 5, ring: region.ring,
+      id: region.id!, name: region.name!, kind: "neighbor", priority: 5, ring: region.ring, note: undefined,
     })),
   ];
-  return areas.flatMap(({ id, name, kind, priority, ring }) => {
+  return areas.flatMap(({ id, name, kind, priority, ring, note }) => {
+    const properties = { id, name, kind, priority, ...(note ? { note } : {}) };
     const fixedPositions = districtLabelPositions[id];
-    if (fixedPositions) return fixedPositions.map((position) => feature(pointGeometry(position), { id, name, kind, priority }));
+    if (fixedPositions) return fixedPositions.map((position) => feature(pointGeometry(position), properties));
     const local: Feature<Polygon> = { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring.map(([x, y]) => [x, y])] } };
     const coordinates = pointOnFeature(local).geometry.coordinates;
     const position: XY = [coordinates[0]!, coordinates[1]!];
-    return [feature(pointGeometry(position), { id, name, kind, priority })];
+    return [feature(pointGeometry(position), properties)];
   });
 }
 

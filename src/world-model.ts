@@ -1,3 +1,4 @@
+import { districtUse, manhattanUse, type BlockUse } from './city-fabric';
 import type { Geometry, Position } from 'geojson';
 import type { Dataset, MapDatasets } from './dataset-loader';
 import { beverlyHeight, smooth } from './terrain-elevation';
@@ -107,13 +108,14 @@ export function segmentDistance(x: number, y: number, a: XY, b: XY): number {
 function paths(g: Geometry): XY[][] {
   return g.type === 'LineString' ? [g.coordinates.map(toKm)] : g.type === 'MultiLineString' ? g.coordinates.map(r => r.map(toKm)) : [];
 }
-export interface WorldSample { district: string; surface: Surface; elevation: number; density: number; angle: number; quarter: number; quarterEdge: number; tone: number; field: number; fieldEdge: number; part: string; }
+export interface WorldSample { district: string; surface: Surface; use?: BlockUse; elevation: number; density: number; angle: number; quarter: number; quarterEdge: number; tone: number; field: number; fieldEdge: number; part: string; }
 /** Districts whose built-up density is modelled rather than read from block data. */
 const URBAN_BASE: Readonly<Record<string, number>> = {
   central: 0.52, 'the-market': 0.5, uptown: 0.44, 'st-germain': 0.4, brooklyn: 0.38, harlem: 0.36, richmond: 0.17,
 };
 /** Density thresholds: the city thins from towers to open ground as density falls. */
 export const DENSITY = { highrise: 0.74, midrise: 0.47, lowrise: 0.22, lowdensity: 0.09 } as const;
+interface UrbanBlock { use: BlockUse; seed: number; }
 interface Core { x: number; y: number; peak: number; spread: number; }
 export interface ReliefContext { kind: 'sea' | 'city' | 'reserve' | 'foreign'; shore: number; border: number; far: number; arid: number; rise: number; }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -136,6 +138,7 @@ export class WorldModel {
   private readonly uniform = new Map<number, string>();
   private readonly cores: Core[] = [];
   private readonly towns: XY[] = [];
+  private readonly urbanBlocks = new Map<string, UrbanBlock>();
   private readonly airfield: XY | undefined;
   private readonly landExtent: readonly [number, number] | undefined;
   constructor(data: MapDatasets) {
@@ -308,6 +311,18 @@ export class WorldModel {
     const id = Math.floor(worldHash(col, row, 70 + system) * 1000000);
     return { id, tone: Math.floor(worldHash(col, row, 71 + system) * 7), edge: Math.max(0, Math.min(v - rb(row), rb(row + 1) - v, u - cb(col), cb(col + 1) - u, q.edge)), u, v };
   }
+  /** The use of a whole street block, decided once at its centre so that it never changes halfway across. */
+  urbanBlockAt(district: string, quarter: number, col: number, row: number, x: number, y: number): UrbanBlock {
+    const key = `${district}:${quarter}:${col}:${row}`;
+    let block = this.urbanBlocks.get(key);
+    if (!block) {
+      const seed = Math.floor(worldHash(col, row, 500 + Math.floor(quarter * 100000)) * 1000000);
+      block = { seed, use: districtUse(district, this.densityAt(x, y, district), worldHash(seed, 1, 501), noise(x * 0.42 + 23, y * 0.42 + 6) * 0.8 + noise(x * 1.3 + 2, y * 1.3 + 19) * 0.2) };
+      if (this.urbanBlocks.size > 60000) this.urbanBlocks.clear();
+      this.urbanBlocks.set(key, block);
+    }
+    return block;
+  }
   private beverlyRidge(x: number, y: number): number {
     const ridge = Math.pow(beverlyHills.reduce((sum, hill) => {
       const dx = (x - hill.center[0]) / hill.sigmaX, dy = (y - hill.center[1]) / hill.sigmaY;
@@ -327,7 +342,7 @@ export class WorldModel {
     const fringe = (noise(x * 0.9, y * 0.9) - 0.5) * 1.0 + (noise(x * 3, y * 3) - 0.5) * 0.2 + (noise(x * 9, y * 9) - 0.5) * 0.06;
     if ((inside ? edge : -edge) + fringe > 0 && noise(x * 0.8 + 40, y * 0.8 + 11) * 0.75 + noise(x * 2.6 + 7, y * 2.6) * 0.25 > 0.27) return true;
     // Beyond the mapped woods there are only copses, and every town keeps an irregular clearing around it.
-    return this.wildAt(x, y) && !this.towns.some(town => Math.hypot(x - town[0], y - town[1]) < 0.5 + 0.5 * noise(x * 1.9 + town[0], y * 1.9 + town[1]));
+    return this.wildAt(x, y) && !this.towns.some(town => Math.hypot(x - town[0], y - town[1]) < 0.4 + 0.4 * noise(x * 1.9 + town[0], y * 1.9 + town[1]));
   }
   /** 0 in the green south, 1 in the dry north: the border follows the climate rather than the other way round. */
   aridityAt(x: number, y: number): number {
@@ -410,7 +425,7 @@ export class WorldModel {
     else if (kinds.includes('airport')) surface = 'airport';
     else if (kinds.includes('lake')) surface = 'lake';
     else if (this.parks.at(x, y).some(s => contains(s, x, y))) surface = 'park';
-    else if (district === 'reserve' && this.towns.some(town => Math.hypot(x - town[0], y - town[1]) < 0.42 * (0.55 + 0.9 * noise(x * 2.7 + town[0], y * 2.7 + town[1])))) surface = 'town';
+    else if (district === 'reserve' && this.towns.some(town => Math.hypot(x - town[0], y - town[1]) < 0.29 * (0.55 + 0.9 * noise(x * 2.7 + town[0], y * 2.7 + town[1])))) surface = 'town';
     else if (this.forestAt(x, y, district, kinds.includes('wood'), elevation)) surface = 'wood';
     else if (district === 'reserve') surface = 'farm';
     else if (district === 'beverly') {
@@ -436,7 +451,9 @@ export class WorldModel {
     }
     if (surface === 'meadow') field = this.fieldAt(x, y);
     if (surface === 'highrise') density ||= 0.9; else if (surface === 'midrise') density ||= 0.6; else if (surface === 'lowrise' || surface === 'town') density ||= 0.34; else if (surface === 'lowdensity') density ||= 0.14;
-    return { district, surface, elevation, density, angle: q.angle, quarter: q.id, quarterEdge: q.edge,
+    const use = district === 'manhattan' && block?.properties.kind === 'block' && ['highrise', 'midrise', 'lowrise'].includes(surface)
+      ? manhattanUse(String(block.properties.block_id), String(block.properties.zone)) : undefined;
+    return { district, surface, ...(use ? { use } : {}), elevation, density, angle: q.angle, quarter: q.id, quarterEdge: q.edge,
       tone: field.tone, field: field.id, fieldEdge: field.edge,
       part: ['airport-aircraft', 'airport-pier', 'runway', 'airport-taxiway', 'airport-apron'].find(k => kinds.includes(k)) ?? '' };
   }

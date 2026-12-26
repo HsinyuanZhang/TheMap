@@ -34,6 +34,11 @@ for (const [name, cx, cy, scale, width, height] of [
   ['region', 20, 30, 5.6, 1600, 1100],
   ['central', 14, 4.5, 96, 1600, 1000],
   ['harlem', 26, 14, 96, 1600, 1000],
+  ['central-blocks', 11.3, 4.5, 273, 1400, 900],
+  ['st-germain-blocks', 7, 12, 273, 1400, 900],
+  ['harlem-blocks', 19.5, 14, 273, 1400, 900],
+  ['richmond-blocks', 25.5, 21, 273, 1400, 900],
+  ['beverly-villas', 20, 3.4, 273, 1400, 900],
   ['reserve', 24, 29, 60, 1600, 1000],
 ] as const) {
   const pixels = paintPixels(world, { west: cx - width / 2 / scale, east: cx + width / 2 / scale,

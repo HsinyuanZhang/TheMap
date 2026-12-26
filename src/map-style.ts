@@ -2,6 +2,7 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { MapDatasets } from './dataset-loader';
+import { BLOCK_USES } from './city-fabric';
 import { MAP_ZOOM } from './map-lod';
 import { overlaySources, displayLabels, tagManhattanGeometry, roadLayers, metroLayers, labelLayers, OVERVIEW_PLACES, placeKind } from './map-overlays';
 import { MAP_LIGHT, shadowOffset } from './map-light';
@@ -12,7 +13,8 @@ type Properties = Record<string, string | number | boolean>;
 type Annotation = Feature<Geometry, Properties>;
 type StyleExpression = ExpressionSpecification;
 const expression = (value: unknown[]): StyleExpression => value as unknown as StyleExpression;
-const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => '#' + SURFACE_COLORS[name].map(v => v.toString(16).padStart(2, '0')).join('');
+const hex = (color: readonly number[]): string => '#' + color.map(v => v.toString(16).padStart(2, '0')).join('');
+const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => hex(SURFACE_COLORS[name]);
 export const MAP_PALETTE = {
   water: surfaceColor('sea'), river: '#8fc3ee', terrain: '#d9e3c6',
   terrainBands: {
@@ -29,8 +31,11 @@ export const MAP_PALETTE = {
     town: surfaceColor('town'), plaza: '#f1eee6', outline: '#f8f6f1', fallback: '#e9e6de',
   },
   buildingHeights: {
-    low: '#ece8e0', medium: '#e4dfd6', high: '#dad4ca', veryHigh: '#cfc8bd', outline: '#d3ccc1',
+    low: '#efe5d3', medium: '#e8dbc4', high: '#dfceb2', veryHigh: '#d4c0a0', outline: '#d8cbb5',
   },
+  // Apartment towers keep the same steps from low to high as the offices, in a cool grey-violet.
+  apartmentHeights: { low: '#e3e2ee', medium: '#d8d6e7', high: '#cbc9de', veryHigh: '#bebbd5' },
+  uses: Object.fromEntries(Object.entries(BLOCK_USES).map(([use, style]) => [use, hex(style.ground)])) as Record<keyof typeof BLOCK_USES, string>,
   landmark: '#a9bfdc', monument: '#dcb894', continental: '#f2a94a', selected: '#ff9f0a',
   ink: '#3a3a3c', inkSoft: '#6e6e73', halo: '#ffffff', accent: '#0a84ff',
 } as const;
@@ -38,10 +43,14 @@ const farmSwatch = `linear-gradient(90deg, ${MAP_PALETTE.farmTones.join(', ')})`
 const terrainSwatch = `linear-gradient(90deg, ${Object.values(MAP_PALETTE.terrainBands).join(', ')})`;
 const buildingSwatch = `linear-gradient(90deg, ${Object.values(MAP_PALETTE.buildingHeights).slice(0, 4).join(', ')})`;
 export const MAP_LEGEND_ITEMS = [
-  { label: '高层区', swatch: MAP_PALETTE.blockTypes.highrise },
-  { label: '中层区', swatch: MAP_PALETTE.blockTypes.midrise },
-  { label: '低层密集', swatch: MAP_PALETTE.blockTypes.lowrise },
-  { label: '低密度住宅', swatch: MAP_PALETTE.blockTypes.lowdensity },
+  { label: '商业与办公', swatch: MAP_PALETTE.uses.office },
+  { label: '高层公寓', swatch: MAP_PALETTE.uses.apartment },
+  { label: '集市商街', swatch: MAP_PALETTE.uses.market },
+  { label: '老城联排住宅', swatch: MAP_PALETTE.uses.terrace },
+  { label: '密集民居', swatch: MAP_PALETTE.uses.row },
+  { label: '工业区', swatch: MAP_PALETTE.uses.works },
+  { label: '待开发空地', swatch: MAP_PALETTE.uses.vacant },
+  { label: '山坡别墅', swatch: MAP_PALETTE.uses.villa },
   { label: '小城镇', swatch: MAP_PALETTE.blockTypes.town },
   { label: '广场', swatch: MAP_PALETTE.blockTypes.plaza },
   { label: '丘陵地形', swatch: terrainSwatch },
@@ -101,6 +110,12 @@ export function buildingColorExpression(selectedId: string | undefined): StyleEx
     ['==', ['get', 'id'], 'continental-tower'], MAP_PALETTE.continental,
     ['==', ['get', 'kind'], 'monument'], MAP_PALETTE.monument,
     ['==', ['get', 'kind'], 'landmark'], MAP_PALETTE.landmark,
+    ['==', ['get', 'use'], 'apartment'], ['step', ['get', 'top'],
+      MAP_PALETTE.apartmentHeights.low,
+      45, MAP_PALETTE.apartmentHeights.medium,
+      90, MAP_PALETTE.apartmentHeights.high,
+      150, MAP_PALETTE.apartmentHeights.veryHigh,
+    ],
     ['step', ['get', 'top'],
       MAP_PALETTE.buildingHeights.low,
       45, MAP_PALETTE.buildingHeights.medium,
@@ -114,7 +129,7 @@ export function buildingColorExpression(selectedId: string | undefined): StyleEx
 }
 
 export function blockTypeColorExpression(): StyleExpression {
-  return expression(['match', ['get', 'type'],
+  return expression(['case', ['==', ['get', 'use'], 'apartment'], MAP_PALETTE.uses.apartment, ['==', ['get', 'use'], 'office'], MAP_PALETTE.uses.office, ['match', ['get', 'type'],
     'highrise', MAP_PALETTE.blockTypes.highrise,
     'midrise', MAP_PALETTE.blockTypes.midrise,
     'lowrise', MAP_PALETTE.blockTypes.lowrise,
@@ -122,7 +137,7 @@ export function blockTypeColorExpression(): StyleExpression {
     'town', MAP_PALETTE.blockTypes.town,
     'plaza', MAP_PALETTE.blockTypes.plaza,
     MAP_PALETTE.blockTypes.fallback,
-  ]);
+  ]]);
 }
 
 function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecification['sources'] {

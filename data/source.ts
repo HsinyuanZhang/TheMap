@@ -19,6 +19,8 @@ export interface DistrictDefinition {
   id: string;
   name: string;
   kind: "urban" | "military" | "reserve";
+  /** What kind of place it is, in a few words, shown under its name on the map. */
+  note?: string;
   ring: Ring;
 }
 
@@ -256,15 +258,15 @@ const reserveRing = closeRing(stitchPaths(
 ));
 
 export const districts: readonly DistrictDefinition[] = [
-  { id: "manhattan", name: "曼哈顿区", kind: "urban", ring: manhattanRing },
-  { id: "central", name: "中央区", kind: "urban", ring: centralRing },
-  { id: "beverly", name: "比弗利区", kind: "urban", ring: beverlyRing },
-  { id: "st-germain", name: "圣日尔曼区", kind: "urban", ring: stGermainRing },
+  { id: "manhattan", name: "曼哈顿区", kind: "urban", note: "商业 · 办公", ring: manhattanRing },
+  { id: "central", name: "中央区", kind: "urban", note: "商业 · 办公", ring: centralRing },
+  { id: "beverly", name: "比弗利区", kind: "urban", note: "新富区 · 近三十年兴起", ring: beverlyRing },
+  { id: "st-germain", name: "圣日尔曼区", kind: "urban", note: "昔日富人区 · 今日中产区", ring: stGermainRing },
   { id: "the-market", name: "The Market", kind: "urban", ring: theMarketRing },
-  { id: "harlem", name: "哈林区", kind: "urban", ring: harlemRing },
-  { id: "uptown", name: "上城区", kind: "urban", ring: uptownRing },
-  { id: "brooklyn", name: "布鲁克林区", kind: "urban", ring: brooklynRing },
-  { id: "richmond", name: "Richmond", kind: "urban", ring: richmondRing },
+  { id: "harlem", name: "哈林区", kind: "urban", note: "穷人区 · 部分工业", ring: harlemRing },
+  { id: "uptown", name: "上城区", kind: "urban", note: "昔日富人区 · 今日中产区", ring: uptownRing },
+  { id: "brooklyn", name: "布鲁克林区", kind: "urban", note: "穷人区 · 部分工业", ring: brooklynRing },
+  { id: "richmond", name: "Richmond", kind: "urban", note: "低密度 · 尚未开发完全", ring: richmondRing },
   { id: "fleet-port", name: "舰队港", kind: "military", ring: fleetPortRing },
   { id: "reserve", name: "保留地", kind: "reserve", ring: reserveRing },
 ];
@@ -612,15 +614,12 @@ export const rivers: readonly RiverDefinition[] = [
     [33.3, 1.5], nearestShore([33.2, 0.5])], 52) },
 ];
 
+/** Four small towns, far apart: the reserve is farmland and woods with little else in it. */
 export const reserveTownCenters: readonly { id: string; position: XY }[] = [
   { id: "reserve-town-01", position: [15.2, 27.6] },
-  { id: "reserve-town-02", position: [21, 28.6] },
-  { id: "reserve-town-03", position: [24.6, 26.9] },
-  { id: "reserve-town-04", position: [29.6, 29.2] },
-  { id: "reserve-town-05", position: [30.4, 23.6] },
-  { id: "reserve-town-06", position: [29.4, 17.8] },
-  { id: "reserve-town-07", position: [31.6, 11.3] },
-  { id: "reserve-town-08", position: [31.9, 1.6] },
+  { id: "reserve-town-02", position: [24.6, 26.9] },
+  { id: "reserve-town-03", position: [29.4, 17.8] },
+  { id: "reserve-town-04", position: [31.6, 11.3] },
 ];
 
 export const beverlyHills = [

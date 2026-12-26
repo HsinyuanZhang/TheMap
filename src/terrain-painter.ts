@@ -1,9 +1,10 @@
+import { BLOCK_USES, fabricAt, villaAt, type Mark } from './city-fabric';
 import { MAP_LIGHT } from './map-light';
 import { smooth } from './terrain-elevation';
 import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from './world-model';
 
 /** `close` is the zoom at which Manhattan's surveyed blocks take over from the painted ground, fading in over `fade`. */
-export const PAINT = { tileSize: 512, bleed: 4, minzoom: 7, maxzoom: 14, close: 13.5, fade: 0.3, cacheBytes: 32 * 1024 * 1024 } as const;
+export const PAINT = { tileSize: 512, bleed: 4, minzoom: 7, maxzoom: 15, close: 13.5, fade: 0.3, cacheBytes: 32 * 1024 * 1024 } as const;
 /**
  * A light, daytime palette in the manner of a consumer map: pale warm ground, soft greens, clear blue water.
  * Every colour the painter uses is named here, so the whole look can be changed in one place.
@@ -81,7 +82,8 @@ class Brush {
 
 /**
  * Paints the ground as one calm surface: every pixel takes the colour of what is there, shaded by the relief.
- * Nothing is stamped on top. Streets and field boundaries are area-filtered, so they dissolve into a tone when
+ * Buildings appear only close up, as plain roof outlines, and dissolve into their block's colour further out.
+ * Streets and field boundaries are area-filtered, so they dissolve into a tone when
  * the map is zoomed out instead of turning into noise.
  */
 export function paintPixels(world: WorldModel, view: PaintView, bleed: number = PAINT.bleed): Pixels {
@@ -96,6 +98,7 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
   const footprint = 1 / (scale * pixelRatio), step = Math.max(0.03, footprint * 0.75);
   // How much of each kind of fine structure survives at this scale (pixels per kilometre).
   const blocks = smooth((scale - 22) / 40), fields = smooth((scale - 14) / 30), canopy = smooth((scale - 30) / 60);
+  const roofs = view.buildings === false ? 0 : smooth((scale - 105) / 65);
   for (let py = 0; py < height; py++) for (let px = 0; px < width; px++) {
     const x = west + (px + 0.5) / (sx * pixelRatio), y = north - (py + 0.5) / (sy * pixelRatio), sample = world.sample(x, y);
     let color: number[], texture = (noise(x * 3, y * 3) - 0.5) * 1.2;
@@ -140,7 +143,8 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
       } else if (sample.surface === 'park') {
         texture += (noise(x * 6, y * 6) - 0.5) * 2 * canopy;
       } else if (['lowdensity', 'lowrise', 'midrise', 'highrise', 'town'].includes(sample.surface)) {
-        const suburb = sample.surface === 'lowdensity';
+        // One street grid per district, whatever the density does within it, so that no block is cut by a change of grid.
+        const suburb = sample.district === 'richmond' || sample.district === 'beverly' && sample.surface === 'lowdensity';
         color = [...SURFACE_COLORS[sample.surface]];
         // A street grid per neighbourhood. Suburban blocks are larger and their lanes fainter.
         const cell = world.streetAt(x, y, sample.angle, sample.quarter), grain = suburb ? 1.55 : 1;
@@ -155,7 +159,23 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
           tone *= 1 - steep;
           texture += (noise(x * 7, y * 7) - 0.5) * 2 * canopy + (noise(x * 1.3 + 5, y * 1.3) - 0.5) * 3;
         }
+        const hillside = sample.district === 'beverly' && suburb, w = cell.w * grain, h = cell.h * grain;
+        const col = Math.floor(cell.u / w), row = Math.floor(cell.v / h), c = Math.cos(sample.angle), s = Math.sin(sample.angle), cu = (col + 0.5) * w, cv = (row + 0.5) * h;
+        const plan = hillside ? undefined : sample.use ? { use: sample.use, seed: 0 } : sample.district === 'manhattan' ? undefined
+          : world.urbanBlockAt(sample.district, sample.quarter, col, row, cu * c - cv * s, cu * s + cv * c);
+        let marks: Mark[] = [];
+        if (hillside) {
+          color = blend(color, BLOCK_USES.villa.ground, 0.8);
+          if (roofs) { const villa = villaAt(x, y, worldHash, footprint); marks = villa.marks; if (villa.inside > 0) streets *= 1 - roofs; }
+        } else if (plan) {
+          color = blend(color, BLOCK_USES[plan.use].ground, 0.9);
+          if (plan.use === 'square') tone = 0;
+          if (roofs && sample.district !== 'manhattan') marks = fabricAt(plan.use, { u: cell.u - col * w - lane, v: cell.v - row * h - lane, w: w - lane, h: h - lane, random: salt => worldHash(plan.seed, salt, 503), pixel: footprint });
+        }
         color = color.map(v => v + tone + (sample.quarter - 0.5) * 2);
+        // Where two street grids meet, the buildings stop short of the seam between them.
+        const clear = roofs * (hillside ? 1 : clamp((sample.quarterEdge - lane) / footprint + 0.5));
+        for (const mark of marks) color = blend(color, mark.color, mark.cover * clear);
         color = blend(color, GROUND.street, streets * (suburb ? 0.75 : 0.95) * (0.45 + 0.55 * blocks));
       } else if (sample.surface === 'airport') {
         const paved: Record<string, readonly number[]> = { runway: GROUND.runway, 'airport-apron': GROUND.apron, 'airport-taxiway': GROUND.taxiway, 'airport-pier': GROUND.terminal, 'airport-aircraft': GROUND.aircraft };

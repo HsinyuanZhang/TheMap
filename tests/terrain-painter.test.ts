@@ -216,9 +216,11 @@ test('three adjacent coast, urban and woodland tile pairs differ by less than 3%
   }
 });
 
-test('nothing is stamped on the ground: the buildings switch only removes the airport terminal', () => {
+test('buildings are drawn only close up, and the buildings switch takes them and the airport terminal away', () => {
   const town = { west: 10.5, north: 4.6, east: 12.8, south: 2.5, width: 128, height: 128 };
   assert.deepEqual(paintPixels(world, { ...town, buildings: false }).data, paintPixels(world, town).data);
+  const street = { west: 10.5, north: 4.2, east: 11, south: 3.7, width: 128, height: 128 };
+  assert.notDeepEqual(paintPixels(world, { ...street, buildings: false }).data, paintPixels(world, street).data);
   const airport = data.pois.features.find(f => f.properties.id === 'airport');
   assert.ok(airport && airport.geometry.type === 'Point');
   const [x, y] = toKm(airport.geometry.coordinates), field = { west: x - 1.5, east: x + 1.5, south: y - 1.5, north: y + 1.5, width: 160, height: 160 };

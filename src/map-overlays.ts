@@ -1,3 +1,4 @@
+import { manhattanUse } from './city-fabric';
 import type { Feature, LineString, Position } from 'geojson';
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
@@ -28,7 +29,9 @@ export function tagManhattanGeometry(data: Dataset, districts: Dataset): Dataset
       const [x, y] = toKm(position);
       return polygons.some(rings => inRing(x, y, rings[0]) && !rings.slice(1).some(hole => inRing(x, y, hole)));
     })));
-    return { ...f, properties: { ...f.properties, flatManhattan: inside ? 1 : 0 } };
+    const zone = String(f.properties.zone ?? f.properties.kind);
+    const use: Record<string, string> = inside && ['grid', 'financial', 'reclamation'].includes(zone) && f.properties.block_id ? { use: manhattanUse(String(f.properties.block_id), zone) } : {};
+    return { ...f, properties: { ...f.properties, ...use, flatManhattan: inside ? 1 : 0 } };
   }));
 }
 
@@ -160,10 +163,14 @@ function plate(id: string, filter: ExpressionSpecification, minzoom: number, ove
     paint: { 'text-color': '#1c1c1e' } };
 }
 
+/** From the middle zooms on, a district's name carries a line saying what kind of place it is. */
+const districtText = expr(['step', ['zoom'], ['get', 'name'], 9.9,
+  ['case', ['has', 'note'], ['format', ['get', 'name'], {}, '\n', {}, ['get', 'note'], { 'font-scale': 0.52 }], ['get', 'name']]]);
+
 export function labelLayers(): LayerSpecification[] {
   const district = (id: string, filter: ExpressionSpecification, vertical = false, neighbor = false): LayerSpecification => ({
     id, type: 'symbol', source: 'labels', minzoom: 7.2, maxzoom: 13.2, filter,
-    layout: { 'text-field': ['get', 'name'], 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['DejaVu Sans', 'Noto Sans CJK SC', 'PingFang SC', 'sans-serif'], 'text-letter-spacing': vertical ? 0 : 0.22, 'text-line-height': 1.28,
+    layout: { 'text-field': vertical || neighbor ? ['get', 'name'] : districtText, 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['DejaVu Sans', 'Noto Sans CJK SC', 'PingFang SC', 'sans-serif'], 'text-letter-spacing': vertical ? 0 : 0.22, 'text-line-height': 1.28,
       'text-size': ['interpolate', ['linear'], ['zoom'], 9.2, neighbor ? 12 : 13, 12.9, neighbor ? 24 : 32], 'text-variable-anchor': vertical ? ['center'] : ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.6, 'text-allow-overlap': false, 'text-padding': 2, 'symbol-sort-key': ['get', 'priority'] },
     paint: { 'text-color': neighbor ? '#8e8e93' : '#5a5560', 'text-halo-color': '#ffffff', 'text-halo-width': 1.8, 'text-halo-blur': 0.5, 'text-opacity': neighbor ? 0.8 : 0.9 },
   });

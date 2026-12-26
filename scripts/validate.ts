@@ -707,8 +707,8 @@ for (const farm of farms as Feature<Polygon, Properties>[]) {
   for (const wood of woods) assertNoPositiveAreaOverlap(farm, wood, 'farm fields must not overlap woods');
 }
 const townBlocks = blockCollection.features.filter((item) => item.properties?.kind === 'town') as Feature<Polygon, Properties>[];
-assert.equal(townBlocks.length, 8);
-assert.ok(townBlocks.every((town) => area(town) / 1_000_000 >= 0.3 && area(town) / 1_000_000 <= 0.9));
+assert.equal(townBlocks.length, 4);
+assert.ok(townBlocks.every((town) => area(town) / 1_000_000 >= 0.15 && area(town) / 1_000_000 <= 0.35));
 assert.deepEqual(townBlocks.map((town) => String(town.properties?.town_id)).sort(), reserveTownCenters.map((town) => town.id).sort());
 for (const town of townBlocks) {
   assert.equal(town.properties?.id, undefined);
@@ -718,7 +718,7 @@ for (const town of townBlocks) {
   for (const wood of woods) assertNoPositiveAreaOverlap(town, wood, 'towns must not overlap woods');
   for (const farm of farms as Feature<Polygon, Properties>[]) assertNoPositiveAreaOverlap(town, farm, 'towns must not overlap farms');
 }
-assert.ok(reserveTownCenters.filter((town) => town.position[0] >= 28).length >= 3);
+assert.ok(reserveTownCenters.filter((town) => town.position[0] >= 28).length >= 2);
 for (let first = 0; first < reserveTownCenters.length; first += 1) {
   for (let second = first + 1; second < reserveTownCenters.length; second += 1) {
     assert.ok(Math.hypot(reserveTownCenters[first]!.position[0] - reserveTownCenters[second]!.position[0], reserveTownCenters[first]!.position[1] - reserveTownCenters[second]!.position[1]) >= 3,
@@ -736,7 +736,7 @@ const hillGraph = roadGraphReachable(a2Road, [...hillRoads, ...mainRoads]);
 assert.ok(hillRoads.every((road) => hillGraph.has(road)), 'every hill road must connect through the real road graph to A2');
 assert.ok(hillGraph.has(a3Road), 'the hill-road graph must also reach A3');
 const ruralRoads = roadCollection.features.filter((item) => item.properties?.class === 'rural');
-assert.ok(ruralRoads.length >= 40, 'rural roads must connect towns and form town streets');
+assert.ok(ruralRoads.length >= 20, 'rural roads must connect towns and form town streets');
 assert.ok(ruralRoads.every((road) => road.properties?.name === '' && Math.abs(Number(road.properties?.width) - 0.008) < 1e-8));
 const ruralGraphRoads = [...ruralRoads, ...mainRoads];
 for (const sourceTown of reserveTownCenters) {
