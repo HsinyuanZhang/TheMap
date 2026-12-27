@@ -316,3 +316,9 @@ test('landmark-matching station labels retain the Phase 4 station-name threshold
   assert.deepEqual(ordinary.filter, ['all', ['==', ['get', 'annotationType'], 'station'], ['==', ['get', 'transfer'], 0]]);
   assert.ok(style.layers.some((layer) => layer.id === 'normal-stations'));
 });
+
+test('the style loads nothing from data: or blob: addresses, and every label uses the bundled font', () => {
+  const { sources, layers } = createMapStyle('/', emptyMapDatasets());
+  assert.doesNotMatch(JSON.stringify(sources), /"(data|blob):/);
+  for (const layer of layers) if (layer.type === 'symbol' && layer.layout?.['text-font']) assert.deepEqual(layer.layout['text-font'], ['DejaVu Sans'], layer.id);
+});

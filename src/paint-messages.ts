@@ -16,3 +16,6 @@ export type PaintResponse =
   | { kind: 'first'; revision: number; data: ArrayBuffer }
   | { kind: 'tile'; id: number; data: ArrayBuffer }
   | { kind: 'error'; id?: number; error: string };
+
+/** Stands in for the first view until a worker has painted it. Served by the paint protocol: some hosts refuse to fetch data: and blob: addresses. */
+export const BLANK_IMAGE = 'paint://blank/';

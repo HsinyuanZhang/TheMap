@@ -170,7 +170,7 @@ const districtText = expr(['step', ['zoom'], ['get', 'name'], 10.2,
 export function labelLayers(): LayerSpecification[] {
   const district = (id: string, filter: ExpressionSpecification, vertical = false, neighbor = false): LayerSpecification => ({
     id, type: 'symbol', source: 'labels', minzoom: 7.2, maxzoom: 13.2, filter,
-    layout: { 'text-field': vertical || neighbor ? ['get', 'name'] : districtText, 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['DejaVu Sans', 'Noto Sans CJK SC', 'PingFang SC', 'sans-serif'], 'text-letter-spacing': vertical ? 0 : 0.22, 'text-line-height': 1.28,
+    layout: { 'text-field': vertical || neighbor ? ['get', 'name'] : districtText, 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['DejaVu Sans'], 'text-letter-spacing': vertical ? 0 : 0.22, 'text-line-height': 1.28,
       'text-size': ['interpolate', ['linear'], ['zoom'], 9.2, neighbor ? 12 : 13, 12.9, neighbor ? 24 : 32], 'text-variable-anchor': vertical ? ['center'] : ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.6, 'text-allow-overlap': false, 'text-padding': 2, 'symbol-sort-key': ['get', 'priority'] },
     paint: { 'text-color': neighbor ? '#8e8e93' : '#5a5560', 'text-halo-color': '#ffffff', 'text-halo-width': 1.8, 'text-halo-blur': 0.5, 'text-opacity': neighbor ? 0.8 : 0.9 },
   });
@@ -184,7 +184,7 @@ export function labelLayers(): LayerSpecification[] {
   return [
     district('district-labels', expr(['all', ['==', ['get', 'kind'], 'district'], ['!', east]])),
     district('reserve-east-label', expr(east), true), district('neighbor-labels', expr(['==', ['get', 'kind'], 'neighbor']), false, true),
-    { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: 7.2, maxzoom: 13.2, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans', 'sans-serif'], 'text-size': 18, 'text-letter-spacing': 0.36, 'text-rotate': -10 }, paint: { 'text-color': '#4f8fc4', 'text-opacity': 0.85, 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.2 } },
+    { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: 7.2, maxzoom: 13.2, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 18, 'text-letter-spacing': 0.36, 'text-rotate': -10 }, paint: { 'text-color': '#4f8fc4', 'text-opacity': 0.85, 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.2 } },
     { id: 'road-labels', type: 'symbol', source: 'roads', minzoom: 12.2, filter: ['all', ['==', ['get', 'class'], 'arterial'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 10 }, paint: { 'text-color': '#6e6e73', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
     badge('highway-shields', 'road-shields', 'highway-shield', expr(['get', 'id'])),
     plate('park-labels', placeFilter(['all', ['==', ['get', 'category'], '公园'], ['!', important]]), 11),

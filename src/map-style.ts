@@ -3,6 +3,7 @@ import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { MapDatasets } from './dataset-loader';
 import { BLOCK_USES } from './city-fabric';
+import { BLANK_IMAGE } from './paint-messages';
 import { MAP_ZOOM } from './map-lod';
 import { overlaySources, displayLabels, tagManhattanGeometry, roadLayers, metroLayers, labelLayers, OVERVIEW_PLACES, placeKind } from './map-overlays';
 import { MAP_LIGHT, shadowOffset } from './map-light';
@@ -142,7 +143,7 @@ export function blockTypeColorExpression(): StyleExpression {
 
 function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecification['sources'] {
   return {
-    'paint-first': { type: 'image', url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQMIn7DwACnAGir+SnEAAAAABJRU5ErkJggg==', coordinates: FIRST_COORDINATES },
+    'paint-first': { type: 'image', url: BLANK_IMAGE, coordinates: FIRST_COORDINATES },
     'painted-terrain': { type: 'raster', tiles: paintTiles, tileSize: PAINT.tileSize, minzoom: PAINT.minzoom, maxzoom: PAINT.maxzoom },
     land: { type: 'geojson', data: datasets.land },
     districts: { type: 'geojson', data: datasets.districts },

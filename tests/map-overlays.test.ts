@@ -117,7 +117,7 @@ test('neighbor annotations stay near the country and sea names use a valid itali
   }
   assert.deepEqual(displayLabels(emptyMapDatasets().labels).features, []);
   const sea = createMapStyle('/', data).layers.find(l => l.id === 'sea-labels'); assert.ok(sea?.type === 'symbol');
-  assert.deepEqual(sea.layout?.['text-font'], ['DejaVu Sans', 'sans-serif']);
+  assert.deepEqual(sea.layout?.['text-font'], ['DejaVu Sans']);
 });
 
 test('Canvas label images are local and stretchable; boundary meanders are visible at overview', () => {

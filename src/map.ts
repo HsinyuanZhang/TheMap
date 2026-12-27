@@ -225,8 +225,8 @@ export class MapController {
       });
     });
     this.map.on('error', (event) => {
-      const message = event.error instanceof Error ? event.error.message : '地图资源加载失败。';
-      this.onError(message);
+      // One tile, glyph or picture that fails leaves a small gap; the map around it goes on working.
+      console.warn('Map resource failed:', event.error instanceof Error ? event.error.message : event.error);
     });
   }
 

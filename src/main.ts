@@ -139,8 +139,10 @@ function updateLayersToggleLabel(): void {
   layersToggle.innerHTML = `${UI_ICONS.layers}<span>图层</span><span class="layers-count">${activeCount}</span>`;
 }
 
-function showMapError(): void {
-  mapError.textContent = '地图资源加载失败，请刷新页面重试。';
+function showMapError(reason?: unknown): void {
+  const detail = reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : '';
+  console.error('Map failed to start:', reason);
+  mapError.textContent = `地图没有正常启动，请刷新页面重试。${detail ? `（${detail}）` : ''}`;
   mapError.hidden = false;
 }
 
@@ -713,14 +715,19 @@ async function start(): Promise<void> {
       const enabled = (mapController?.map.getPitch() ?? 0) >= 10;
       updateViewToggleButton(enabled);
     });
+    // A failed resource no longer raises the alarm by itself, so a map that never gets going has to.
+    let late = false;
+    const stalled = window.setTimeout(() => { late = true; showMapError('加载超时'); }, 45000);
     await mapController.ready;
+    window.clearTimeout(stalled);
+    if (late) mapError.hidden = true;
     syncFromLocation(true);
     mapController.map.on('moveend', () => {
       if (!mapController) return;
       replaceCameraHash(mapController.isInOverview() ? undefined : mapController.getCamera());
     });
-  } catch {
-    showMapError();
+  } catch (error) {
+    showMapError(error);
   }
 }
 

@@ -1,9 +1,11 @@
 import { addProtocol, removeProtocol, type ImageSource, type Map as MapLibreMap, type RasterTileSource } from 'maplibre-gl';
 import type { MapDatasets } from './dataset-loader';
-import type { PaintRequest, PaintResponse } from './paint-messages';
+import { BLANK_IMAGE, type PaintRequest, type PaintResponse } from './paint-messages';
 import { paintPixelRatio, paintWorkerCount } from './terrain-painter';
 const clients = new Map<string, PaintProtocol>();
 let sequence = 0;
+// One transparent pixel, as a PNG.
+const blank = (): ArrayBuffer => Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQMIn7DwACnAGir+SnEAAAAABJRU5ErkJggg=='), c => c.charCodeAt(0)).buffer;
 interface Pending { resolve: (value: { data: ArrayBuffer }) => void; reject: (error: Error) => void; cleanup: () => void; worker: number; }
 export class PaintProtocol {
   private readonly workers = Array.from({ length: paintWorkerCount(globalThis.navigator?.hardwareConcurrency) },
@@ -14,11 +16,11 @@ export class PaintProtocol {
   private id = 0;
   private revision = 0;
   private state = '';
-  private firstUrl?: string;
   private map?: MapLibreMap;
   private first?: ArrayBuffer;
   constructor(data: MapDatasets, private readonly onError: (message: string) => void) {
     if (!clients.size) addProtocol('paint', (params, controller) => {
+      if (params.url === BLANK_IMAGE) return Promise.resolve({ data: blank() });
       const url = new URL(params.url), owner = clients.get(url.hostname);
       if (!owner) return Promise.reject(new Error('Paint source was removed.'));
       return owner.request(url, controller.signal);
@@ -55,14 +57,11 @@ export class PaintProtocol {
   private installFirst(): void {
     const source = this.map?.getSource('paint-first') as ImageSource | undefined;
     if (!source || !this.first) return;
-    const previous = this.firstUrl;
-    this.firstUrl = URL.createObjectURL(new Blob([this.first], { type: 'image/png' }));
-    source.updateImage({ url: this.firstUrl });
-    if (previous) URL.revokeObjectURL(previous);
-    this.first = undefined;
+    source.updateImage({ url: `paint://${this.name}/first?revision=${this.revision}` });
   }
   update(data: MapDatasets): void {
     this.revision++;
+    this.first = undefined;
     this.workers.forEach((worker, index) => worker.postMessage({ kind: 'world', revision: this.revision, data, first: index === 0 } satisfies PaintRequest));
     this.state = '';
   }
@@ -78,6 +77,7 @@ export class PaintProtocol {
     const [z, x, y] = url.pathname.slice(1).split('/').map(Number);
     const revision = Number(url.searchParams.get('revision'));
     if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+    if (url.pathname === '/first') return Promise.resolve({ data: this.first?.slice(0) ?? blank() });
     if (revision !== this.revision) return Promise.reject(new DOMException('Obsolete terrain data', 'AbortError'));
     return new Promise((resolve, reject) => {
       const id = ++this.id, worker = this.load.indexOf(Math.min(...this.load));
@@ -93,6 +93,5 @@ export class PaintProtocol {
     for (const id of [...this.pending.keys()]) this.settle(id)?.reject(new DOMException('Removed', 'AbortError'));
     clients.delete(this.name);
     if (!clients.size) removeProtocol('paint');
-    if (this.firstUrl) URL.revokeObjectURL(this.firstUrl);
   }
 }
