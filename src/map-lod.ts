@@ -12,3 +12,8 @@ export const MAP_ZOOM = {
   duplicateLabels: MAP_LOD.close.min,
   surfaceFadeStart: 11, surfaceFadeEnd: MAP_LOD.near.min, fadeSpan: 0.5,
 } as const;
+
+/** Nothing of the buildings or trees is drawn below `MAP_ZOOM.extrusion`; the margin leaves time to fetch them. */
+export function needsCloseUpData(zoom: number): boolean {
+  return zoom >= MAP_ZOOM.extrusion - 1.2;
+}

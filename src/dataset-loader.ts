@@ -1,4 +1,8 @@
 import type { FeatureCollection, Geometry } from 'geojson';
+import { isPackedDataset, unpackDataset } from './dataset-codec';
+
+/** Set by `scripts/map-data-plugin.ts` in a production build; elsewhere the GeoJSON files are read as they are. */
+declare const __MAP_DATA_FILES__: Partial<Record<string, string>> | undefined;
 
 export type Dataset = FeatureCollection<Geometry, Record<string, string | number | boolean>>;
 
@@ -63,7 +67,8 @@ export class DatasetLoader {
 
   url(name: DatasetName): string {
     const base = this.baseUrl.endsWith('/') ? this.baseUrl : this.baseUrl + '/';
-    return base + 'data/' + name + '.geojson';
+    const packed = typeof __MAP_DATA_FILES__ === 'undefined' ? undefined : __MAP_DATA_FILES__[name];
+    return base + (packed ?? 'data/' + name + '.geojson');
   }
 
   load(name: DatasetName, force = false): Promise<Dataset> {
@@ -73,7 +78,8 @@ export class DatasetLoader {
     if (cached && !force) return Promise.resolve(cached);
 
     const request = (async () => {
-      const value = await this.fetcher(this.url(name));
+      const received = await this.fetcher(this.url(name));
+      const value = isPackedDataset(received) ? unpackDataset(received) : received;
       if (!isDataset(value)) throw new Error('Invalid GeoJSON FeatureCollection: ' + name);
       this.cache.set(name, value);
       return value;

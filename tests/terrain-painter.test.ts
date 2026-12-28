@@ -16,7 +16,7 @@ const lines = (kind: string): Array<[number, number][]> => data.boundaries.featu
   .flatMap(f => f.geometry.type === 'LineString' ? [f.geometry.coordinates.map(p => [...toKm(p)] as [number, number])] : []);
 
 test('tiles are painted at screen density, one worker per spare core, without changing world bounds', () => {
-  assert.equal(paintPixelRatio(1), 1); assert.equal(paintPixelRatio(2), 2); assert.equal(paintPixelRatio(1.25), 2); assert.equal(paintPixelRatio(6), 4);
+  assert.equal(paintPixelRatio(1), 1); assert.equal(paintPixelRatio(2), 2); assert.equal(paintPixelRatio(1.25), 2); assert.equal(paintPixelRatio(6), 2);
   assert.throws(() => paintPixelRatio(NaN), /Invalid/); assert.throws(() => paintPixelRatio(0), /Invalid/);
   assert.deepEqual([undefined, 1, 2, 4, 8, 64].map(paintWorkerCount), [1, 1, 1, 3, 4, 4]);
   const normal = tileView(12, 342, 1547), retina = tileView(12, 342, 1547, paintPixelRatio(2));

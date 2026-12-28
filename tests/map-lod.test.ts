@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyMapDatasets } from '../src/dataset-loader';
 import { MAP_LIGHT, shadowOffset } from '../src/map-light';
-import { MAP_LOD, MAP_ZOOM } from '../src/map-lod';
+import { MAP_LOD, MAP_ZOOM, needsCloseUpData } from '../src/map-lod';
 import { createMapStyle } from '../src/map-style';
 
 test('four contiguous LOD tiers use the Phase 4 vector thresholds', () => {
@@ -31,4 +31,11 @@ test('northwest light and the raster painter replace the vector surface fills', 
   assert.equal(land.paint?.['fill-opacity'], 0);
   for (const id of ['coastal-shelf', 'coastline-shallows', 'wood-canopy', 'contour-shade']) assert.ok(!layers.has(id));
   assert.ok(layers.has('painted-terrain'));
+});
+
+test('buildings and trees are fetched before any layer that draws them begins', () => {
+  const layers = createMapStyle('/', emptyMapDatasets()).layers.filter((layer) => 'source' in layer && (layer.source === 'buildings' || layer.source === 'trees'));
+  assert.ok(layers.length > 0);
+  for (const layer of layers) assert.ok(needsCloseUpData((layer.minzoom ?? 0) - 1), layer.id);
+  assert.equal(needsCloseUpData(9.5), false);
 });

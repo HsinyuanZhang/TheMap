@@ -122,6 +122,19 @@ function subtractPolygon(
   return difference(featureCollection([subject, obstacle]));
 }
 
+type Box = readonly [west: number, south: number, east: number, north: number];
+function boxOf(ring: readonly Position[] | readonly XY[]): Box {
+  let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+  for (const [x, y] of ring as readonly XY[]) {
+    if (x < west) west = x;
+    if (x > east) east = x;
+    if (y < south) south = y;
+    if (y > north) north = y;
+  }
+  return [west, south, east, north];
+}
+const boxesApart = (a: Box, b: Box): boolean => a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1];
+
 function planarArea(rings: readonly Ring[]): number {
   return rings.reduce((sum, ring, index) => sum + (index === 0 ? 1 : -1) * polygonArea(ring), 0);
 }
@@ -159,7 +172,10 @@ function clipBlockPieces(
   ];
   for (const obstacle of candidates) {
     const next: Ring[][] = [];
+    const obstacleBox = boxOf(obstacle.geometry.coordinates[0]!);
     for (const polygon of pieces) {
+      // Cutting away something that lies elsewhere changes nothing, and most candidates do.
+      if (boxesApart(boxOf(polygon[0]!), obstacleBox)) { next.push(polygon); continue; }
       const differenceResult = subtractPolygon(localPolygonWithHoles(polygon), obstacle);
       if (differenceResult) next.push(...polygonPieces(differenceResult.geometry));
     }
@@ -1790,6 +1806,19 @@ function generateFarmAndPortSurfaces(
     .map((cell) => ({ cell, rank: landRand() }))
     .sort((a, b) => a.rank - b.rank);
   const reserveArea = planarArea([reserve.ring]);
+  // Most fields lie clear of every edge of the farmland, all inside it or all outside. Only the others are cut to
+  // it; a clear one is passed through the same cutter with a plain square, so that it comes out in the same form.
+  const farmableRings = farmableRegion.geometry.type === "Polygon" ? farmableRegion.geometry.coordinates : farmableRegion.geometry.coordinates.flat();
+  const edgeBoxes = farmableRings.flatMap((ring) => ring.slice(1).map((end, index) => boxOf([ring[index]!, end])));
+  const cutToFarmland = (inset: Ring): Feature<Polygon | MultiPolygon> | null => {
+    const box = boxOf(inset);
+    if (edgeBoxes.some((edge) => !boxesApart(edge, box))) return intersect(featureCollection([localPolygon(inset), farmableRegion]));
+    // Even-odd over all rings: an outer ring counts once, a hole takes it back.
+    const inside = farmableRings.filter((ring) => pointInRing(inset[0]!, ring.map(([x, y]): XY => [x!, y!]))).length % 2 === 1;
+    if (!inside) return null;
+    const square = close([[box[0] - 1, box[1] - 1], [box[2] + 1, box[1] - 1], [box[2] + 1, box[3] + 1], [box[0] - 1, box[3] + 1]]);
+    return intersect(featureCollection([localPolygon(inset), localPolygon(square)]));
+  };
   let farmArea = 0;
   let farmCount = 0;
   for (const { cell } of orderedCells) {
@@ -1802,7 +1831,7 @@ function generateFarmAndPortSurfaces(
       vertices.reduce((sum, position) => sum + position[1], 0) / vertices.length,
     ];
     const inset = close(vertices.map(([x, y]) => [center[0] + (x - center[0]) * 0.975, center[1] + (y - center[1]) * 0.975]));
-    const overlap = intersect(featureCollection([localPolygon(inset), farmableRegion]));
+    const overlap = cutToFarmland(inset);
     if (!overlap) continue;
     for (const polygon of polygonPieces(overlap.geometry)) {
       const outer = polygon[0]!;

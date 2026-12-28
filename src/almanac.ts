@@ -143,8 +143,8 @@ export class AlmanacModal {
 
     const prose = document.createElement('div');
     prose.className = 'almanac-prose';
-    prose.innerHTML = await renderSafeMarkdown(this.aboutMarkdown);
     this.body.append(prose);
+    try { prose.innerHTML = await renderSafeMarkdown(this.aboutMarkdown); } catch { prose.textContent = this.aboutMarkdown; }
   }
 
   private renderDistricts(): void {

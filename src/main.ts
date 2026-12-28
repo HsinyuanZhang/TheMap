@@ -24,7 +24,6 @@ import {
 import { METRO_COLORS, PLACE_COLORS, placeKind } from './map-overlays';
 import { buildSearchIndex, searchEntries, type SearchEntry } from './search';
 import { AlmanacModal } from './almanac';
-import { downloadAtlasPoster } from './poster-export';
 import { UI_ICONS } from './ui-icons';
 import { ModalFocus } from './modal-focus';
 import { consumeSearchEscape, districtName, ignoreMapShortcut } from './atlas-ui';
@@ -36,6 +35,8 @@ import {
   type CameraSnapshot,
 } from './view-state';
 import type { LayerGroup } from './map-layer-groups';
+import { needsCloseUpData } from './map-lod';
+import { loadMarkdown } from './markdown';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -330,8 +331,9 @@ async function loadCollections(names: readonly DatasetName[], force = false): Pr
   return result.failed;
 }
 
+/** Buildings and trees are fetched on the way in, before the zoom at which the first of them shows. */
 async function loadLazyCollections(): Promise<void> {
-  if (lazyLoadStarted || !mapController) return;
+  if (lazyLoadStarted || !mapController || !needsCloseUpData(mapController.map.getZoom())) return;
   lazyLoadStarted = true;
   updateDataFailures(lazyDatasetNames, await loadCollections(lazyDatasetNames));
 }
@@ -621,6 +623,7 @@ async function exportPoster(): Promise<void> {
   shareDownloadPng.disabled = true;
   try {
     const summary = placePanel.activeSummary;
+    const { downloadAtlasPoster } = await import('./poster-export');
     await downloadAtlasPoster(mapController.map, {
       lens: getLensDefinition(activeLens),
       selectedTitle: summary.title,
@@ -671,7 +674,11 @@ async function start(): Promise<void> {
       panelElement,
       handleHover,
     );
-    mapController.map.once('idle', () => { void loadLazyCollections(); });
+    mapController.map.once('idle', () => {
+      void loadLazyCollections();
+      void loadMarkdown().catch(() => undefined);
+      mapController?.map.on('zoom', () => { void loadLazyCollections(); });
+    });
 
     for (const checkbox of document.querySelectorAll<HTMLInputElement>('[data-layer-toggle]')) {
       const group = checkbox.dataset.layerToggle;

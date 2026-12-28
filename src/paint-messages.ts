@@ -1,4 +1,5 @@
 import type { MapDatasets } from './dataset-loader';
+import { emptyDataset } from './dataset-loader';
 import type { PaintView } from './terrain-painter';
 import { toLngLat } from './world-model';
 
@@ -11,11 +12,20 @@ export const FIRST_COORDINATES: [[number, number], [number, number], [number, nu
 export type PaintRequest =
   | { kind: 'cancel'; id: number }
   | { kind: 'world'; revision: number; data: MapDatasets; first: boolean }
-  | { kind: 'tile'; id: number; revision: number; z: number; x: number; y: number; buildings: boolean; pixelRatio: number };
+  | { kind: 'tile'; id: number; revision: number; key: string; z: number; x: number; y: number; buildings: boolean; pixelRatio: number };
 export type PaintResponse =
   | { kind: 'first'; revision: number; data: ArrayBuffer }
-  | { kind: 'tile'; id: number; data: ArrayBuffer }
+  | { kind: 'tile'; id: number; revision: number; key: string; data: ArrayBuffer }
   | { kind: 'error'; id?: number; error: string };
 
 /** Stands in for the first view until a worker has painted it. Served by the paint protocol: some hosts refuse to fetch data: and blob: addresses. */
 export const BLANK_IMAGE = 'paint://blank/';
+
+/** What the painters need of the map data. Each of them keeps its own copy, so the rest stays behind. */
+export function paintingData(data: MapDatasets): MapDatasets {
+  const none = emptyDataset();
+  return {
+    ...data, roads: none, metro_lines: none, labels: none, buildings: none, trees: none,
+    surface: { ...data.surface, features: data.surface.features.filter((feature) => feature.properties.kind !== 'farm') },
+  };
+}

@@ -1,4 +1,3 @@
-import { ByteLRU } from './paint-cache';
 import { FIRST_VIEW, type PaintRequest, type PaintResponse } from './paint-messages';
 import { PAINT, paintPixels, tileView, type Pixels } from './terrain-painter';
 import { WorldModel } from './world-model';
@@ -7,7 +6,6 @@ const worker = globalThis as unknown as {
   onmessage: (event: MessageEvent<PaintRequest>) => void;
   postMessage: (message: PaintResponse, transfer?: Transferable[]) => void;
 };
-const cache = new ByteLRU(PAINT.cacheBytes);
 let world: WorldModel | undefined, revision = -1;
 async function encode(pixels: Pixels): Promise<ArrayBuffer> {
   const canvas = new OffscreenCanvas(pixels.width, pixels.height);
@@ -24,7 +22,7 @@ worker.onmessage = ({ data: message }) => {
   queue = queue.then(async () => {
     try {
       if (message.kind === 'world') {
-        world = new WorldModel(message.data); revision = message.revision; cache.clear();
+        world = new WorldModel(message.data); revision = message.revision;
         if (!message.first) return;
         const data = await encode(paintPixels(world, FIRST_VIEW));
         worker.postMessage({ kind: 'first', revision, data }, [data]);
@@ -32,15 +30,9 @@ worker.onmessage = ({ data: message }) => {
       }
       if (cancelled.delete(message.id)) return;
       if (!world || revision !== message.revision) throw new Error('Paint world is not ready.');
-      const key = [revision, message.z, message.x, message.y, message.buildings, message.pixelRatio].join('/');
-      let data = cache.get(key);
-      if (!data) {
-        data = await encode(paintPixels(world, { ...tileView(message.z, message.x, message.y, message.pixelRatio), buildings: message.buildings }, PAINT.bleed * message.pixelRatio));
-        cache.set(key, data);
-      }
-      if (cancelled.delete(message.id)) return;
-      const copy = data.slice(0);
-      worker.postMessage({ kind: 'tile', id: message.id, data: copy }, [copy]);
+      const data = await encode(paintPixels(world, { ...tileView(message.z, message.x, message.y, message.pixelRatio), buildings: message.buildings }, PAINT.bleed * message.pixelRatio));
+      cancelled.delete(message.id);
+      worker.postMessage({ kind: 'tile', id: message.id, revision, key: message.key, data }, [data]);
     } catch (error) {
       worker.postMessage({ kind: 'error', id: message.kind === 'tile' ? message.id : undefined, error: error instanceof Error ? error.message : String(error) });
     }

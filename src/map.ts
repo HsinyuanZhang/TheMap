@@ -188,6 +188,8 @@ export class MapController {
       touchPitch: true,
       attributionControl: false,
       canvasContextAttributes: { antialias: true },
+      // A ground tile takes up to 9 MB on the graphics card. Fewer are kept out of view; they come back from the painter's own, compressed cache.
+      maxTileCacheZoomLevels: 2,
     });
     this.map.on('styleimagemissing', ({ id }) => {
       if (this.map.hasImage(id)) return;

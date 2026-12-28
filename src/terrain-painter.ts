@@ -23,10 +23,13 @@ const GROUND = {
 } as const;
 export interface PaintView { west: number; north: number; east: number; south: number; width: number; height: number; buildings?: boolean; pixelRatio?: number; }
 export interface Pixels { width: number; height: number; data: Uint8ClampedArray; }
-/** One painted pixel per device pixel: the ground is drawn already filtered, so supersampling it buys nothing. */
+/**
+ * One painted pixel per device pixel, but never finer than two per map pixel. The ground is a soft surface under
+ * sharp lines and labels: at three or four the eye gains nothing, while a tile takes 2 to 4 times the work and memory.
+ */
 export function paintPixelRatio(deviceRatio: number): number {
   if (!Number.isFinite(deviceRatio) || deviceRatio <= 0) throw new Error('Invalid paint pixel ratio.');
-  return Math.min(4, Math.ceil(deviceRatio));
+  return Math.min(2, Math.ceil(deviceRatio));
 }
 /** Tiles are painted in parallel: one worker per spare core, up to four. */
 export function paintWorkerCount(cores: number | undefined): number {

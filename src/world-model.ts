@@ -22,7 +22,7 @@ export function noise(x: number, y: number): number {
   const b = worldHash(i, j + 1) * (1 - u) + worldHash(i + 1, j + 1) * u;
   return a * (1 - v) + b * v;
 }
-interface Shape { rings: XY[][]; properties: Record<string, string | number | boolean>; id: number; }
+interface Shape { rings: XY[][]; properties: Record<string, string | number | boolean>; id: number; outline: Outline[]; }
 interface Segment { a: XY; b: XY; width: number; }
 const cellKey = (x: number, y: number): number => (x + 32768) * 65536 + (y + 32768);
 export class SpatialIndex<T> {
@@ -39,6 +39,22 @@ export class SpatialIndex<T> {
   at(x: number, y: number): readonly T[] { return this.cells.get(cellKey(Math.floor(x / this.size), Math.floor(y / this.size))) ?? NONE; }
 }
 const NONE: readonly never[] = [];
+/** Numbers on a grid without edges, stored in blocks of 32 by 32 so that a filled-in grid costs a few bytes a point instead of a map entry. */
+class Lattice<T extends Float64Array | Uint8Array> {
+  private readonly chunks = new Map<number, T>();
+  private lastKey = NaN;
+  private last!: T;
+  constructor(private readonly create: () => T) {}
+  static index(i: number, j: number): number { return (i & 31) * 32 + (j & 31); }
+  chunk(i: number, j: number): T {
+    const key = cellKey(i >> 5, j >> 5);
+    if (key === this.lastKey) return this.last;
+    let values = this.chunks.get(key);
+    if (!values) { values = this.create(); this.chunks.set(key, values); }
+    this.lastKey = key; this.last = values;
+    return values;
+  }
+}
 /**
  * Distance to a set of line segments, capped at `reach`. Exact close to the lines, where it draws edges;
  * further away it is interpolated between lazily measured lattice points, which is all a soft gradient needs.
@@ -47,7 +63,8 @@ export class DistanceField {
   private readonly far: SpatialIndex<Segment>;
   private readonly near: SpatialIndex<Segment>;
   private readonly nearReach: number;
-  private readonly nodes = new Map<number, number>();
+  /** Measured distances; NaN where nothing has been measured yet. */
+  private readonly nodes = new Lattice(() => new Float64Array(1024).fill(NaN));
   constructor(private readonly reach: number, private readonly lattice: number, private readonly exactWithin: number) {
     this.nearReach = Math.min(reach, exactWithin + lattice * 1.5);
     this.far = new SpatialIndex<Segment>(Math.max(1, reach / 3)); this.near = new SpatialIndex<Segment>(Math.max(0.25, this.nearReach));
@@ -63,9 +80,9 @@ export class DistanceField {
     return d;
   }
   private node(i: number, j: number): number {
-    const key = cellKey(i, j);
-    let d = this.nodes.get(key);
-    if (d === undefined) { d = this.nearest(this.far, i * this.lattice, j * this.lattice); this.nodes.set(key, d); }
+    const values = this.nodes.chunk(i, j), at = Lattice.index(i, j);
+    let d = values[at];
+    if (Number.isNaN(d)) { d = this.nearest(this.far, i * this.lattice, j * this.lattice); values[at] = d; }
     return d;
   }
   at(x: number, y: number): number {
@@ -84,12 +101,52 @@ export function inRing(x: number, y: number, ring: readonly XY[]): boolean {
   }
   return inside;
 }
-const contains = (s: Shape, x: number, y: number): boolean => inRing(x, y, s.rings[0]) && !s.rings.slice(1).some(r => inRing(x, y, r));
+/** Answers the same question as `inRing`, but looks only at the edges level with the point: long outlines are cut into strips the first time they are asked about. */
+class Outline {
+  private readonly west: number; private readonly east: number; private readonly south: number; private readonly north: number;
+  private strips: Uint32Array[] | undefined;
+  private readonly count: number;
+  constructor(private readonly ring: readonly XY[]) {
+    let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+    for (const [x, y] of ring) { if (x < west) west = x; if (x > east) east = x; if (y < south) south = y; if (y > north) north = y; }
+    this.west = west; this.east = east; this.south = south; this.north = north;
+    this.count = ring.length > 24 && north > south ? Math.min(256, ring.length >> 2) : 0;
+  }
+  private strip(y: number): number { return Math.max(0, Math.min(this.count - 1, Math.floor((y - this.south) / (this.north - this.south) * this.count))); }
+  private cut(): Uint32Array[] {
+    const lists: number[][] = Array.from({ length: this.count }, () => []), ring = this.ring;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const from = this.strip(Math.min(ring[i][1], ring[j][1])), to = this.strip(Math.max(ring[i][1], ring[j][1]));
+      for (let k = from; k <= to; k++) lists[k].push(i);
+    }
+    return lists.map(list => Uint32Array.from(list));
+  }
+  has(x: number, y: number): boolean {
+    // The crossing rule leaves out the eastern and northern extremes, so points on them are outside as well.
+    if (x < this.west || x >= this.east || y < this.south || y >= this.north) return false;
+    if (!this.count) return inRing(x, y, this.ring);
+    const strips = this.strips ??= this.cut(), edges = strips[this.strip(y)], ring = this.ring;
+    let inside = false;
+    for (let k = 0; k < edges.length; k++) {
+      const i = edges[k], a = ring[i], b = ring[i ? i - 1 : ring.length - 1];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+}
+function contains(s: Shape, x: number, y: number): boolean {
+  if (!s.outline[0].has(x, y)) return false;
+  for (let i = 1; i < s.outline.length; i++) if (s.outline[i].has(x, y)) return false;
+  return true;
+}
 function shapes(data: Dataset): Shape[] {
   return data.features.flatMap((f, id) => {
     const g = f.geometry;
     if (g.type !== 'Polygon' && g.type !== 'MultiPolygon') return [];
-    return (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(rings => ({ rings: rings.map(r => r.map(toKm)), properties: f.properties, id }));
+    return (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(polygon => {
+      const rings = polygon.map(r => r.map(toKm));
+      return { rings, properties: f.properties, id, outline: rings.map(ring => new Outline(ring)) };
+    });
   });
 }
 function indexShapes(data: Dataset, size: number): SpatialIndex<Shape> {
@@ -135,7 +192,9 @@ export class WorldModel {
   private readonly cityEdges = new DistanceField(2.5, 0.25, 0.4);
   private readonly baseEdges = new DistanceField(2.5, 0.25, 0.4);
   private readonly mixed = new Set<number>();
-  private readonly uniform = new Map<number, string>();
+  /** For each quarter-kilometre cell without an outline, one more than the place of its district in `names`; 0 where it is not known yet. */
+  private readonly uniform = new Lattice(() => new Uint8Array(1024));
+  private readonly names: string[] = [];
   private readonly cores: Core[] = [];
   private readonly towns: XY[] = [];
   readonly stadium: XY | undefined;
@@ -230,8 +289,12 @@ export class WorldModel {
     if (this.landExtent && (x >= this.landExtent[0] || y >= this.landExtent[1])) { x = Math.min(x, this.landExtent[0] - 0.001); y = Math.min(y, this.landExtent[1] - 0.001); }
     const i = Math.floor(x * 4), j = Math.floor(y * 4), key = cellKey(i, j);
     if (this.mixed.has(key)) return this.lookupDistrict(x, y);
-    let district = this.uniform.get(key);
-    if (district === undefined) { district = this.lookupDistrict((i + 0.5) / 4, (j + 0.5) / 4); this.uniform.set(key, district); }
+    const known = this.uniform.chunk(i, j), at = Lattice.index(i, j);
+    if (known[at]) return this.names[known[at] - 1];
+    const district = this.lookupDistrict((i + 0.5) / 4, (j + 0.5) / 4);
+    let place = this.names.indexOf(district);
+    if (place < 0) place = this.names.push(district) - 1;
+    known[at] = place + 1;
     return district;
   }
   coastDistance(x: number, y: number): number {
@@ -320,7 +383,7 @@ export class WorldModel {
     if (!block) {
       const seed = Math.floor(worldHash(col, row, 500 + Math.floor(quarter * 100000)) * 1000000);
       block = { seed, use: districtUse(district, this.densityAt(x, y, district), worldHash(seed, 1, 501), noise(x * 0.42 + 23, y * 0.42 + 6) * 0.8 + noise(x * 1.3 + 2, y * 1.3 + 19) * 0.2) };
-      if (this.urbanBlocks.size > 60000) this.urbanBlocks.clear();
+      if (this.urbanBlocks.size > 20000) this.urbanBlocks.clear();
       this.urbanBlocks.set(key, block);
     }
     return block;
@@ -427,7 +490,7 @@ export class WorldModel {
     else if (kinds.includes('airport')) surface = 'airport';
     else if (kinds.includes('lake')) surface = 'lake';
     else if (this.parks.at(x, y).some(s => contains(s, x, y))) surface = 'park';
-    else if (district === 'reserve' && this.towns.some(town => Math.hypot(x - town[0], y - town[1]) < 0.29 * (0.55 + 0.9 * noise(x * 2.7 + town[0], y * 2.7 + town[1])))) surface = 'town';
+    else if (district === 'reserve' && this.towns.some(town => Math.abs(x - town[0]) < 0.43 && Math.hypot(x - town[0], y - town[1]) < 0.29 * (0.55 + 0.9 * noise(x * 2.7 + town[0], y * 2.7 + town[1])))) surface = 'town';
     else if (this.forestAt(x, y, district, kinds.includes('wood'), elevation)) surface = 'wood';
     else if (district === 'reserve') surface = 'farm';
     else if (district === 'beverly') {

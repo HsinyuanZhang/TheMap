@@ -1,7 +1,8 @@
 import { addProtocol, removeProtocol, type ImageSource, type Map as MapLibreMap, type RasterTileSource } from 'maplibre-gl';
 import type { MapDatasets } from './dataset-loader';
-import { BLANK_IMAGE, type PaintRequest, type PaintResponse } from './paint-messages';
-import { paintPixelRatio, paintWorkerCount } from './terrain-painter';
+import { ByteLRU } from './paint-cache';
+import { BLANK_IMAGE, paintingData, type PaintRequest, type PaintResponse } from './paint-messages';
+import { PAINT, paintPixelRatio, paintWorkerCount } from './terrain-painter';
 const clients = new Map<string, PaintProtocol>();
 let sequence = 0;
 // One transparent pixel, as a PNG.
@@ -12,6 +13,8 @@ export class PaintProtocol {
     () => new Worker(new URL('./paint-worker.ts', import.meta.url), { type: 'module' }));
   private readonly load = this.workers.map(() => 0);
   private readonly pending = new Map<number, Pending>();
+  /** Finished tiles, compressed. Shared by all workers, so a tile is never painted twice or kept twice. */
+  private readonly cache = new ByteLRU(PAINT.cacheBytes);
   private readonly name = String(++sequence);
   private id = 0;
   private revision = 0;
@@ -34,7 +37,12 @@ export class PaintProtocol {
           const pending = message.id === undefined ? undefined : this.settle(message.id);
           if (pending) pending.reject(new Error(message.error));
           else if (message.id === undefined) this.onError(message.error);
-        } else this.settle(message.id)?.resolve({ data: message.data });
+        } else {
+          const pending = this.settle(message.id);
+          // A tile that is no longer wanted was painted all the same: keep it for when the view comes back.
+          if (message.revision === this.revision) this.cache.set(message.key, message.data);
+          pending?.resolve({ data: message.data.slice(0) });
+        }
       };
       worker.onerror = event => {
         const error = new Error(event.message || 'Terrain worker failed.');
@@ -62,7 +70,9 @@ export class PaintProtocol {
   update(data: MapDatasets): void {
     this.revision++;
     this.first = undefined;
-    this.workers.forEach((worker, index) => worker.postMessage({ kind: 'world', revision: this.revision, data, first: index === 0 } satisfies PaintRequest));
+    this.cache.clear();
+    const world = paintingData(data);
+    this.workers.forEach((worker, index) => worker.postMessage({ kind: 'world', revision: this.revision, data: world, first: index === 0 } satisfies PaintRequest));
     this.state = '';
   }
   /** The ground is the same at every zoom and pitch, so tiles are only requested again when the data, the buildings switch or the screen density changes. */
@@ -79,13 +89,15 @@ export class PaintProtocol {
     if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
     if (url.pathname === '/first') return Promise.resolve({ data: this.first?.slice(0) ?? blank() });
     if (revision !== this.revision) return Promise.reject(new DOMException('Obsolete terrain data', 'AbortError'));
+    const key = url.pathname + url.search, painted = this.cache.get(key);
+    if (painted) return Promise.resolve({ data: painted.slice(0) });
     return new Promise((resolve, reject) => {
       const id = ++this.id, worker = this.load.indexOf(Math.min(...this.load));
       const abort = (): void => { if (this.settle(id)) this.send(worker, { kind: 'cancel', id }); reject(new DOMException('Aborted', 'AbortError')); };
       signal.addEventListener('abort', abort, { once: true });
       this.pending.set(id, { resolve, reject, cleanup: () => signal.removeEventListener('abort', abort), worker });
       this.load[worker]++;
-      this.send(worker, { kind: 'tile', id, revision, z, x, y, buildings: url.searchParams.get('buildings') === '1', pixelRatio: Number(url.searchParams.get('pixelRatio') ?? 1) });
+      this.send(worker, { kind: 'tile', id, revision, key, z, x, y, buildings: url.searchParams.get('buildings') === '1', pixelRatio: Number(url.searchParams.get('pixelRatio') ?? 1) });
     });
   }
   dispose(): void {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { area, booleanIntersects, booleanPointInPolygon, booleanValid, booleanWithin, difference, intersect, point, union } from '@turf/turf';
@@ -9,10 +9,9 @@ import { beverlyElevationAt } from '../data/generate';
 import { airport, airportPosition } from '../data/phase4-config';
 import { pointInRing } from '../data/geometry';
 import { hasGroundFootprintAtBidTop, isNumericBuildingKey } from '../data/phase3-invariants';
-import { normalizeProse, parseContentDocument } from '../src/content-format';
 import { validatePhase4Data } from './phase4-validation';
 import { precisionSliverArea, validateDistrictTopology } from './district-topology';
-import { assertMarkdownCoverage, collectClickableIds } from './content-links';
+import { validatePlaces } from './validate-places';
 import {
   assertAreaCoverage, assertFinalTierTop, assertLabelCoverage, assertNoPositiveAreaOverlap,
   assertRoadClearance, assertTierContinuity, groupBuildingBidsWithinDistrict, polygonIntersectionArea,
@@ -23,7 +22,6 @@ type Properties = Record<string, string | number | boolean>;
 type Collection = FeatureCollection<Geometry, Properties>;
 
 const directory = resolve('public/data');
-const placeDirectory = resolve('content/places');
 const names = ['land', 'districts', 'parks', 'roads', 'metro_lines', 'metro_stations', 'buildings', 'pois', 'blocks', 'trees', 'labels', 'boundaries', 'surface', 'terrain'] as const;
 const expectedDistrictIds = ['manhattan', 'central', 'beverly', 'st-germain', 'the-market', 'harlem', 'uptown', 'brooklyn', 'richmond', 'fleet-port', 'reserve'];
 const geometryByFile = {
@@ -1089,25 +1087,14 @@ for (const building of buildings.filter((item) => ['grid', 'financial', 'reclama
   const maxEdge = coordinates.slice(1).reduce((max, point, index) => Math.max(max, Math.hypot(point[0] - coordinates[index]![0], point[1] - coordinates[index]![1])), 0);
   assert.ok(maxEdge <= 0.12, 'ordinary building footprint edge must not exceed 120 m');
 }
-const placeFiles = (await readdir(placeDirectory)).filter((file) => file.endsWith('.md'));
-const contentIds = new Set<string>();
-for (const file of placeFiles) {
-  const document = parseContentDocument(await readFile(resolve(placeDirectory, file), 'utf8'));
-  assert.equal(`${document.metadata.id}.md`, file, `${file}: filename must match id`);
-  assert.ok(normalizeProse(document.body).length > 0, `${file}: body must not be empty`);
-  assert.ok(!contentIds.has(document.metadata.id), `duplicate content id ${document.metadata.id}`);
-  contentIds.add(document.metadata.id);
-}
-const storyRoadIds = new Set(sourceRoads.filter((road) => road.roadClass === 'arterial' && road.name).map((road) => road.id));
-const clickableIds = collectClickableIds({
+const contentIds = await validatePlaces({
   land: landCollection,
   districts: districtCollection,
   parks: parkCollection,
   roads: roadCollection,
   buildings: buildingCollection,
   pois: poiCollection,
-}, storyRoadIds);
-assertMarkdownCoverage(contentIds, clickableIds);
+});
 assert.equal(stationIds.size, sourceStations.length, 'station ids are generated without Markdown content');
 assert.ok([...stationIds].every((id) => !contentIds.has(id)), 'metro stations must use their own panel data');
 
