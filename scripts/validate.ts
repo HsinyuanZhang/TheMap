@@ -481,7 +481,7 @@ const manhattanDistrict = featureById(districtCollection, 'manhattan') as Featur
 assert.ok(manhattanDistrict?.geometry.type === 'Polygon', 'Manhattan district polygon is required');
 const manhattanBids = groupBuildingBidsWithinDistrict(buildings, manhattanDistrict);
 const manhattanBidCount = manhattanBids.size;
-assert.ok(manhattanBidCount >= 8000 && manhattanBidCount <= 13000, 'Manhattan building count must be 8,000-13,000 distinct bids');
+assert.ok(manhattanBidCount >= 6700 && manhattanBidCount <= 11000, 'Manhattan building count must be 6,700-11,000 distinct bids');
 const tower = buildings.filter((feature) => feature.properties?.id === 'continental-tower');
 assert.equal(tower.length, 5);
 assert.ok(tower.every((feature) => feature.properties?.top === 480));
@@ -530,7 +530,7 @@ for (const [bid, segments] of bids) {
     `${bid}: base=0 footprints must advertise the full building top`);
 }
 const keyBids = new Set(buildings.filter((building) => Number(building.properties?.key) === 1).map((building) => String(building.properties?.bid)));
-assert.ok(keyBids.size >= 100 && keyBids.size <= 200, 'key buildings must cover 100-200 distinct bids');
+assert.ok(keyBids.size >= 100 && keyBids.size <= 220, 'key buildings must cover 100-220 distinct bids');
 assert.ok(buildings.filter((building) => Number(building.properties?.key) === 1).length <= 1200, 'key buildings must use at most 1,200 segments');
 for (const landmark of landmarkBuildings) {
   const id = requireString(landmark.properties!, 'id', 'landmark building');
@@ -564,7 +564,7 @@ for (const feature of districtCollection.features) {
   const id = String(feature.properties?.id);
   const actualKm2 = area(feature as Feature<Polygon, Properties>) / 1_000_000;
   const baseline = areaFixture.districtAreasKm2[id];
-  if (!['central', 'beverly', 'st-germain', 'the-market', 'harlem', 'brooklyn', 'richmond', 'reserve'].includes(id)) {
+  if (!['manhattan', 'uptown', 'central', 'beverly', 'st-germain', 'the-market', 'harlem', 'brooklyn', 'richmond', 'reserve'].includes(id)) {
     assert.ok(baseline && Math.abs(actualKm2 - baseline) <= baseline * 0.15, id + ': unchanged district area must stay within 15% of Phase 1');
   } else {
     assert.ok(actualKm2 > 0, id + ': Phase 3 district must have positive area');

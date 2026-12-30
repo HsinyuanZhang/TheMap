@@ -35,7 +35,7 @@ test('Manhattan is mostly offices, and a building always shares the use of its b
   assert.ok(apartments / uses.size > 0.08 && apartments / uses.size < 0.25, `apartment share ${(apartments / uses.size).toFixed(2)}`);
   let compared = 0;
   for (const f of tagManhattanGeometry(buildings, areas).features) if (f.properties.use && uses.has(f.properties.block_id)) { assert.equal(f.properties.use, uses.get(f.properties.block_id)); compared++; }
-  assert.ok(compared > 8000);
+  assert.ok(compared > 6700);
   assert.equal(manhattanUse('M00042', 'grid'), manhattanUse('M00042', 'grid'));
 });
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { datasetNames, emptyMapDatasets, type MapDatasets } from '../src/dataset-loader';
 import { createMapStyle, createPointAnnotations } from '../src/map-style';
-import { createHighwayShields, createMetroDisplay, createMetroEnds, displayLabels, tagManhattanGeometry, OVERVIEW_PLACES, METRO_COLORS, LOCAL_IDEOGRAPH_FONT } from '../src/map-overlays';
+import { FAR_LABEL_ZOOM, createHighwayShields, createMetroDisplay, createMetroEnds, displayLabels, tagManhattanGeometry, OVERVIEW_PLACES, METRO_COLORS, LOCAL_IDEOGRAPH_FONT } from '../src/map-overlays';
 import { createLabelImage, labelImageIds, labelImageOptions } from '../src/map-label-images';
 import { layerIds } from '../src/map-layer-groups';
 import { toKm, segmentDistance } from '../src/world-model';
@@ -73,7 +73,7 @@ test('priority plates, serif districts, vertical Reserve label and airport key b
   assert.equal(annotations.features.filter(f => f.properties.annotationType === 'place' && (OVERVIEW_PLACES as readonly unknown[]).includes(f.properties.id)).length, 6);
   for (const id of OVERVIEW_PLACES) assert.ok(data.pois.features.some(f => f.properties.id === id));
   const district = labels.find(l => l.id === 'district-labels'); assert.ok(district?.type === 'symbol');
-  assert.equal(district.maxzoom, 13.2); assert.equal(district.layout?.['text-letter-spacing'], 0.22); assert.ok(LOCAL_IDEOGRAPH_FONT.includes('sans-serif'));
+  assert.equal(district.maxzoom, 13.2); assert.equal(district.minzoom, FAR_LABEL_ZOOM); assert.ok(LOCAL_IDEOGRAPH_FONT.includes('sans-serif'));
   const east = labels.find(l => l.id === 'reserve-east-label'); assert.ok(east?.type === 'symbol'); assert.deepEqual(east.layout?.['text-writing-mode'], ['vertical']);
   const hit = style.layers.find(l => l.id === 'airport-hit'); assert.ok(hit?.type === 'fill'); assert.equal(hit.paint?.['fill-opacity'], 0);
   const buildings = data.buildings.features.filter(f => f.properties.id === 'airport');
@@ -94,7 +94,7 @@ test('shared metro detection tolerates different vertex sampling but not nearby 
 test('flat geometry uses polygon metadata instead of unsupported polygon within expressions', () => {
   const tagged = tagManhattanGeometry(data.buildings, data.districts);
   assert.equal(tagged.features.length, data.buildings.features.length);
-  assert.ok(tagged.features.filter(f => f.properties.flatManhattan === 1 && f.properties.base === 0).length > 8000);
+  assert.ok(tagged.features.filter(f => f.properties.flatManhattan === 1 && f.properties.base === 0).length > 6700);
   assert.ok(tagged.features.filter(f => ['airport', 'old-governors-house', 'city-hall'].includes(String(f.properties.id))).every(f => f.properties.flatManhattan === 0));
   assert.ok(tagged.features.filter(f => f.properties.id === 'continental-tower').every(f => f.properties.flatManhattan === 1));
   assert.ok(!('flatManhattan' in data.buildings.features[0].properties));
@@ -139,4 +139,17 @@ test('winding boundaries preserve reference signed area and reject invalid input
   assert.ok(Math.abs(polygonArea(closeRing(reference)) - polygonArea(closeRing(path))) < 1e-9);
   assert.throws(() => windingBoundary([0, 0], [0, 0], 1, 0), /distinct endpoints/);
   assert.throws(() => windingBoundary([0, 0], [1, 0], NaN, 0), /finite offsets/);
+});
+
+test('every district has a name of its own at each zoom, inside or beside it and clear of the metro where there is room', () => {
+  const labels = displayLabels(data.labels).features, metro = createMetroDisplay(data.metro_lines).features;
+  const at = (id: string, view: string) => { const f = labels.find(l => l.properties.id === id && l.properties.view === view)!; assert.ok(f.geometry.type === 'Point', `${id} ${view}`); return toKm(f.geometry.coordinates); };
+  for (const { properties: { id } } of data.districts.features) for (const view of ['far', 'near']) assert.equal(labels.filter(l => l.properties.id === id && l.properties.view === view).length, 1, `${String(id)} ${view}`);
+  // At the opening view of a laptop a name of three to five characters is some 5 km wide and 1 km high.
+  for (const id of ['manhattan', 'central', 'beverly', 'st-germain', 'harlem', 'uptown', 'brooklyn', 'richmond']) {
+    const [x, y] = at(id, 'near'), half = id === 'central' ? 1.6 : 2.2;
+    for (const line of metro) if (line.geometry.type === 'LineString') for (const p of line.geometry.coordinates) { const q = toKm(p); assert.ok(Math.abs(q[0] - x) > half || Math.abs(q[1] - y) > 0.5, `${id} lies on ${String(line.properties.id)}`); }
+  }
+  const order = createMapStyle('/', data).layers.map(l => l.id);
+  assert.ok(order.indexOf('district-labels') > order.indexOf('highway-shields')); assert.ok(order.indexOf('district-labels-far') > order.indexOf('metro-badges'));
 });

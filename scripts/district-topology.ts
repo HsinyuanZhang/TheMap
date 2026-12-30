@@ -20,22 +20,22 @@ const expectedDistrictIds = ['manhattan', 'central', 'beverly', 'st-germain', 't
 const targetAreasKm2: Record<string, number> = {
   beverly: 115,
   harlem: 96,
-  brooklyn: 56,
-  richmond: 40,
-  reserve: 407,
-  'st-germain': 84,
-  'the-market': 44,
-  uptown: 128,
+  brooklyn: 73,
+  richmond: 80,
+  reserve: 379,
+  'st-germain': 74,
+  'the-market': 58,
+  uptown: 98,
 };
-// Manhattan has kept its Phase 2 outline. The territory's outline and the Fleet Port's shore were redrawn as a
-// natural coast and wandering land borders; their baselines below pin that survey.
+// The districts were resurveyed when Uptown, St-Germain and Manhattan were made smaller and Richmond nearly twice as
+// large; the baselines below pin that survey, along with the territory's natural coast and wandering land borders.
 const baselineAreasKm2: Record<string, number> = {
-  manhattan: 96.68181175331127,
-  'fleet-port': 104.23632561036737,
+  manhattan: 81.07485569346477,
+  'fleet-port': 111.62351925807478,
 };
 const baselineGeometryHashes: Record<string, string> = {
   monaco: 'b27b6896736153b9534392d28b5b6ace910259f12c7a6c36729bf48c1b69f722',
-  manhattan: '0386c487eb282573c41b53aad0dd0bcc8215a5cf458e8227968f264c08abd1ee',
+  manhattan: '847795384c67e0c78a38133a11d20f9d17b9dd6cdc8d07bf03fcf7fb5951e36a',
 };
 const longitudeScale = 111.32 * Math.cos((40 * Math.PI) / 180);
 const latitudeScale = 110.574;
@@ -138,9 +138,9 @@ export function validateDistrictTopology(): DistrictTopologyReport {
   const fleetCoastCoordinates = fleetCoast.map(([x, y]) => [
     Number((-150 + x / longitudeScale).toFixed(6)), Number((40 + y / latitudeScale).toFixed(6)),
   ]);
-  assert.equal(fleetCoast.length, 180, 'Fleet Port coastline vertex count must remain unchanged');
+  assert.equal(fleetCoast.length, 190, 'Fleet Port coastline vertex count must remain unchanged');
   assert.equal(createHash('sha256').update(JSON.stringify(fleetCoastCoordinates)).digest('hex'),
-    'cedc34762e2d89c527dcdfcb2e3817513a1df712556010aaf9e6a69fe80daa49',
+    'd3849e61f3f7ac8122cd75367b3aec3aff2b1e0df94d85e4204881615817d4aa',
     'Fleet Port coastline vertices must remain identical to their baseline');
   for (const [id, neighbour] of [['uptown-fleet-port', 'uptown'], ['fleet-port-reserve', 'reserve']] as const) {
     const boundary = internalBoundaries.find(b => b.id === id)?.coordinates;
@@ -149,7 +149,7 @@ export function validateDistrictTopology(): DistrictTopologyReport {
     const ring = districtById.get(neighbour)!.ring;
     assert.ok(containsPath(ring, boundary) || containsPath(ring, reversePath(boundary)), `${id}: neighbouring boundary vertices must be identical`);
   }
-  assert.ok(areasKm2.central! >= 46 && areasKm2.central! <= 62, 'Central area must be 46–62 km²');
+  assert.ok(areasKm2.central! >= 60 && areasKm2.central! <= 70, 'Central area must be 60–70 km²');
   for (const [id, neighbour] of [
     ['manhattan-central', 'manhattan'],
     ['st-germain-central', 'st-germain'],

@@ -112,48 +112,56 @@ export const coastline: readonly XY[] = [
   ...naturalShore(smoothCoastline.slice(capeEnd), 12).slice(1),
 ] as readonly XY[];
 
-const [coastNorth25, coast25ToEast] = splitPathAtY(coastline, 25);
-const [coast25To17, coast17ToEast] = splitPathAtY(coast25ToEast, 17);
+// Where the city districts meet one another and the land around them.
+const cityNorthCoastY = 24.2;
+const fleetPortCorner: GeometryXY = [12.4, 24.3];
+const uptownNorthEast: GeometryXY = [13.7, 24.4];
+const richmondNorthEast: GeometryXY = [32.4, 25.6];
+const manhattanNorthEast: GeometryXY = [6.6, 8.5];
+const manhattanCoastX = 8.4;
+
+const [coastFleetPort, coastCityToEast] = splitPathAtY(coastline, cityNorthCoastY);
+const [coastCityTo17, coast17ToEast] = splitPathAtY(coastCityToEast, 17);
 const [coast17To9, coast9ToEast] = splitPathAtY(coast17ToEast, 9);
 const west9 = coast17To9[coast17To9.length - 1]!;
-const west17 = coast25To17[coast25To17.length - 1]!;
-const west25 = coastNorth25[coastNorth25.length - 1]!;
+const west17 = coastCityTo17[coastCityTo17.length - 1]!;
+const westFleetPort = coastFleetPort[coastFleetPort.length - 1]!;
 const coast9To17 = reversePath(coast17To9);
-const coast17To25 = reversePath(coast25To17);
+const coast17ToCity = reversePath(coastCityTo17);
 const southernCoast = coast9ToEast;
-const [coast9ToManhattanPoint, coastManhattanPointToEast] = splitPathAtX(southernCoast, 9);
+const [coastManhattan, coastManhattanPointToEast] = splitPathAtX(southernCoast, manhattanCoastX);
 const coastSplitPoint = coastline.reduce((nearest, point) =>
   Math.abs(point[0] - 28) < Math.abs(nearest[0] - 28) ? point : nearest,
 );
 const coastSplitIndex = coastManhattanPointToEast.indexOf(coastSplitPoint);
 if (coastSplitIndex < 0) throw new Error("The x≈28 coastal vertex must remain on the southern coast path.");
-const coast9To28 = coastManhattanPointToEast.slice(0, coastSplitIndex + 1);
+const coastManhattanTo28 = coastManhattanPointToEast.slice(0, coastSplitIndex + 1);
 const coast28ToEast = coastManhattanPointToEast.slice(coastSplitIndex);
-const manhattanSouthEast = coast9ToManhattanPoint[coast9ToManhattanPoint.length - 1]!;
+const manhattanSouthEast = coastManhattan[coastManhattan.length - 1]!;
 
-const manhattanStGermain = curvedBoundary(west9 as GeometryXY, [9, 9], 0.22, 0.4, 6);
-const stGermainSouth = windingBoundary([9, 9], [16, 9], 0.65, 2.1);
-const [stGermainSouthWest, stGermainSouthEast] = splitPathAtX(stGermainSouth, 10.5);
-const [marketCentral, marketBeverly] = splitPathAtX(stGermainSouthEast, 15);
-const stGermainCentral = stGermainSouthWest;
+const manhattanStGermain = curvedBoundary(west9 as GeometryXY, manhattanNorthEast, 0.22, 0.4, 6);
+const stGermainCentral = curvedBoundary(manhattanNorthEast, [9, 9], 0.12, 1.7, 3);
+const [marketCentral, marketBeverly] = splitPathAtX(windingBoundary([9, 9], [16, 9], 0.65, 2.1), 15);
 const centralNorthEast = marketCentral.at(-1)!;
-const centralCoastPoint = coast9To28.reduce((nearest, point) => Math.abs(point[0] - 15) < Math.abs(nearest[0] - 15) ? point : nearest);
-const centralCoastIndex = coast9To28.indexOf(centralCoastPoint);
+const centralCoastPoint = coastManhattanTo28.reduce((nearest, point) => Math.abs(point[0] - 15) < Math.abs(nearest[0] - 15) ? point : nearest);
+const centralCoastIndex = coastManhattanTo28.indexOf(centralCoastPoint);
 const centralBeverly = windingBoundary(centralCoastPoint, centralNorthEast, 0.7, 0.7);
 const marketHarlem = windingBoundary([16, 9], [16, 17], 0.65, 0.7);
 const stGermainUptownFull = windingBoundary(west17 as GeometryXY, [16, 17], 0.75, 1.1);
-const [stGermainUptown, marketUptown] = splitPathAtX(stGermainUptownFull, 10.5);
-const stGermainMarket = windingBoundary(stGermainCentral.at(-1)! as GeometryXY, stGermainUptown.at(-1)! as GeometryXY, 0.55, 1.3);
-const uptownBrooklyn = windingBoundary([16, 17], [16, 25], 0.65, 1.9);
-const uptownFleetPort = windingBoundary(west25 as GeometryXY, [13, 25], 0.65, 2.5, curvedBoundary(west25 as GeometryXY, [13, 25], 0.2, 2.5));
-const uptownReserve = windingBoundary([13, 25], [16, 25], 0.25, 0.4);
+const [stGermainUptown, marketNorth] = splitPathAtX(stGermainUptownFull, 8.4);
+const [marketUptown, marketBrooklyn] = splitPathAtX(marketNorth, 13.8);
+const stGermainMarket = windingBoundary(stGermainCentral.at(-1)! as GeometryXY, stGermainUptown.at(-1)! as GeometryXY, 0.55, -1.3);
+const uptownBrooklyn = windingBoundary(marketUptown.at(-1)! as GeometryXY, uptownNorthEast, 0.5, 1.9);
+const uptownFleetPort = windingBoundary(westFleetPort as GeometryXY, fleetPortCorner, 0.65, 2.5, curvedBoundary(westFleetPort as GeometryXY, fleetPortCorner, 0.2, 2.5));
+const uptownReserve = windingBoundary(fleetPortCorner, uptownNorthEast, 0.12, 0.4);
 // The line where the city meets the reserve is the edge everyone sees from the air, so it is drawn like a
 // surveyed boundary too: no straight runs, no regular waves.
 const reserveLine = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.1), 0.12, 1.1, seed, 0.8);
-const brooklynReserveFull = reserveLine([[16, 25], [18, 25.6], [20, 24.6], [22, 24.9], [24, 25.8], [26, 25.1], [28, 25]], 41);
+const brooklynReserveFull = reserveLine([uptownNorthEast, [16, 25], [18, 25.6], [20, 24.6], [22, 24.9], [24, 25.5], [25.8, 25.8],
+  [26.8, 27.2], [28.6, 28.3], [30.8, 27.8], richmondNorthEast], 41);
 const [brooklynReserve, richmondReserve] = splitPathAtX(brooklynReserveFull, 22.8);
-const fleetPortReserve = windingBoundary([13, 25], [13, 34], 0.65, 0.5, curvedBoundary([13, 25], [13, 34], 0.16, 0.5, 6));
-const manhattanBeverly = curvedBoundary(manhattanSouthEast as GeometryXY, [9, 9], 0.16, 1.5, 6);
+const fleetPortReserve = windingBoundary(fleetPortCorner, [13, 34], 0.65, 0.5, curvedBoundary(fleetPortCorner, [13, 34], 0.16, 0.5, 6));
+const manhattanBeverly = curvedBoundary(manhattanSouthEast as GeometryXY, manhattanNorthEast, 0.16, 1.5, 6);
 // Land borders wander the way surveyed borders do, about the lines y = 34 and x = 36. The north border still
 // passes through the checkpoint at [13, 34], where the Fleet Port and the reserve meet.
 const naturalBorder = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.12), 0.14, 1.6, seed, 1);
@@ -168,7 +176,7 @@ const farEdge = { east: 160, north: 150 } as const;
 const neighbourBorder = naturalBorder([borderNorthEast, [39.5, 35.9], [43, 34.2], [47, 35.4], [52, 33.6], [57, 34.9], [63, 33], [70, 34.6], [78, 32.8],
   [87, 34.4], [97, 32.6], [108, 34.8], [120, 33.2], [133, 35], [146, 33.4], [farEdge.east, 34.5]], 24);
 const reserveEastRaw = reserveLine([coast28ToEast[0]!, [28.2, 2.5], [27.6, 5.5], [28.1, 8.5], [29.2, 11.5], [28.3, 14.5], [27.4, 17.5],
-  [28.1, 20.5], [28.9, 23], [28, 25]], 42);
+  [28.5, 19.3], [31, 20], [32.6, 22.4], richmondNorthEast], 42);
 const [eastCoastTo17, eastUpper] = splitPathAtY(reserveEastRaw, 17);
 const [eastLower, eastMiddle] = splitPathAtY(eastCoastTo17, 9);
 const reserveEastBoundary = stitchPaths(eastLower, eastMiddle, eastUpper);
@@ -188,16 +196,16 @@ const eastRegionSouthCoast = farShore([borderSouthEast, [38.2, -0.4], [40.6, -1.
 const manhattanRing = closeRing(stitchPaths(
   manhattanStGermain,
   reversePath(manhattanBeverly),
-  reversePath(coast9ToManhattanPoint),
+  reversePath(coastManhattan),
 ));
 const beverlyRing = closeRing(stitchPaths(
-  coast9To28.slice(centralCoastIndex),
+  coastManhattanTo28.slice(centralCoastIndex),
   eastLower,
   reversePath(beverlyHarlem),
   reversePath(marketBeverly),
   reversePath(centralBeverly),
 ));
-const centralRing = closeRing(stitchPaths(coast9To28.slice(0, centralCoastIndex + 1), centralBeverly,
+const centralRing = closeRing(stitchPaths(coastManhattanTo28.slice(0, centralCoastIndex + 1), centralBeverly,
   reversePath(marketCentral), reversePath(stGermainCentral), reversePath(manhattanBeverly)));
 const stGermainRing = closeRing(stitchPaths(
   manhattanStGermain,
@@ -210,6 +218,7 @@ const theMarketRing = closeRing(stitchPaths(
   marketCentral,
   marketBeverly,
   marketHarlem,
+  reversePath(marketBrooklyn),
   reversePath(marketUptown),
   reversePath(stGermainMarket),
 ));
@@ -226,9 +235,10 @@ const uptownRing = closeRing(stitchPaths(
   uptownBrooklyn,
   reversePath(uptownReserve),
   reversePath(uptownFleetPort),
-  reversePath(coast17To25),
+  reversePath(coast17ToCity),
 ));
 const brooklynRing = closeRing(stitchPaths(
+  marketBrooklyn,
   harlemBrooklyn,
   brooklynRichmond,
   reversePath(brooklynReserve),
@@ -244,7 +254,7 @@ const fleetPortRing = closeRing(stitchPaths(
   uptownFleetPort,
   fleetPortReserve,
   reversePath(fleetPortNorth),
-  coastNorth25,
+  coastFleetPort,
 ));
 const reserveRing = closeRing(stitchPaths(
   uptownReserve,
@@ -360,7 +370,7 @@ export const points: readonly PointDefinition[] = [
   { id: "fifth-avenue", name: "第五大道", category: "街道", district: "曼哈顿区", position: [5.908, 4.2] },
   { id: "broadway", name: "百老汇大道", category: "街道", district: "曼哈顿区", position: [4.5, 3.35] },
   { id: "times-square", name: "时代广场", category: "广场", district: "曼哈顿区", position: [5.908, 5.013] },
-  { id: "midtown", name: "中城", category: "地段", district: "曼哈顿区", position: [7.65, 5.9] },
+  { id: "midtown", name: "中城", category: "地段", district: "曼哈顿区", position: [6.7, 5.9] },
   { id: "midtown-park", name: "中城公园", category: "公园", district: "曼哈顿区", position: [5.05, 6.25] },
   { id: "central-park", name: "中央公园", category: "公园", district: "中央区", position: [12, 4.05] },
   { id: "battery-park", name: "炮台公园", category: "公园", district: "曼哈顿区", position: [-1.25, -1.05] },
@@ -400,8 +410,8 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-west-shore-avenue", name: "西海滨大道", district: "圣日尔曼区", position: [2, 13.1] },
   { id: "station-west-bank-avenue", name: "西岸大道", district: "圣日尔曼区", position: [3.9, 13] },
   { id: "station-st-germain-west-avenue", name: "圣日尔曼西大道", district: "圣日尔曼区", position: [6.1, 13] },
-  { id: "station-st-germain-east", name: "圣日尔曼东", district: "圣日尔曼区", position: [9.75, 12.93] },
-  { id: "station-market-north-road", name: "集市北路", district: "圣日尔曼区", position: [9.75, 15.5] },
+  { id: "station-st-germain-east", name: "圣日尔曼东", district: "圣日尔曼区", position: [8.75, 12.96] },
+  { id: "station-market-north-road", name: "集市北路", district: "The Market", position: [9.75, 15.5] },
   { id: "station-st-germain-northwest", name: "圣日尔曼西北", district: "圣日尔曼区", position: [5.9, 15.6] },
   { id: "station-west-bank-avenue-north", name: "西岸大道北", district: "圣日尔曼区", position: [3.75, 15.1] },
   { id: "station-st-germain-west", name: "圣日尔曼西", district: "圣日尔曼区", position: [3.3, 11.2] },
@@ -570,12 +580,12 @@ export const roads: readonly RoadDefinition[] = [
 
 export const regionalDistrictBounds = {
   "beverly": [15, 0, 28, 9],
-  "st-germain": [0, 9, 10.5, 17],
-  "the-market": [10.5, 9, 16, 17],
+  "st-germain": [0, 9, 8.7, 17],
+  "the-market": [8.7, 9, 16, 17],
   "harlem": [16, 9, 28, 17],
-  "uptown": [0, 17, 16, 25],
-  "brooklyn": [16, 17, 23, 25],
-  "richmond": [23, 17, 28, 25],
+  "uptown": [0, 17, 13.8, 24.3],
+  "brooklyn": [13.8, 17, 23, 25],
+  "richmond": [23, 17, 31.5, 28],
 } as const;
 
 export const generatedBoundaries: readonly BoundaryDefinition[] = [
@@ -592,7 +602,7 @@ export const districtLabelPositions: Readonly<Record<string, readonly XY[]>> = {
   uptown: [[4, 23]],
   "st-germain": [[5.2, 10.7]],
   "the-market": [[13.2, 13.4]],
-  richmond: [[25.4, 21.6]],
+  richmond: [[27.6, 22.6]],
 };
 
 export interface RiverDefinition {
@@ -657,6 +667,7 @@ export const internalBoundaries = [
   { id: "market-harlem", coordinates: marketHarlem },
   { id: "st-germain-uptown", coordinates: stGermainUptown },
   { id: "market-uptown", coordinates: marketUptown },
+  { id: "market-brooklyn", coordinates: marketBrooklyn },
   { id: "harlem-brooklyn", coordinates: harlemBrooklyn },
   { id: "harlem-richmond", coordinates: harlemRichmond },
   { id: "brooklyn-richmond", coordinates: brooklynRichmond },

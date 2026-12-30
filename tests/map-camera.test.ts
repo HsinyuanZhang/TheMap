@@ -47,7 +47,7 @@ test('map fit padding follows the open desktop side panel and mobile bottom shee
       true,
       true,
     ),
-    { top: 126, right: 32, bottom: 404, left: 32 },
+    { top: 64, right: 14, bottom: 404, left: 46 },
   );
 });
 
@@ -59,7 +59,7 @@ test('a closed panel does not reserve its former overlay area', () => {
       false,
       true,
     ),
-    { top: 126, right: 32, bottom: 32, left: 32 },
+    { top: 64, right: 14, bottom: 112, left: 46 },
   );
 });
 
@@ -72,7 +72,7 @@ test('panel transition transforms do not change focus padding before or after th
   );
   assert.deepEqual(mobilePanel, { top: 464, right: 390, bottom: 844, left: 0 });
   assert.deepEqual(getMapPadding(mobileMap, mobilePanel, true, true), {
-    top: 126, right: 32, bottom: 404, left: 32,
+    top: 64, right: 14, bottom: 404, left: 46,
   });
 
   const desktopMap = { top: 0, right: 1280, bottom: 841, left: 0 };

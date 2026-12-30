@@ -120,12 +120,9 @@ export function getMapPadding(
   panelOpen: boolean,
   mobile: boolean,
 ): MapPadding {
-  const padding: MapPadding = {
-    top: mobile ? 126 : 136,
-    right: 32,
-    bottom: 32,
-    left: 32,
-  };
+  // On a phone the toolbar takes 48 px at the top and the dock and legend about 90 px at the bottom. The wider left
+  // side leaves room for the plate of the Strait Exchange, which stands right at the western shore.
+  const padding: MapPadding = mobile ? { top: 64, right: 14, bottom: 112, left: 46 } : { top: 136, right: 32, bottom: 32, left: 32 };
   if (!panelOpen) return padding;
 
   const width = mapRect.right - mapRect.left;

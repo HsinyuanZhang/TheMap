@@ -55,8 +55,8 @@ test('generated buildings and blocks meet Phase 3 count, height, type, support, 
     assert.ok(base, 'every bid must have a ground footprint');
     return booleanWithin(base, manhattan);
   });
-  assert.ok(manhattanBids.length >= 8000 && manhattanBids.length <= 13000,
-    'Manhattan must contain 8,000-13,000 distinct building bids');
+  assert.ok(manhattanBids.length >= 6700 && manhattanBids.length <= 11000,
+    'Manhattan must contain 6,700-11,000 distinct building bids');
 
   const heights = manhattanBids.map((segments) => Number(segments[0]!.properties?.top)).sort((a, b) => a - b);
   const middle = Math.floor(heights.length / 2);
@@ -71,7 +71,7 @@ test('generated buildings and blocks meet Phase 3 count, height, type, support, 
   const keyBids = new Set(buildings.features.filter((item) => Number(item.properties?.key) === 1)
     .map((item) => String(item.properties?.bid)));
   const keySegments = buildings.features.filter((item) => Number(item.properties?.key) === 1).length;
-  assert.ok(keyBids.size >= 100 && keyBids.size <= 200, 'key buildings must cover 100-200 distinct bids');
+  assert.ok(keyBids.size >= 100 && keyBids.size <= 220, 'key buildings must cover 100-220 distinct bids');
   assert.ok(keySegments <= 1200, 'key buildings must use at most 1,200 segments');
 
   const allowedTypes = new Set(['highrise', 'midrise', 'lowrise', 'lowdensity', 'town', 'plaza']);
