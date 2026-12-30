@@ -21,7 +21,7 @@ test('Phase 4 style validates with real data; all road casings precede fills, hi
   assert.ok(ids.indexOf('metro-casing') > ids.indexOf('highway-centerline'));
   assert.ok(ids.indexOf('metro-lines') > ids.indexOf('metro-casing'));
   assert.ok(ids.indexOf('district-labels') > ids.indexOf('metro-lines'));
-  for (const [id, width, color, zoom] of [['highways', 3.4, '#fbd971', 7.2], ['arterials', 1.6, '#ffffff', 9.5], ['local-roads', 1.25, '#ffffff', 10.2], ['rural-roads', 1.1, '#ffffff', 10.2]] as const) {
+  for (const [id, width, color, zoom] of [['highways', 1.7, '#fbd971', 7.2], ['arterials', 0.85, '#ffffff', 9.5], ['local-roads', 0.65, '#ffffff', 10.2], ['rural-roads', 0.55, '#ffffff', 10.2]] as const) {
     const layer = layers.find(l => l.id === id); assert.ok(layer?.type === 'line');
     assert.equal(layer.minzoom, zoom); assert.equal(layer.paint?.['line-color'], color);
     const stops = layer.paint?.['line-width'] as unknown[];
@@ -56,8 +56,8 @@ test('only common U1/U2 segments have opposite offsets; all metro parts toggle t
   for (const id of ['station-labels', 'transfer-station-labels', 'metro-badges']) assert.ok((layerIds.metro as readonly string[]).includes(id));
   const line = layers.find(l => l.id === 'metro-lines'), casing = layers.find(l => l.id === 'metro-casing');
   assert.ok(line?.type === 'line' && casing?.type === 'line');
-  assert.deepEqual(line.paint?.['line-width'], ['interpolate', ['linear'], ['zoom'], 7.2, 4, 12, 5.5]);
-  assert.deepEqual(casing.paint?.['line-width'], ['interpolate', ['linear'], ['zoom'], 7.2, 7.2, 12, 8.7]);
+  assert.deepEqual(line.paint?.['line-width'], ['interpolate', ['linear'], ['zoom'], 7.2, 2, 12, 2.8]);
+  assert.deepEqual(casing.paint?.['line-width'], ['interpolate', ['linear'], ['zoom'], 7.2, 3.8, 12, 4.8]);
   assert.deepEqual(line.paint?.['line-opacity'], ['step', ['zoom'], 1, 13.5, 0.75]);
   const normal = layers.find(l => l.id === 'normal-stations'); assert.ok(normal?.type === 'circle');
   assert.ok(JSON.stringify(normal.paint?.['circle-stroke-color']).includes(METRO_COLORS.U1));

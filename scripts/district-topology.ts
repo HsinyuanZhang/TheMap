@@ -21,17 +21,17 @@ const targetAreasKm2: Record<string, number> = {
   beverly: 115,
   harlem: 96,
   brooklyn: 73,
-  richmond: 80,
-  reserve: 379,
+  richmond: 92,
+  reserve: 383,
   'st-germain': 74,
   'the-market': 58,
-  uptown: 98,
+  uptown: 86,
 };
 // The districts were resurveyed when Uptown, St-Germain and Manhattan were made smaller and Richmond nearly twice as
 // large; the baselines below pin that survey, along with the territory's natural coast and wandering land borders.
 const baselineAreasKm2: Record<string, number> = {
   manhattan: 81.07485569346477,
-  'fleet-port': 111.62351925807478,
+  'fleet-port': 107.19241295347176,
 };
 const baselineGeometryHashes: Record<string, string> = {
   monaco: 'b27b6896736153b9534392d28b5b6ace910259f12c7a6c36729bf48c1b69f722',

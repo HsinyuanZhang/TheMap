@@ -114,8 +114,8 @@ export const coastline: readonly XY[] = [
 
 // Where the city districts meet one another and the land around them.
 const cityNorthCoastY = 24.2;
-const fleetPortCorner: GeometryXY = [12.4, 24.3];
-const uptownNorthEast: GeometryXY = [13.7, 24.4];
+const fleetPortCorner: GeometryXY = [11.5, 24.3];
+const uptownNorthEast: GeometryXY = [12.1, 24.4];
 const richmondNorthEast: GeometryXY = [32.4, 25.6];
 const manhattanNorthEast: GeometryXY = [6.6, 8.5];
 const manhattanCoastX = 8.4;
@@ -149,7 +149,7 @@ const centralBeverly = windingBoundary(centralCoastPoint, centralNorthEast, 0.7,
 const marketHarlem = windingBoundary([16, 9], [16, 17], 0.65, 0.7);
 const stGermainUptownFull = windingBoundary(west17 as GeometryXY, [16, 17], 0.75, 1.1);
 const [stGermainUptown, marketNorth] = splitPathAtX(stGermainUptownFull, 8.4);
-const [marketUptown, marketBrooklyn] = splitPathAtX(marketNorth, 13.8);
+const [marketUptown, marketBrooklyn] = splitPathAtX(marketNorth, 12.3);
 const stGermainMarket = windingBoundary(stGermainCentral.at(-1)! as GeometryXY, stGermainUptown.at(-1)! as GeometryXY, 0.55, -1.3);
 const uptownBrooklyn = windingBoundary(marketUptown.at(-1)! as GeometryXY, uptownNorthEast, 0.5, 1.9);
 const uptownFleetPort = windingBoundary(westFleetPort as GeometryXY, fleetPortCorner, 0.65, 2.5, curvedBoundary(westFleetPort as GeometryXY, fleetPortCorner, 0.2, 2.5));
@@ -157,9 +157,9 @@ const uptownReserve = windingBoundary(fleetPortCorner, uptownNorthEast, 0.12, 0.
 // The line where the city meets the reserve is the edge everyone sees from the air, so it is drawn like a
 // surveyed boundary too: no straight runs, no regular waves.
 const reserveLine = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.1), 0.12, 1.1, seed, 0.8);
-const brooklynReserveFull = reserveLine([uptownNorthEast, [16, 25], [18, 25.6], [20, 24.6], [22, 24.9], [24, 25.5], [25.8, 25.8],
+const brooklynReserveFull = reserveLine([uptownNorthEast, [14, 24.8], [16, 25], [18, 25.6], [20, 24.6], [22, 24.9], [24, 25.5], [25.8, 25.8],
   [26.8, 27.2], [28.6, 28.3], [30.8, 27.8], richmondNorthEast], 41);
-const [brooklynReserve, richmondReserve] = splitPathAtX(brooklynReserveFull, 22.8);
+const [brooklynReserve, richmondReserve] = splitPathAtX(brooklynReserveFull, 21.1);
 const fleetPortReserve = windingBoundary(fleetPortCorner, [13, 34], 0.65, 0.5, curvedBoundary(fleetPortCorner, [13, 34], 0.16, 0.5, 6));
 const manhattanBeverly = curvedBoundary(manhattanSouthEast as GeometryXY, manhattanNorthEast, 0.16, 1.5, 6);
 // Land borders wander the way surveyed borders do, about the lines y = 34 and x = 36. The north border still
@@ -182,7 +182,7 @@ const [eastLower, eastMiddle] = splitPathAtY(eastCoastTo17, 9);
 const reserveEastBoundary = stitchPaths(eastLower, eastMiddle, eastUpper);
 const beverlyHarlem = windingBoundary([16, 9], eastLower.at(-1)! as GeometryXY, 0.4, 0.9);
 const harlemBrooklynFull = windingBoundary([16, 17], eastMiddle.at(-1)! as GeometryXY, 0.75, 0.9);
-const [harlemBrooklyn, harlemRichmond] = splitPathAtX(harlemBrooklynFull, 23.0);
+const [harlemBrooklyn, harlemRichmond] = splitPathAtX(harlemBrooklynFull, 21.4);
 const brooklynRichmond = windingBoundary(harlemBrooklyn.at(-1)! as GeometryXY, brooklynReserve.at(-1)! as GeometryXY, 0.5, -1.2);
 const farShore = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.2), 0.3, 2.4, seed, 1.5);
 const ottomanWestCoast = farShore([borderNorthWest, [-0.8, 35.3], [-2.4, 36.4], [-3, 38.2], [-4.8, 39.9], [-7.6, 40.9], [-8.6, 43.4], [-11.2, 45.6],
@@ -382,7 +382,7 @@ export const points: readonly PointDefinition[] = [
   { id: "republic-monument", name: "共和纪念碑", category: "古迹", district: "上城区", position: [7.1, 19.9] },
   { id: "city-hall", name: "市政府", category: "地标", district: "上城区", position: [7.1, 20.4] },
   { id: "hospital", name: "大医院", category: "地标", district: "上城区", position: [10.1, 21.8] },
-  { id: "library", name: "图书馆", category: "地标", district: "上城区", position: [12.6, 20.2] },
+  { id: "library", name: "图书馆", category: "地标", district: "上城区", position: [11.2, 20.4] },
   { id: "grand-market", name: "中心集市广场", category: "地标", district: "The Market", position: [13.2, 12.8] },
   { id: "richmond-gardens", name: "Richmond 花园广场", category: "地标", district: "Richmond", position: [25.2, 21.4] },
   { id: "stadium", name: "大球场", category: "地标", district: "圣日尔曼区", position: [5.6, 12.7] },
@@ -453,16 +453,16 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-harlem-west", name: "哈林西", district: "哈林区", position: [19.7, 13] },
   { id: "station-harlem", name: "哈林", district: "哈林区", position: [22, 13] },
   { id: "station-airport", name: "机场", district: "哈林区", position: [23.442382, 11.907757] },
-  { id: "station-harlem-north", name: "哈林北", district: "哈林区", position: [22, 15.6] },
+  { id: "station-harlem-north", name: "哈林北", district: "哈林区", position: [21.3, 15.6] },
   // Uptown, Brooklyn and the Reserve
   { id: "station-uptown-south", name: "上城南", district: "上城区", position: [7.613333, 18.3] },
   { id: "station-city-hall", name: "市政府", district: "上城区", position: [7.45, 20.75] },
   { id: "station-hospital", name: "大医院", district: "上城区", position: [10.55, 22.1] },
-  { id: "station-uptown-east", name: "上城东", district: "上城区", position: [13.05, 17.9] },
-  { id: "station-library", name: "图书馆", district: "上城区", position: [12.4, 19.85] },
-  { id: "station-brooklyn-south", name: "布鲁克林南", district: "布鲁克林区", position: [22, 18.2] },
-  { id: "station-brooklyn", name: "布鲁克林", district: "布鲁克林区", position: [22, 21] },
-  { id: "station-reserve-south", name: "保留地南", district: "保留地", position: [22, 25.3] },
+  { id: "station-uptown-east", name: "上城东", district: "上城区", position: [11.7, 17.95] },
+  { id: "station-library", name: "图书馆", district: "上城区", position: [11.05, 20.05] },
+  { id: "station-brooklyn-south", name: "布鲁克林南", district: "布鲁克林区", position: [20.1, 18.3] },
+  { id: "station-brooklyn", name: "布鲁克林", district: "布鲁克林区", position: [19.6, 21.13] },
+  { id: "station-reserve-south", name: "保留地南", district: "保留地", position: [19.7, 25.4] },
 ];
 
 /**
@@ -583,9 +583,9 @@ export const regionalDistrictBounds = {
   "st-germain": [0, 9, 8.7, 17],
   "the-market": [8.7, 9, 16, 17],
   "harlem": [16, 9, 28, 17],
-  "uptown": [0, 17, 13.8, 24.3],
-  "brooklyn": [13.8, 17, 23, 25],
-  "richmond": [23, 17, 31.5, 28],
+  "uptown": [0, 17, 12.3, 24.3],
+  "brooklyn": [12.3, 17, 21.3, 25],
+  "richmond": [21.3, 17, 31.5, 28],
 } as const;
 
 export const generatedBoundaries: readonly BoundaryDefinition[] = [
@@ -602,7 +602,7 @@ export const districtLabelPositions: Readonly<Record<string, readonly XY[]>> = {
   uptown: [[4, 23]],
   "st-germain": [[5.2, 10.7]],
   "the-market": [[13.2, 13.4]],
-  richmond: [[27.6, 22.6]],
+  richmond: [[26.6, 22.6]],
 };
 
 export interface RiverDefinition {

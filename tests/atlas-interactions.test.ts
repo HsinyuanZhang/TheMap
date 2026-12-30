@@ -10,7 +10,9 @@ test('lens updates do not wait for tiles and are reapplied after style and datas
   assert.match(source, /on\('style.load',[\s\S]*?this.applyLensVisuals\(\)/);
   assert.match(source, /setDataset\([\s\S]*?this.applyLensVisuals\(\)/);
   const hitTesting = source.slice(source.indexOf('private installHitTesting'), source.indexOf('  setDataset('));
-  assert.equal(hitTesting.match(/queryRenderedFeatures\(/g)?.length, 1);
+  // One look right under the pointer, and one a few pixels around it that is limited to the thinly drawn stations and roads.
+  assert.equal(hitTesting.match(/queryRenderedFeatures\(/g)?.length, 2);
+  assert.match(hitTesting, /\{ layers: thin \}/);
   assert.match(hitTesting, /requestAnimationFrame/);
   assert.match(hitTesting, /cancelAnimationFrame/);
 });

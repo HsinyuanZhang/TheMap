@@ -308,8 +308,11 @@ export class MapController {
       const layers = clickableLayers.filter((id) => this.map.getLayer(id));
       if (layers.length === 0) return undefined;
       const rendered = this.map.queryRenderedFeatures(point, { layers });
+      // Stations and roads are drawn thin, so a click just beside one still counts.
+      const thin = layers.filter((id) => id.includes('station') || id === 'arterials' || id === 'highways');
+      const around = this.map.queryRenderedFeatures([[point.x - 3, point.y - 3], [point.x + 3, point.y + 3]], { layers: thin });
       for (const layerId of layers) {
-        const feature = rendered.find((candidate) => {
+        const feature = (thin.includes(layerId) ? around : rendered).find((candidate) => {
           const id = featureId(candidate);
           return candidate.layer.id === layerId && id && (layerId.includes('station') || this.contentIds.has(id));
         });

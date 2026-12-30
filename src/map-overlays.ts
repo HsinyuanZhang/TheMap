@@ -12,7 +12,7 @@ export const LOCAL_IDEOGRAPH_FONT = '"Noto Sans CJK SC", "PingFang SC", "Hiragin
 export const METRO_COLORS = { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7' } as const;
 export const PLACE_COLORS = { landmark: '#4f8fe8', historic: '#b0875a', transport: '#3aa0d8', border: '#8a78d0', continental: '#f0962e', park: '#3fb568' } as const;
 export const metroOpacity = expr(['step', ['zoom'], 1, 13.5, 0.75]);
-const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 4, 12, 5.5]);
+const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 2, 12, 2.8]);
 const metroOffset = (half: number): unknown[] => ['*', ['get', 'offset'], half];
 const lineColor = expr(['match', ['get', 'id'], ...Object.entries(METRO_COLORS).flat(), ['get', 'color']]);
 const placeFilter = (extra: unknown[]): ExpressionSpecification => expr(['all', ['==', ['get', 'annotationType'], 'place'], extra]);
@@ -28,11 +28,11 @@ const districtAnchors: Record<string, { far: readonly [number, number]; near: re
   central: { far: [11, 1.2], near: [9, 4.7] },
   beverly: { far: [21.3, 4.2], near: [22.3, 3.8] },
   'st-germain': { far: [-0.7, 15.5], near: [2.3, 16.3] },
-  'the-market': { far: [15.2, 16.3], near: [10.75, 16.35] },
+  'the-market': { far: [15.2, 16.3], near: [10.6, 16.15] },
   harlem: { far: [25.9, 12.1], near: [19.7, 14.1] },
   uptown: { far: [3.6, 18.8], near: [2.8, 22.8] },
-  brooklyn: { far: [16.6, 23.4], near: [18.4, 21.8] },
-  richmond: { far: [28.3, 24], near: [27.7, 22.6] },
+  brooklyn: { far: [16.2, 22.9], near: [16.2, 22.4] },
+  richmond: { far: [27.2, 23.4], near: [26.8, 22.7] },
   'fleet-port': { far: [7, 29.1], near: [6.2, 29.1] },
 };
 const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], 'east-region': [43, 17.5] };
@@ -128,21 +128,22 @@ export function overlaySources(data: MapDatasets): StyleSpecification['sources']
   };
 }
 
+/** Roads are drawn at about half their surveyed width, so that they thread through the city instead of filling it. */
 function roadWidth(base: number, casing: boolean): ExpressionSpecification {
-  const meters = ['case', ['==', ['get', 'class'], 'motorway'], 40, ['*', ['get', 'width'], 1000]];
+  const meters = ['case', ['==', ['get', 'class'], 'motorway'], 20, ['*', ['get', 'width'], 500]];
   const physical = ['*', meters, 17.5];
   const near = ['*', meters, 0.2734375];
   return expr(['interpolate', ['exponential', 2], ['zoom'], 7.2, base, 10.7, base, 13, base * 3,
-    14, casing ? ['max', ['*', near, 1.35], ['+', near, 2]] : near,
-    20, casing ? ['max', ['*', physical, 1.35], ['+', physical, 2]] : physical]);
+    14, casing ? ['max', ['*', near, 1.35], ['+', near, 1.1]] : near,
+    20, casing ? ['max', ['*', physical, 1.35], ['+', physical, 1.1]] : physical]);
 }
 
 export function roadLayers(): LayerSpecification[] {
   const classes = [
-    { id: 'local-roads', kind: ['local', 'hillroad'], zoom: 10.2, casing: 2.5, width: 1.25, color: '#ffffff' },
-    { id: 'rural-roads', kind: ['rural'], zoom: 10.2, casing: 2.2, width: 1.1, color: '#ffffff' },
-    { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 3.0, width: 1.6, color: '#ffffff' },
-    { id: 'highways', kind: ['motorway'], zoom: 7.2, casing: 5.4, width: 3.4, color: '#fbd971' },
+    { id: 'local-roads', kind: ['local', 'hillroad'], zoom: 10.2, casing: 1.3, width: 0.65, color: '#ffffff' },
+    { id: 'rural-roads', kind: ['rural'], zoom: 10.2, casing: 1.15, width: 0.55, color: '#ffffff' },
+    { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 1.6, width: 0.85, color: '#ffffff' },
+    { id: 'highways', kind: ['motorway'], zoom: 7.2, casing: 2.8, width: 1.7, color: '#fbd971' },
   ];
   const layers: LayerSpecification[] = [];
   for (const casing of [true, false]) for (const road of classes) {
@@ -153,18 +154,18 @@ export function roadLayers(): LayerSpecification[] {
         // From far out only the motorways carry the eye; the arterials come up to full strength as the city fills the view.
         'line-opacity': road.id === 'arterials' ? expr(['interpolate', ['linear'], ['zoom'], 9.5, casing ? 0.55 : 0.8, 11.5, 1]) : 1 } });
   }
-  layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: 7.2, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.5, 13, 1, 20, 2] } });
+  layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: 7.2, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.25, 13, 0.5, 20, 1] } });
   return layers;
 }
 
 export function metroLayers(): LayerSpecification[] {
-  const offset = expr(['interpolate', ['linear'], ['zoom'], 7.2, metroOffset(2), 12, metroOffset(2.75)]);
+  const offset = expr(['interpolate', ['linear'], ['zoom'], 7.2, metroOffset(1), 12, metroOffset(1.4)]);
   const stationColor = expr(['match', ['get', 'lines'], ...Object.entries(METRO_COLORS).flat(), '#6e6e73']);
   return [
-    { id: 'metro-casing', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 7.2, 12, 8.7], 'line-offset': offset, 'line-opacity': metroOpacity } },
+    { id: 'metro-casing', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 3.8, 12, 4.8], 'line-offset': offset, 'line-opacity': metroOpacity } },
     { id: 'metro-lines', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': lineColor, 'line-width': metroWidth, 'line-offset': offset, 'line-opacity': metroOpacity } },
     ...[false, true].map(transfer => ({ id: transfer ? 'transfer-stations' : 'normal-stations', type: 'circle' as const, source: 'metro_stations', minzoom: 7.2,
-      filter: expr(['==', ['get', 'transfer'], transfer ? 1 : 0]), paint: { 'circle-radius': expr(['interpolate', ['linear'], ['zoom'], 7.2, transfer ? 4.2 : 2.7, 14, transfer ? 6.5 : 4]), 'circle-color': '#ffffff', 'circle-stroke-color': transfer ? '#2c2c2e' : stationColor, 'circle-stroke-width': transfer ? 1.9 : 1.5, 'circle-opacity': metroOpacity, 'circle-stroke-opacity': metroOpacity } })),
+      filter: expr(['==', ['get', 'transfer'], transfer ? 1 : 0]), paint: { 'circle-radius': expr(['interpolate', ['linear'], ['zoom'], 7.2, transfer ? 2.8 : 1.7, 14, transfer ? 4.4 : 2.7]), 'circle-color': '#ffffff', 'circle-stroke-color': transfer ? '#2c2c2e' : stationColor, 'circle-stroke-width': transfer ? 1.4 : 1.1, 'circle-opacity': metroOpacity, 'circle-stroke-opacity': metroOpacity } })),
   ];
 }
 

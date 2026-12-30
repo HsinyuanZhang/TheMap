@@ -152,7 +152,8 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         color = [...SURFACE_COLORS[sample.surface]];
         // A street grid per neighbourhood. Suburban blocks are larger and their lanes fainter.
         const cell = world.streetAt(x, y, sample.angle, sample.quarter), grain = suburb ? 1.55 : 1;
-        const lane = suburb ? 0.011 : sample.surface === 'highrise' ? 0.019 : 0.015;
+        // Side streets are 6 to 10 m wide, narrower than the avenues drawn over them.
+        const lane = suburb ? 0.006 : sample.surface === 'highrise' ? 0.01 : 0.008;
         let streets = 1 - (1 - stripeCoverage(cell.u, cell.w * grain, lane, footprint)) * (1 - stripeCoverage(cell.v, cell.h * grain, lane, footprint));
         streets = Math.max(streets, clamp((lane * 0.5 - sample.quarterEdge) / footprint + 0.5));
         let tone = (worldHash(Math.floor(cell.u / (cell.w * grain)), Math.floor(cell.v / (cell.h * grain)), Math.floor(sample.quarter * 10000)) - 0.5) * (suburb ? 3 : 6) * blocks;
