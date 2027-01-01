@@ -222,6 +222,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'fill-opacity': 0,
       },
     },
+    { id: 'hollywood-lens-fill', type: 'fill', source: 'land', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'kind'], 'hollywood'], paint: { 'fill-color': '#c9788f', 'fill-opacity': 0 } },
     { id: 'world-lakes', type: 'fill', source: 'terrain', filter: ['==', ['get', 'kind'], 'world-lake'], paint: { 'fill-color': MAP_PALETTE.water, 'fill-outline-color': MAP_PALETTE.river } },
     {
       id: 'world-rivers', type: 'line', source: 'terrain', filter: ['==', ['get', 'kind'], 'world-river'],
@@ -335,6 +336,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'fill-outline-color': MAP_PALETTE.blockTypes.outline,
       },
     },
+    { id: 'hollywood-sites-hit', type: 'fill', source: 'surface', filter: ['in', ['get', 'kind'], ['literal', ['themepark', 'studio']]], paint: { 'fill-opacity': 0 } },
     { id: 'airport-hit', type: 'fill', source: 'surface', filter: ['==', ['get', 'kind'], 'airport'], paint: { 'fill-opacity': 0 } },
     ...roadLayers(),
     {

@@ -4,9 +4,10 @@ import type { Dataset, MapDatasets } from './dataset-loader';
 import { beverlyHeight, smooth } from './terrain-elevation';
 import { centralTerrain } from '../data/phase4-config';
 import { beverlyHills } from '../data/beverly-hills';
+import { commerce } from '../data/hollywood-sites';
 
 export type XY = readonly [number, number];
-export type Surface = 'sea' | 'wood' | 'farm' | 'meadow' | 'lowdensity' | 'lowrise' | 'midrise' | 'highrise' | 'town' | 'park' | 'military' | 'airport' | 'foreign' | 'lake' | 'pier';
+export type Surface = 'sea' | 'wood' | 'farm' | 'meadow' | 'lowdensity' | 'lowrise' | 'midrise' | 'highrise' | 'town' | 'park' | 'military' | 'airport' | 'foreign' | 'lake' | 'pier' | 'themepark' | 'studio';
 export const KM_X = 111.32 * Math.cos(40 * Math.PI / 180), KM_Y = 110.574;
 export const toKm = (p: Position): XY => [(p[0] + 150) * KM_X, (p[1] - 40) * KM_Y];
 export const toLngLat = (p: XY): [number, number] => [-150 + p[0] / KM_X, 40 + p[1] / KM_Y];
@@ -348,6 +349,7 @@ export class WorldModel {
    * stations, settles to a district's own level in between, and thins out towards the reserve and the airfield.
    */
   densityAt(x: number, y: number, district = this.districtAt(x, y)): number {
+    if (district === 'hollywood') return this.hollywoodDensityAt(x, y);
     const base = URBAN_BASE[district];
     if (base === undefined) return 0;
     let peak = 0;
@@ -359,6 +361,16 @@ export class WorldModel {
     const airfield = this.airfield ? 0.4 + 0.6 * smooth((Math.hypot(x - this.airfield[0], y - this.airfield[1]) - 2.9) / 1.5) : 1;
     // Streets stop where the fields start: at its edge the town is built or it is not.
     return this.fringeAt(x, y) > 0.5 ? Math.max(0, Math.min(1, (Math.max(base, peak) + grain) * airfield)) : 0;
+  }
+  /** How level Hollywood's ground is: 1 on the built-up eastern end, 0 in the mountains that fill its west. */
+  hollywoodLevelAt(x: number, y: number): number {
+    const foot = -20.3 + 1.1 * smooth((y - 13.5) / 2.5) + 3 * (noise(x * 0.35 + 4, y * 0.35 + 21) - 0.5) + 1.2 * (noise(x * 1.1, y * 1.1 + 6) - 0.5);
+    return smooth((x - foot) / 1.6);
+  }
+  private hollywoodDensityAt(x: number, y: number): number {
+    let peak = 0.3;
+    for (const core of commerce) peak = Math.max(peak, core.peak * Math.exp(-((x - core.at[0]) ** 2 + (y - core.at[1]) ** 2) / (2 * core.spread * core.spread)));
+    return Math.max(0, Math.min(1, peak + (noise(x * 0.5 + 11, y * 0.5 + 5) - 0.5) * 0.16 + (noise(x * 1.4 + 3, y * 1.4 + 17) - 0.5) * 0.14));
   }
   /**
    * How far the built-up area reaches towards the reserve line: 1 well inside the city, falling to nothing where
@@ -485,8 +497,9 @@ export class WorldModel {
    * the city, the Beverly hills, the rolling reserve and the ranges beyond the border all run into each other.
    * The context holds everything that changes slowly, so the slope around a pixel costs four cheap evaluations.
    */
-  reliefContext(x: number, y: number, district: string, coast = this.coastDistance(x, y)): ReliefContext {
-    const border = this.borderDistance(x, y), foreign = OUTER_LAND.has(district);
+  reliefContext(x: number, y: number, district: string, coast = this.coastDistance(x, y), surface?: Surface): ReliefContext {
+    // Hollywood's streets stand on level ground; its mountains belong to the relief of the continent.
+    const border = this.borderDistance(x, y), level = district === 'hollywood' && surface !== undefined && surface !== 'foreign' && surface !== 'lowdensity', foreign = OUTER_LAND.has(district) && !level;
     return {
       kind: district === 'sea' ? 'sea' : foreign ? 'foreign' : district === 'reserve' || district === 'fleet-port' ? 'reserve' : 'city',
       shore: 0.3 + 0.7 * smooth(coast / 1.6), border, far: smooth((border - 0.4) / 10), arid: this.aridityAt(x, y),
@@ -519,6 +532,18 @@ export class WorldModel {
     const nearby = this.blocks.at(x, y), block = nearby.length ? nearby.find(s => contains(s, x, y)) : undefined;
     let surface: Surface = 'lowrise', density = 0;
     if (district === 'sea') surface = kinds.includes('pier') ? 'pier' : 'sea';
+    else if (district === 'hollywood') {
+      const level = this.hollywoodLevelAt(x, y);
+      if (kinds.includes('themepark')) surface = 'themepark';
+      else if (kinds.includes('studio')) surface = 'studio';
+      // Villas climb a little way up the foot of the mountains.
+      else if (level < 0.5) surface = level > 0.04 ? 'lowdensity' : 'foreign';
+      else {
+        density = this.densityAt(x, y, district);
+        surface = density > DENSITY.highrise ? 'highrise' : density > DENSITY.midrise ? 'midrise' : 'lowrise';
+        if (surface !== 'highrise' && noise(x * 1.7 + 31, y * 1.7 + 13) * 0.75 + noise(x * 5.1, y * 5.1 + 2) * 0.25 > 0.8) surface = 'park';
+      }
+    }
     else if (OUTER_LAND.has(district)) surface = 'foreign';
     else if (kinds.includes('airport')) surface = 'airport';
     else if (kinds.includes('lake')) surface = 'lake';

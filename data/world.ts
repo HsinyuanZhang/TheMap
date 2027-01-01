@@ -16,9 +16,9 @@ interface Territory { northWest: XY; northEast: XY; southEast: XY; northernBorde
 interface Country { kind: WorldLand["kind"]; id?: string; name?: string; /** Round the country with its land on the left: borders ("-" if walked backwards) and points at sea. */ outline: (string | XY)[]; }
 
 const COUNTRIES: readonly Country[] = [
-  { kind: "ottoman", id: "ottoman", name: "奥斯曼", outline: ["north", "ottomanGerman", "-ottomanEthiopia", "-nigeriaOttoman", [-9, 200], [-11, 60], [-9, 36]] },
-  { kind: "marseille", id: "marseille", name: "马赛", outline: ["-marseilleGerman", [98, -62]] },
-  { kind: "foreign", id: "germany", name: "德意志", outline: ["-east", [35, -12], [37, -50], [84, -50], "marseilleGerman", [108, -82], "belgiumGerman", [329, -200], "-serbiaGerman", "-genoaGerman", "-ethiopiaGerman", "-ottomanGerman"] },
+  { kind: "ottoman", id: "ottoman", name: "奥斯曼", outline: ["north", "ottomanMarseille", "ottomanGerman", "-ottomanEthiopia", "-nigeriaOttoman", [-9, 200], [-11, 60], [-9, 36]] },
+  { kind: "marseille", id: "marseille", name: "马赛", outline: ["-east", [35, -12], [37, -50], [84, -50], [98, -62], "-marseilleGerman", "-ottomanMarseille"] },
+  { kind: "foreign", id: "germany", name: "德意志", outline: ["marseilleGerman", [108, -82], "belgiumGerman", [329, -200], "-serbiaGerman", "-genoaGerman", "-ethiopiaGerman", "-ottomanGerman"] },
   { kind: "foreign", id: "nigeria", name: "尼日利亚", outline: ["nigeriaOttoman", "-nigeriaEthiopia", "-nigeriaCongo", [40, 262]] },
   { kind: "foreign", id: "congo", name: "刚果", outline: ["nigeriaCongo", "-congoEthiopia", [290, 262]] },
   { kind: "foreign", id: "ethiopia", name: "埃塞俄比亚", outline: ["congoEthiopia", "nigeriaEthiopia", "ottomanEthiopia", "ethiopiaGerman", "ethiopiaGenoa", [274, 98], [276.5, 110], [276, 125]] },
@@ -69,7 +69,7 @@ export function buildWorld({ northWest, northEast, southEast, northernBorder, ea
   for (const [index, [id, path]] of [...lines].entries()) if (!["nigeriaCongo", "congoEthiopia"].includes(id)) lines.set(id, roughenPath(resamplePath(path, 0.8), 0.9, 3.4, 200 + index, 9));
   lines.set("north", northernBorder); lines.set("east", easternBorder); lines.set("hollywood", hollywood);
   // The survey starts the Ottoman border at Monaco's corner, give or take the last digit.
-  lines.set("ottomanGerman", [northEast, ...lines.get("ottomanGerman")!.slice(1)]);
+  lines.set("ottomanMarseille", [northEast, ...lines.get("ottomanMarseille")!.slice(1)]);
   for (const [corner, path] of [[northWest, northernBorder[0]], [southEast, easternBorder[0]]] as const) if (!path || Math.hypot(path[0] - corner[0], path[1] - corner[1]) > 1e-6) throw new Error("Monaco's borders must start at its coast.");
 
   const continents = multiPolygon(coasts.map((ring) => [closeRing(ring) as [number, number][]]));

@@ -36,14 +36,14 @@ const districtAnchors: Record<string, { far: readonly [number, number]; near: re
   richmond: { far: [27.2, 23.4], near: [26.8, 22.7] },
   'fleet-port': { far: [7, 29.1], near: [6.2, 29.1] },
 };
-const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], germany: [47, 20] };
+const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], marseille: [47, 20] };
 
 interface NamedPoint { name: string; at: readonly [number, number]; kind: 'country' | 'home' | 'part' | 'city' | 'sea' | 'continent' | 'tall'; near?: boolean; }
 /** The names of the world map, in km. Those marked `near` also show from close up; the others have a label of their own there. */
 const WORLD_NAMES: readonly NamedPoint[] = [
   { name: '摩纳哥', at: [17, 15], kind: 'home' }, { name: '好莱坞区', at: [-22, 11.5], kind: 'part', near: true },
   { name: '奥斯曼', at: [72, 104], kind: 'country' }, { name: '尼日利亚', at: [127, 196], kind: 'country', near: true }, { name: '刚果', at: [202, 204], kind: 'country', near: true }, { name: '埃塞俄比亚', at: [216, 118], kind: 'country', near: true },
-  { name: '德意志', at: [186, -14], kind: 'country' }, { name: '热那亚', at: [236, 58], kind: 'country', near: true }, { name: '塞尔维亚', at: [258, 8], kind: 'country', near: true },
+  { name: '德意志', at: [186, -14], kind: 'country', near: true }, { name: '热那亚', at: [236, 58], kind: 'country', near: true }, { name: '塞尔维亚', at: [258, 8], kind: 'country', near: true },
   { name: '比利时', at: [170, -126], kind: 'country', near: true }, { name: '马扎尔岛', at: [296, 130], kind: 'country', near: true }, { name: '马赛', at: [110, -19], kind: 'city', near: true },
   { name: '欧罗巴', at: [212, -76], kind: 'continent' }, { name: '斯堪的纳维亚', at: [-106, -98], kind: 'tall' }, { name: '太平洋', at: [48, -128], kind: 'sea' },
 ];
@@ -170,6 +170,11 @@ export function roadLayers(): LayerSpecification[] {
         // From far out only the motorways carry the eye; the arterials come up to full strength as the city fills the view.
         'line-opacity': road.id === 'arterials' ? expr(['interpolate', ['linear'], ['zoom'], 9.5, casing ? 0.55 : 0.8, 11.5, 1]) : 1 } });
   }
+  // The tunnel under the strait: a dashed casing says that it runs out of sight.
+  layers.unshift(
+    { id: 'tunnel-casing', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#7f8fb0', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 2.8, 12, 6, 16, 16]), 'line-dasharray': [1.6, 0.9] } },
+    { id: 'tunnels', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#f4ecd0', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 1.5, 12, 3.8, 16, 11.5]), 'line-opacity': 0.92 } },
+  );
   layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.25, 13, 0.5, 20, 1] } });
   return layers;
 }
@@ -209,7 +214,7 @@ function worldLabels(id: string, filter: ExpressionSpecification, range: { minzo
       'text-size': ['interpolate', ['linear'], ['zoom'], 5, byKind(11, 9, 9, 12, 10), 6.4, byKind(15, 11, 12, 19, 14), 8.2, byKind(22, 16, 17, 26, 21), 12, byKind(26, 24, 22, 28, 28)],
       'text-rotate': byKind(0, 0, 0, -12, 0), 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.5, 'text-allow-overlap': false, 'text-padding': 1,
       'symbol-sort-key': byKind(0, 1, 2, 4, 3) },
-    paint: { 'text-color': byKind('#8a2f1c', '#8a2f1c', '#3f3a47', '#3f7db4', '#4d4659'), 'text-halo-color': byKind('#ffffff', '#ffffff', '#ffffff', '#8cc3ef', '#ffffff'), 'text-halo-width': ['interpolate', ['linear'], ['zoom'], 5, 1.1, 8, 1.7], 'text-halo-blur': 0.5 } };
+    paint: { 'text-color': byKind('#8a2f1c', range.minzoom ? '#5f5a6a' : '#8a2f1c', '#3f3a47', '#3f7db4', '#4d4659'), 'text-halo-color': byKind('#ffffff', '#ffffff', '#ffffff', '#8cc3ef', '#ffffff'), 'text-halo-width': ['interpolate', ['linear'], ['zoom'], 5, 1.1, 8, 1.7], 'text-halo-blur': 0.5 } };
 }
 /** The continents' names lie spread out under everything else, as on a wall map; the western one runs down its tall, narrow continent. */
 function continentLabels(kind: 'continent' | 'tall'): LayerSpecification {
@@ -244,17 +249,21 @@ export function labelLayers(): LayerSpecification[] {
     worldLabels('outer-labels', expr(['==', ['get', 'near'], 1]), { minzoom: MAP_ZOOM.region, maxzoom: 13.2 }),
     continentLabels('continent'), continentLabels('tall'),
     worldLabels('world-labels', expr(['!', ['in', ['get', 'kind'], ['literal', ['continent', 'tall']]]]), { maxzoom: MAP_ZOOM.region }),
-    district('reserve-east-label', expr(east), true), district('neighbor-labels', expr(['==', ['get', 'kind'], 'neighbor']), false, true),
+    district('reserve-east-label', expr(east), true), district('neighbor-labels', expr(['all', ['==', ['get', 'kind'], 'neighbor'], ['!=', ['get', 'id'], 'marseille']]), false, true),
+    // Marseille's name stands at its harbour, and beside Monaco's border only once the harbour is out of sight.
+    district('marseille-border-label', expr(['all', ['==', ['get', 'kind'], 'neighbor'], ['==', ['get', 'id'], 'marseille']]), false, true, 10.2),
     { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: MAP_ZOOM.region, maxzoom: 13.2, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 18, 'text-letter-spacing': 0.36, 'text-rotate': -10 }, paint: { 'text-color': '#4f8fc4', 'text-opacity': 0.85, 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.2 } },
     { id: 'road-labels', type: 'symbol', source: 'roads', minzoom: 12.2, filter: ['all', ['==', ['get', 'class'], 'arterial'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 10 }, paint: { 'text-color': '#6e6e73', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
     badge('highway-shields', 'road-shields', 'highway-shield', expr(['get', 'id'])),
     // Later layers are placed first: a district's name goes before the shields along the motorways, which repeat.
     district('district-labels', expr(['all', ['==', ['get', 'view'], 'near'], ['!', east]]), false, false, FAR_LABEL_ZOOM),
+    { id: 'tunnel-labels', type: 'symbol', source: 'roads', minzoom: 9.8, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9.8, 11, 13, 14], 'text-offset': [0, -1.1], 'text-letter-spacing': 0.1 }, paint: { 'text-color': '#4c5f86', 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.5 } },
+    plate('hollywood-labels', placeFilter(['==', ['get', 'district'], '好莱坞区']), 10),
     plate('park-labels', placeFilter(['all', ['==', ['get', 'category'], '公园'], ['!', important]]), 11),
     { id: 'town-labels', type: 'symbol', source: 'annotations', minzoom: 9.6, filter: placeFilter(['==', ['get', 'category'], '城镇']),
       layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9.6, 11, 13, 15], 'text-anchor': 'top', 'text-offset': [0, 0.7], 'text-letter-spacing': 0.06, 'text-padding': 3 },
       paint: { 'text-color': '#4a4a4c', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
-    plate('other-place-labels', placeFilter(['all', ['!=', ['get', 'category'], '地标'], ['!=', ['get', 'category'], '公园'], ['!=', ['get', 'category'], '街道'], ['!=', ['get', 'category'], '城镇'], ['!', important]]), 12.5),
+    plate('other-place-labels', placeFilter(['all', ['!=', ['get', 'district'], '好莱坞区'], ['!=', ['get', 'category'], '地标'], ['!=', ['get', 'category'], '公园'], ['!=', ['get', 'category'], '街道'], ['!=', ['get', 'category'], '城镇'], ['!', important]]), 12.5),
     station(false), station(true), metroBadges,
     plate('landmark-labels', placeFilter(['all', ['==', ['get', 'category'], '地标'], ['!', important]]), 11),
     farDistricts,

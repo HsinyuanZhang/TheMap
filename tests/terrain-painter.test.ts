@@ -163,7 +163,7 @@ test('relief and ground cover run on across the land border instead of changing 
 });
 
 test('the outer world is finite, illuminated land: dry in the north, mountains before Marseille, sea all round', () => {
-  for (const [x, y, district] of [[19, 40, 'ottoman'], [44, 15, 'foreign'], [90, 100, 'ottoman'], [106, -22, 'marseille'], [-18, 13, 'hollywood'], [190, -40, 'foreign'], [-110, -80, 'foreign'], [305, 100, 'foreign']] as const) {
+  for (const [x, y, district] of [[19, 40, 'ottoman'], [44, 15, 'marseille'], [90, 100, 'ottoman'], [106, -22, 'marseille'], [190, -40, 'foreign'], [-110, -80, 'foreign'], [305, 100, 'foreign']] as const) {
     const sample = world.sample(x, y);
     assert.equal(sample.district, district, `${x}, ${y}`); assert.equal(sample.surface, 'foreign');
     assert.ok(sample.elevation >= 1 && sample.elevation <= 2900);
@@ -250,4 +250,17 @@ test('byte-bounded LRU refreshes recency, evicts old entries, clears, and refuse
   assert.ok(cache.bytes <= 8);
   cache.clear(); assert.equal(cache.bytes, 0); assert.equal(cache.get('c'), undefined);
   assert.throws(() => new ByteLRU(-1), /Invalid/);
+});
+
+test('Hollywood has mountains in the west and, on level ground in the east, shops, a theme park and film studios', () => {
+  assert.equal(world.sample(-16.25, 8.62).surface, 'themepark');
+  assert.ok(Array.from({ length: 40 }, (_, i) => world.coastDistance(-17 + i * 0.05, 7.1 + i * 0.045)).some(d => d < 0.1) && world.sample(-15.6, 7.75).surface === 'themepark', 'the park reaches the south shore');
+  assert.equal(world.sample(-16.9, 15.2).surface, 'studio');
+  assert.ok(['highrise', 'midrise'].includes(world.sample(-12.6, 12.2).surface));
+  let west = 0, mountains = 0, crest = 0;
+  for (let x = -28; x < -21.5; x += 0.25) for (let y = 4; y < 19; y += 0.25) if (world.districtAt(x, y) === 'hollywood') {
+    west++; if (world.sample(x, y).surface === 'foreign') mountains++;
+    crest = Math.max(crest, world.worldHeightAt(x, y));
+  }
+  assert.ok(mountains / west > 0.9 && crest > 600, `${(mountains / west * 100).toFixed(0)}% open mountain country, up to ${crest.toFixed(0)} m`);
 });

@@ -10,6 +10,7 @@ import { airport, airportPosition } from '../data/phase4-config';
 import { pointInRing } from '../data/geometry';
 import { hasGroundFootprintAtBidTop, isNumericBuildingKey } from '../data/phase3-invariants';
 import { validatePhase4Data } from './phase4-validation';
+import { validateHollywood } from './hollywood-validation';
 import { precisionSliverArea, validateDistrictTopology } from './district-topology';
 import { validatePlaces } from './validate-places';
 import {
@@ -157,8 +158,8 @@ for (const name of names) {
         if (existingName) assert.equal(buildingName, existingName, `${name}: inconsistent name for landmark ${id}`);
         else buildingNames.set(id, buildingName as string);
       } else {
-        // The reserve is labelled twice, and a country may have islands besides its mainland.
-        if (!(name === 'labels' && id === 'reserve') && name !== 'land') assert.ok(!seenIds.has(id), `${name}: duplicate id ${id}`);
+        // The reserve is labelled twice, a country may have islands besides its mainland, and the film studios stand on several lots.
+        if (!(name === 'labels' && id === 'reserve') && name !== 'land' && feature.properties.kind !== 'studio') assert.ok(!seenIds.has(id), `${name}: duplicate id ${id}`);
         seenIds.add(id);
       }
     }
@@ -176,11 +177,13 @@ assert.ok(brotliBytes <= 2 * 1024 * 1024, 'Brotli data budget exceeds 2 MB');
 const landCollection = datasets.get('land')!;
 const districtCollection = datasets.get('districts')!;
 const parkCollection = datasets.get('parks')!;
-const roadCollection = datasets.get('roads')!;
+/** The city's own features. Hollywood, across the strait, is laid out by hand and has rules of its own in `hollywood-validation.ts`. */
+const inCity = <T extends { features: readonly Feature<Geometry | null, Properties>[] }>(data: T): T => ({ ...data, features: data.features.filter((item) => item.properties?.region !== 'hollywood') });
+const roadCollection = inCity(datasets.get('roads')!);
 const lineCollection = datasets.get('metro_lines')!;
 const stationCollection = datasets.get('metro_stations')!;
 const buildingCollection = datasets.get('buildings')!;
-const poiCollection = datasets.get('pois')!;
+const poiCollection = inCity(datasets.get('pois')!);
 const roadCellSize = 0.25;
 const roadSpatialIndex = new Map<string, Road[]>();
 const cellKey = (x: number, y: number) => `${x}:${y}`;
@@ -350,7 +353,7 @@ for (const feature of stationCollection.features) {
   assert.ok(feature.geometry?.type === 'Point');
   const generatedPosition = localPosition(feature.geometry.coordinates);
   assert.ok(Math.hypot(generatedPosition[0] - source.position[0], generatedPosition[1] - source.position[1]) < 0.001, `${id}: generated station must match its source position`);
-  const assignedDistrict = districtCollection.features.find((district) => district.properties?.name === source.district);
+  const assignedDistrict = [...districtCollection.features, ...landCollection.features].find((district) => district.properties?.name === source.district);
   assert.ok(assignedDistrict && booleanWithin(feature, assignedDistrict as Feature<Polygon, Properties>), `${id}: station must lie inside its assigned district`);
   const memberships = sourceTransitLines.filter((line) => line.stations.includes(id)).map((line) => line.id);
   assert.equal(String(feature.properties?.lines ?? ''), memberships.join(','), `${id}: line membership must match source`);
@@ -575,7 +578,7 @@ for (const feature of districtCollection.features) {
   }
 }
 assertAreaCoverage(districtArea, area(monaco));
-const expectedLabelIds = [...districtIds, 'ottoman', 'germany', 'reserve'];
+const expectedLabelIds = [...districtIds, 'ottoman', 'marseille', 'reserve'];
 const labelCollection = datasets.get('labels')!;
 assert.equal(labelCollection.features.length, 14, 'two reserve labels plus one label for each other district and for both neighbours on the land border are required');
 assertLabelCoverage(expectedLabelIds, labelCollection.features.map((item) => String(item.properties?.id)));
@@ -998,7 +1001,7 @@ for (const poi of poiCollection.features) {
   const onLandBoundary = monacoRing.slice(1).some((end, index) => distanceToSegment(position, monacoRing[index]!, end) <= 0.001);
   assert.ok(booleanWithin(poi, monaco) || onLandBoundary, 'places must lie inside or on the Monaco land boundary');
 }
-for (const station of stationCollection.features) assert.ok(booleanWithin(station, monaco), 'stations must lie inside Monaco land');
+for (const station of stationCollection.features) assert.ok(booleanWithin(station, monaco) || station.properties?.district === '好莱坞区', 'stations must lie inside Monaco land or in Hollywood');
 for (const block of blockCollection.features) assert.ok(booleanWithin(block, monaco), 'blocks must lie inside Monaco land');
 const plazas = blockCollection.features.filter((item) => item.properties?.kind === 'plaza');
 assert.equal(plazas.length, 7);
@@ -1091,13 +1094,14 @@ for (const building of buildings.filter((item) => ['grid', 'financial', 'reclama
   const maxEdge = coordinates.slice(1).reduce((max, point, index) => Math.max(max, Math.hypot(point[0] - coordinates[index]![0], point[1] - coordinates[index]![1])), 0);
   assert.ok(maxEdge <= 0.12, 'ordinary building footprint edge must not exceed 120 m');
 }
+validateHollywood(datasets as unknown as ReadonlyMap<string, FeatureCollection>);
 const contentIds = await validatePlaces({
   land: landCollection,
   districts: districtCollection,
   parks: parkCollection,
-  roads: roadCollection,
+  roads: datasets.get('roads')!,
   buildings: buildingCollection,
-  pois: poiCollection,
+  pois: datasets.get('pois')!,
 });
 assert.equal(stationIds.size, sourceStations.length, 'station ids are generated without Markdown content');
 assert.ok([...stationIds].every((id) => !contentIds.has(id)), 'metro stations must use their own panel data');

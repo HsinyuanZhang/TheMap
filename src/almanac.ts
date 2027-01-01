@@ -190,8 +190,9 @@ export class AlmanacModal {
       this.body.append(grid);
     };
 
-    appendGroup('摩纳哥十一个城区', districts);
-    if (neighbors.length) appendGroup('海峡对岸与周边地区', neighbors);
+    appendGroup('摩纳哥城区', [...districts, ...neighbors.filter((doc) => doc.metadata.type === '城区')]);
+    const abroad = neighbors.filter((doc) => doc.metadata.type !== '城区');
+    if (abroad.length) appendGroup('周边地区', abroad);
   }
 
   private renderPlaces(): void {

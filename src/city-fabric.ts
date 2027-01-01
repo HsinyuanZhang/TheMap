@@ -34,6 +34,8 @@ export function districtUse(district: string, density: number, pick: number, ind
     case 'harlem': case 'brooklyn': return industry > (district === 'brooklyn' ? 0.68 : 0.57) && pick < 0.88 ? 'works' : 'row';
     // Still filling up: works in one part, houses in another, and staked-out empty lots in between.
     case 'richmond': return industry > 0.63 ? (pick < 0.7 ? 'works' : 'vacant') : pick < (industry < 0.45 ? 0.75 : 0.25) ? 'vacant' : 'house';
+    // Shops and offices where it is dense, and round them streets of small houses with some apartment blocks.
+    case 'hollywood': return density > 0.5 ? (pick < 0.45 ? 'market' : pick < 0.86 ? 'office' : 'apartment') : pick < 0.05 ? 'square' : pick < 0.24 ? 'apartment' : pick < 0.62 ? 'house' : 'row';
     case 'reserve': return 'house';
     default: return 'row';
   }
@@ -149,6 +151,71 @@ export function stadiumAt(a: number, b: number, pixel: number): Mark[] {
   const pitch = box(a, b, -0.0525, -0.034, 0.0525, 0.034);
   add([134, 203, 118], pitch); add([255, 255, 255], Math.min(pitch, 0.0014 - pitch)); add([255, 255, 255], Math.min(pitch, 0.0008 - Math.abs(a)));
   add([255, 255, 255], 0.0008 - Math.abs(Math.hypot(a, b) - 0.00915));
+  return marks;
+}
+
+const hypot = Math.hypot;
+/** The ground colours of the theme park's quarters, one after the other round the middle. */
+const QUARTERS: readonly RGB[] = [[250, 219, 222], [252, 236, 200], [205, 236, 226], [224, 217, 245], [214, 236, 204], [250, 224, 204], [207, 228, 247]];
+const ROOFS: readonly RGB[] = [[240, 170, 176], [246, 205, 130], [134, 204, 190], [182, 168, 226], [160, 208, 142], [242, 178, 138], [142, 188, 232]];
+/** The theme park seen from above, in the manner of its own map: a round square in the middle, coloured quarters about it, a lagoon with an island and a railway all the way round. `a` and `b` are km from the middle; `rx` and `ry` half its size. */
+export function themeParkAt(a: number, b: number, rx: number, ry: number, random: (i: number, j: number, salt: number) => number, pixel: number): Mark[] {
+  const marks: Mark[] = [], small = Math.min(rx, ry);
+  const add = (color: RGB, inside: number, strength = 1): void => { const cover = clamp(inside / pixel + 0.5) * strength; if (cover > 0) marks.push({ color, cover }); };
+  const radius = hypot(a / rx, b / ry), turn = (Math.atan2(b / ry, a / rx) / (Math.PI * 2) + 1.04 + 0.035 * Math.sin(radius * 6.5 + 0.6)) % 1, edge = (1 - radius) * small;
+  add([190, 224, 172], edge);
+  if (edge < 0) {
+    // Between the oval and the sea: a paved waterfront with rows of trees.
+    marks.push({ color: [255, 250, 238], cover: 1 });
+    const size = 0.16, i = Math.floor(a / size), u = a - (i + 0.5) * size, j = Math.floor(b / 0.09), v = b - (j + 0.5) * 0.09;
+    if (random(i, j, 917) < 0.8) add([150, 208, 138], 0.014 - hypot(u, v));
+    return marks;
+  }
+  // Quarters, parted by avenues from the middle outwards.
+  const sector = turn * QUARTERS.length, index = Math.floor(sector) % QUARTERS.length, off = Math.min(sector - Math.floor(sector), Math.ceil(sector) - sector || 0) / QUARTERS.length * Math.PI * 2 * radius * small;
+  const quarter = Math.min((0.84 - radius) * small, (radius - 0.17) * small);
+  add(QUARTERS[index]!, quarter);
+  // Halls and rides: larger towards the outside, each quarter with roofs of its own colour.
+  const size = 0.115, i = Math.floor(a / size), j = Math.floor(b / size), cx = (i + 0.5) * size, cy = (j + 0.5) * size, cr = hypot(cx / rx, cy / ry), pick = random(i, j, 911);
+  if (cr > 0.24 && cr < 0.8 && pick < 0.66) {
+    const u = a - cx, v = b - cy, w = 0.02 + random(i, j, 912) * 0.027, h = 0.018 + random(i, j, 913) * 0.024;
+    const ring = pick < 0.13 ? 0.03 - hypot(u, v) : Math.min(w - Math.abs(u), h - Math.abs(v));
+    const inside = Math.min(ring, quarter - 0.01, off - 0.022);
+    add([255, 255, 255], inside); add(ROOFS[index]!, inside - 0.0035);
+    if (pick < 0.13) for (const r of [0.012]) add([255, 255, 255], Math.min(inside, 0.002 - Math.abs(hypot(u, v) - r)));
+  } else if (cr < 0.95 && random(i, j, 914) < 0.7) add([168, 212, 148], Math.min(0.012 + random(i, j, 915) * 0.014 - hypot(a - cx, b - cy), edge), 0.9);
+  // Avenues, the promenade round the quarters and the square in the middle.
+  add([255, 250, 238], Math.min(0.015 - off, quarter + 0.02));
+  add([255, 250, 238], 0.02 - Math.abs(radius - 0.55) * small);
+  add([255, 250, 238], (0.19 - radius) * small); add([196, 230, 178], (0.13 - radius) * small); add([255, 250, 238], (0.075 - radius) * small); add([118, 199, 236], (0.05 - radius) * small);
+  // The lagoon, with an island in it.
+  const lake = (1 - hypot((a + rx * 0.46) / (rx * 0.25), (b - ry * 0.28) / (ry * 0.24))) * ry * 0.24 + 0.03 * Math.sin(a * 23 + b * 9);
+  add([255, 250, 238], lake + 0.022); add([140, 203, 240], lake); add([178, 218, 158], lake - 0.15);
+  const pond = (1 - hypot((a - rx * 0.5) / (rx * 0.17), (b + ry * 0.36) / (ry * 0.13))) * ry * 0.13;
+  add([255, 250, 238], pond + 0.018); add([140, 203, 240], pond);
+  // A roller coaster: one looping line.
+  const loop = Math.abs(hypot((a - rx * 0.3) / 0.3, (b - ry * 0.52) / 0.15) - 1 + 0.16 * Math.sin(3 * Math.atan2(b - ry * 0.52, a - rx * 0.3))) * 0.15;
+  add([222, 104, 96], 0.005 - loop);
+  // The railway.
+  const track = Math.abs(radius - 0.91) * small;
+  add([255, 255, 255], 0.011 - track); add([150, 132, 120], 0.005 - track);
+  return marks;
+}
+/** A film lot seen from above: rows of sound stages with curved roofs, here and there an open-air street or a water tank. */
+export function studioAt(a: number, b: number, width: number, depth: number, lot: number, random: (i: number, j: number, salt: number) => number, pixel: number): Mark[] {
+  const marks: Mark[] = [], edge = Math.min(width / 2 - Math.abs(a), depth / 2 - Math.abs(b));
+  const add = (color: RGB, inside: number, strength = 1): void => { const cover = clamp(inside / pixel + 0.5) * strength; if (cover > 0) marks.push({ color, cover }); };
+  const w = 0.17, h = 0.125, i = Math.floor(a / w), j = Math.floor(b / h), u = a - i * w, v = b - j * h, pick = random(i + lot * 97, j, 921), plot = Math.min(edge - 0.02, u - 0.011, w - 0.011 - u, v - 0.011, h - 0.011 - v);
+  if (Math.min(width / 2 - Math.abs((i + 0.5) * w) - w / 2, depth / 2 - Math.abs((j + 0.5) * h) - h / 2) < -0.02) add([205, 229, 188], plot);
+  else if (pick < 0.68) {
+    add([176, 172, 196], plot); add([214, 210, 230], plot - Math.max(0.0015, pixel * 0.7));
+    // The crown of the curved roof, and the ribs across it.
+    add([232, 229, 243], Math.min(plot - 0.004, 0.02 - Math.abs(v - h / 2)));
+    const rib = Math.abs(u / 0.024 - Math.floor(u / 0.024) - 0.5) * 0.024;
+    add([196, 192, 215], Math.min(plot - 0.003, 0.0011 - rib), 0.8);
+  } else if (pick < 0.76) { add([240, 238, 232], plot); add([118, 199, 236], plot - 0.014); }
+  else if (pick < 0.92) marks.push(...fabricAt('terrace', { u, v, w, h, random: salt => random(i * 31 + salt, j + lot * 53, 922), pixel }).map(mark => ({ ...mark, cover: mark.cover * clamp((edge - 0.02) / pixel + 0.5) })));
+  else add([205, 229, 188], plot);
   return marks;
 }
 

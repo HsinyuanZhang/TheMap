@@ -1,4 +1,5 @@
-import { BLOCK_USES, fabricAt, stadiumAt, villaAt, type Mark } from './city-fabric';
+import { onSite, studioLots, themePark } from '../data/hollywood-sites';
+import { BLOCK_USES, fabricAt, stadiumAt, studioAt, themeParkAt, villaAt, type Mark } from './city-fabric';
 import { MAP_LIGHT } from './map-light';
 import { smooth } from './terrain-elevation';
 import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from './world-model';
@@ -13,6 +14,7 @@ export const SURFACE_COLORS: Record<Surface, readonly [number, number, number]> 
   sea: [160, 207, 244], wood: [186, 222, 168], farm: [224, 238, 202], meadow: [224, 238, 202], lowdensity: [238, 236, 228],
   lowrise: [235, 232, 225], midrise: [230, 227, 221], highrise: [224, 222, 218], town: [235, 231, 222],
   park: [196, 234, 178], military: [229, 226, 216], airport: [233, 232, 243], foreign: [243, 240, 231], lake: [160, 207, 244], pier: [235, 232, 225],
+  themepark: [214, 236, 204], studio: [236, 234, 241],
 };
 /** Field tones stay close to the farm colour: from a distance farmland is one mottled surface, not a quilt. */
 const FIELDS = [[227, 240, 205], [220, 236, 198], [230, 241, 209], [216, 233, 194], [229, 238, 204], [223, 239, 201], [219, 234, 197]];
@@ -113,7 +115,7 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
       color = blend(color, GROUND.shallows, Math.max(smooth(1 - coast / 0.9) * 0.8, 0.45 * (1 - coast / 5)));
       texture = (noise(x * 0.28, y * 0.28) - 0.5) * 2;
     } else {
-      const relief = world.reliefContext(x, y, sample.district, coast);
+      const relief = world.reliefContext(x, y, sample.district, coast, sample.surface);
       // The plain under the city is level: only ground with real relief pays for a slope.
       const level = relief.kind === 'city' && !world.hilly(x, y);
       const east = level ? 0 : world.reliefAt(x + step, y, relief), west = level ? 0 : world.reliefAt(x - step, y, relief);
@@ -162,7 +164,7 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         texture += (noise(x * 6, y * 6) - 0.5) * 2 * canopy;
       } else if (['lowdensity', 'lowrise', 'midrise', 'highrise', 'town'].includes(sample.surface)) {
         // One street grid per district, whatever the density does within it, so that no block is cut by a change of grid.
-        const suburb = sample.district === 'richmond' || sample.district === 'beverly' && sample.surface === 'lowdensity';
+        const suburb = sample.district === 'richmond' || ['beverly', 'hollywood'].includes(sample.district) && sample.surface === 'lowdensity';
         color = [...SURFACE_COLORS[sample.surface]];
         // A street grid per neighbourhood. Suburban blocks are larger and their lanes fainter.
         const cell = world.streetAt(x, y, sample.angle, sample.quarter), grain = suburb ? 1.55 : 1;
@@ -171,14 +173,14 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         let streets = 1 - (1 - stripeCoverage(cell.u, cell.w * grain, lane, footprint)) * (1 - stripeCoverage(cell.v, cell.h * grain, lane, footprint));
         streets = Math.max(streets, clamp((lane * 0.5 - sample.quarterEdge) / footprint + 0.5));
         let tone = (worldHash(Math.floor(cell.u / (cell.w * grain)), Math.floor(cell.v / (cell.h * grain)), Math.floor(sample.quarter * 10000)) - 0.5) * (suburb ? 3 : 6) * blocks;
-        if (sample.district === 'beverly' && suburb) {
+        if (suburb && sample.district !== 'richmond') {
           // On the hillside the lanes follow the contours instead: one every 24 m of climb. The grid survives only on level ground.
           const height = (east + west + up + down) / 4, climb = Math.hypot(east - west, up - down) / (step * 2), steep = smooth((climb - 25) / 50);
           streets = streets * (1 - steep) + stripeCoverage(height + 6 * noise(x * 2.1, y * 2.1), 24, 2.8, Math.max(0.02, climb * footprint)) * steep;
           tone *= 1 - steep;
           texture += (noise(x * 7, y * 7) - 0.5) * 2 * canopy + (noise(x * 1.3 + 5, y * 1.3) - 0.5) * 3;
         }
-        const hillside = sample.district === 'beverly' && suburb, w = cell.w * grain, h = cell.h * grain;
+        const hillside = suburb && sample.district !== 'richmond', w = cell.w * grain, h = cell.h * grain;
         const col = Math.floor(cell.u / w), row = Math.floor(cell.v / h), c = Math.cos(sample.angle), s = Math.sin(sample.angle), cu = (col + 0.5) * w, cv = (row + 0.5) * h;
         const plan = hillside ? undefined : sample.use ? { use: sample.use, seed: 0 } : sample.district === 'manhattan' ? undefined
           : world.urbanBlockAt(sample.district, sample.quarter, col, row, cu * c - cv * s, cu * s + cv * c);
@@ -196,6 +198,14 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         const clear = roofs * (hillside ? 1 : clamp((sample.quarterEdge - lane) / footprint + 0.5));
         for (const mark of marks) color = blend(color, mark.color, mark.cover * clear);
         color = blend(color, GROUND.street, streets * (suburb ? 0.75 : 0.95) * (0.45 + 0.55 * blocks));
+      } else if (sample.surface === 'themepark') {
+        const [a, b] = onSite(themePark, x, y);
+        for (const mark of themeParkAt(a, b, themePark.width / 2, themePark.depth / 2, worldHash, footprint)) color = blend(color, mark.color, mark.cover);
+      } else if (sample.surface === 'studio') {
+        for (const [index, lot] of studioLots.entries()) {
+          const [a, b] = onSite(lot, x, y);
+          if (Math.abs(a) <= lot.width / 2 && Math.abs(b) <= lot.depth / 2) for (const mark of studioAt(a, b, lot.width, lot.depth, index, worldHash, footprint)) color = blend(color, mark.color, mark.cover * (0.5 + 0.5 * blocks));
+        }
       } else if (sample.surface === 'airport') {
         const paved: Record<string, readonly number[]> = { runway: GROUND.runway, 'airport-apron': GROUND.apron, 'airport-taxiway': GROUND.taxiway, 'airport-pier': GROUND.terminal, 'airport-aircraft': GROUND.aircraft };
         if (paved[sample.part]) color = [...paved[sample.part]];

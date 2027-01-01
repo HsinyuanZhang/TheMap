@@ -389,6 +389,10 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-st-germain", name: "圣日尔曼", district: "圣日尔曼区", position: [8, 13] },
   { id: "station-market-north-road-west", name: "集市北路西", district: "圣日尔曼区", position: [7.9175, 14.1] },
   { id: "station-st-germain-north", name: "圣日尔曼北", district: "圣日尔曼区", position: [7.7975, 15.7] },
+  // Hollywood, across the strait.
+  { id: "station-film-studios", name: "影视工业区", district: "好莱坞区", position: [-18.72, 12.1] },
+  { id: "station-disneyland", name: "迪士尼乐园", district: "好莱坞区", position: [-16.75, 10.25] },
+  { id: "station-hollywood-commerce", name: "好莱坞商业区", district: "好莱坞区", position: [-12.7, 12.75] },
   { id: "station-west-shore-avenue", name: "西海滨大道", district: "圣日尔曼区", position: [2, 13.1] },
   { id: "station-west-bank-avenue", name: "西岸大道", district: "圣日尔曼区", position: [3.9, 13] },
   { id: "station-st-germain-west-avenue", name: "圣日尔曼西大道", district: "圣日尔曼区", position: [6.1, 13] },
@@ -501,10 +505,14 @@ export const transitLines: readonly TransitLineDefinition[] = [
   },
   {
     id: "U5", color: "#F57C00",
-    stations: ["station-west-shore-avenue", "station-west-bank-avenue", "station-st-germain-west-avenue", "station-st-germain",
+    stations: ["station-film-studios", "station-disneyland", "station-hollywood-commerce", "station-west-shore-avenue", "station-west-bank-avenue", "station-st-germain-west-avenue", "station-st-germain",
       "station-st-germain-east", "station-arcade-street", "station-grand-market", "station-market-east",
       "station-brooklyn-west-avenue", "station-harlem-west", "station-harlem", "station-airport"],
     routes: {
+      "station-film-studios>station-disneyland": chaikinOpen([[-18.72, 12.1], [-18.45, 11.1], [-17.7, 10.19], [-16.75, 10.25]], 4),
+      "station-disneyland>station-hollywood-commerce": chaikinOpen([[-16.75, 10.25], [-15.6, 10.32], [-14.5, 11], [-13.6, 12.3], [-12.7, 12.75]], 4),
+      // Under the strait, a little to the north of the road tunnel.
+      "station-hollywood-commerce>station-west-shore-avenue": chaikinOpen([[-12.7, 12.75], [-11.6, 13.3], [-9, 13.55], [-4, 13.6], [0.2, 13.27], [2, 13.1]], 4),
       "station-harlem>station-airport": [[22, 13], [22.9, 12.6], [23.442382, 11.907757]],
     },
   },

@@ -32,12 +32,16 @@ const RANGES: { line: XY[]; width: number; rise: number }[] = [
   { line: [[152, -98], [178, -92], [188, -104], [202, -126], [222, -146]], width: 8, rise: 0.42 },
   { line: [[-58, 44], [-92, 32], [-116, -2], [-136, -52], [-142, -104], [-130, -164], [-122, -204]], width: 14, rise: 1.5 },
   { line: [[286, 112], [297, 92]], width: 6, rise: 0.35 },
+  // The mountains that fill the western half of Hollywood.
+  { line: [[-38, 30], [-28, 17.5], [-24.2, 12], [-25.5, 3], [-36, -10]], width: 5, rise: 1.5 },
 ];
 /** Where borders meet, and where they reach the sea (`sea` is a point well offshore beyond it). */
-const NODE = { region: [102, 56], ottoman: [184, 70], genoa: [205, 74], north: [153, 104], far: [176, 146], serbia: [232, 27] } satisfies Record<string, XY>;
+const NODE = { marseille: [68, 47], region: [102, 56], ottoman: [184, 70], genoa: [205, 74], north: [153, 104], far: [176, 146], serbia: [232, 27] } satisfies Record<string, XY>;
 interface Course { from?: XY; to?: XY; fromSea?: XY; toSea?: XY; via?: XY[]; /** How far it may stray from the sketch, in km. */ width?: number; /** Drawn with a ruler, as across a desert. */ straight?: true; }
 const BORDERS: Record<string, Course[]> = {
-  ottomanGerman: [{ from: NORTH_EAST, to: NODE.region, via: [[46, 40], [64, 46], [82, 52]] }, { from: NODE.region, to: NODE.ottoman, via: [[128, 64], [156, 66]] }],
+  // Marseille reaches over the mountains to Monaco, so that Germany proper touches Monaco nowhere.
+  ottomanMarseille: [{ from: NORTH_EAST, to: NODE.marseille, via: [[46, 40]] }],
+  ottomanGerman: [{ from: NODE.marseille, to: NODE.region, via: [[82, 52]] }, { from: NODE.region, to: NODE.ottoman, via: [[128, 64], [156, 66]] }],
   ethiopiaGerman: [{ from: NODE.ottoman, to: NODE.genoa, via: [[195, 73]] }],
   ethiopiaGenoa: [{ from: NODE.genoa, toSea: [271, 89], via: [[225, 80], [248, 82]] }],
   nigeriaOttoman: [{ fromSea: [38, 212], to: NODE.north, via: [[74, 196], [98, 174], [118, 146], [136, 118]] }],
@@ -45,7 +49,7 @@ const BORDERS: Record<string, Course[]> = {
   congoEthiopia: [{ fromSea: [290, 186], to: [212, 168], straight: true }, { from: [212, 168], to: NODE.far, via: [[195, 158]] }],
   nigeriaEthiopia: [{ from: NODE.far, to: [164, 128], straight: true }, { from: [164, 128], to: NODE.north, via: [[157, 116]] }],
   nigeriaCongo: [{ fromSea: [160, 262], to: [160, 184], straight: true }, { from: [160, 184], to: NODE.far, via: [[166, 164]] }],
-  marseilleGerman: [{ fromSea: [90, -34], to: [95, -9], width: 5 }, { from: [95, -9], to: [108, 1], width: 5 }, { from: [108, 1], to: [121, -11], width: 5 }, { from: [121, -11], toSea: [123, -62], via: [[123, -30], [124, -48]], width: 5 }],
+  marseilleGerman: [{ from: NODE.marseille, to: [95, 1], via: [[72, 32], [78, 14]], width: 8 }, { from: [95, 1], to: [108, 2], width: 5 }, { from: [108, 2], to: [121, -11], width: 5 }, { from: [121, -11], toSea: [123, -62], via: [[123, -30], [124, -48]], width: 5 }],
   genoaGerman: [{ from: NODE.genoa, to: NODE.serbia, via: [[203, 58], [216, 40]] }],
   genoaSerbia: [{ from: NODE.serbia, toSea: [305, 38], via: [[250, 30], [268, 32]] }],
   serbiaGerman: [{ from: NODE.serbia, toSea: [318, -24], via: [[234, 8], [250, -10], [270, -20]] }],

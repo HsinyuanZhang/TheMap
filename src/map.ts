@@ -230,8 +230,17 @@ export class MapController {
     });
   }
 
+  /** What the home view shows: both sides of the strait where the window is wide enough, and the city alone where Hollywood would make it too small to read. */
+  private homeBounds(): ReturnType<typeof overviewBounds> {
+    const city = overviewBounds(this.datasets.districts), across = this.datasets.land.features.filter((item) => item.properties.kind === 'hollywood');
+    if (!city || !across.length) return city;
+    const both = overviewBounds({ ...this.datasets.districts, features: [...this.datasets.districts.features, ...across] });
+    const zoom = (bounds: typeof city): number => this.map.cameraForBounds(bounds, { padding: this.getCameraPadding() })?.zoom ?? 0;
+    return both && zoom(city) - zoom(both) < 0.4 ? both : city;
+  }
+
   private fitInitialBounds(): boolean {
-    const bounds = overviewBounds(this.datasets.districts);
+    const bounds = this.homeBounds();
     if (!bounds) {
       this.isOverview = true;
       return false;
@@ -298,16 +307,16 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'overview-place-labels', 'landmark-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit',
+      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit',
       'transfer-stations', 'normal-stations',
-      'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'district-fill', 'land-fill',
+      'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'tunnels', 'district-fill', 'land-fill',
     ];
     const findClickable = (point: MapMouseEvent['point']): { kind: MapSelection['kind']; id: string } | undefined => {
       const layers = clickableLayers.filter((id) => this.map.getLayer(id));
       if (layers.length === 0) return undefined;
       const rendered = this.map.queryRenderedFeatures(point, { layers });
       // Stations and roads are drawn thin, so a click just beside one still counts.
-      const thin = layers.filter((id) => id.includes('station') || id === 'arterials' || id === 'highways');
+      const thin = layers.filter((id) => id.includes('station') || id === 'arterials' || id === 'highways' || id === 'tunnels');
       const around = this.map.queryRenderedFeatures([[point.x - 3, point.y - 3], [point.x + 3, point.y + 3]], { layers: thin });
       for (const layerId of layers) {
         const feature = (thin.includes(layerId) ? around : rendered).find((candidate) => {
@@ -417,7 +426,7 @@ export class MapController {
       this.map.setPaintProperty('painted-terrain', 'raster-brightness-min', isTransit ? 0.2 : isBuildings ? 0.08 : isDistricts ? 0.12 : 0);
     }
     if (this.map.getLayer('district-lens-fill')) {
-      this.map.setPaintProperty('district-lens-fill', 'fill-opacity', isDistricts ? 0.46 : 0);
+      for (const id of ['district-lens-fill', 'hollywood-lens-fill']) this.map.setPaintProperty(id, 'fill-opacity', isDistricts ? 0.46 : 0);
     }
     if (this.map.getLayer('district-boundaries')) {
       this.map.setPaintProperty('district-boundaries', 'line-width', isDistricts ? 2 : 0.9);
@@ -555,7 +564,7 @@ export class MapController {
   }
 
   resetOverview(): void {
-    const bounds = overviewBounds(this.datasets.districts);
+    const bounds = this.homeBounds();
     if (!bounds) return;
     this.applyingLayout = true;
     try {
