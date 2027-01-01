@@ -110,7 +110,7 @@ test('flat geometry uses polygon metadata instead of unsupported polygon within 
 
 test('neighbor annotations stay near the country and sea names use a valid italic font family', () => {
   const labels = displayLabels(data.labels);
-  for (const [id, x, y] of [['ottoman', 18, 36], ['east-region', 56, 21]] as const) {
+  for (const [id, x, y] of [['ottoman', 18, 36], ['germany', 47, 20]] as const) {
     const f = labels.features.find(f => f.properties.id === id)!; assert.ok(f.geometry.type === 'Point');
     const p = toKm(f.geometry.coordinates); assert.ok(Math.hypot(p[0] - x, p[1] - y) < 1e-8);
     assert.notDeepEqual(f.geometry, data.labels.features.find(f => f.properties.id === id)!.geometry);

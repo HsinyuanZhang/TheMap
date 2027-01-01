@@ -24,7 +24,7 @@ test('tiles are painted at screen density, one worker per spare core, without ch
   for (const key of ['west', 'east', 'north', 'south'] as const) assert.equal(retina[key], normal[key]);
   assert.notEqual(normal.east - normal.west, normal.north - normal.south);
   assert.throws(() => tileView(12, 342, 1547, 0), /Invalid/);
-  assert.throws(() => tileView(4, 0, 0), /Invalid/);
+  assert.throws(() => tileView(3, 0, 0), /Invalid/);
   assert.throws(() => tileView(12, -1, 0), /Invalid/);
   const crop = { ...normal, width: 32, height: 32, east: normal.west + 0.5, south: normal.north - 0.5, pixelRatio: 2 };
   assert.deepEqual(paintPixels(world, crop).data, paintPixels(world, crop).data);
@@ -158,24 +158,26 @@ test('relief and ground cover run on across the land border instead of changing 
   assert.ok(woodEdges <= compared * 0.15, 'woods do not stop at the border');
   assert.ok(colour < 45, `ground colour jumps by ${colour} levels somewhere on the border`);
   assert.equal(world.aridityAt(20, 20), 0);
-  assert.ok(world.aridityAt(60, 90) > 0.9, 'the far north-east interior is dry');
-  assert.ok(world.aridityAt(146, 57) === 0 && world.aridityAt(-60, 34) < 0.1, 'the eastern island and the western continent are green');
+  assert.ok(world.aridityAt(120, 160) > 0.9, 'the far north-east interior is dry');
+  assert.ok(world.aridityAt(300, 100) === 0 && world.aridityAt(-90, 45) === 0, 'the eastern island and the western continent are green');
 });
 
 test('the outer world is finite, illuminated land: dry in the north, mountains before Marseille, sea all round', () => {
-  for (const [x, y, district, max] of [[19, 40, 'ottoman', 600], [44, 15, 'east-region', 370], [44, 40, 'ottoman', 600], [53, 0, 'marseille', 370], [-18, 13, 'hollywood', 370], [100, -20, 'foreign', 370], [-70, -40, 'foreign', 370], [146, 56, 'foreign', 370]] as const) {
+  for (const [x, y, district] of [[19, 40, 'ottoman'], [44, 15, 'foreign'], [90, 100, 'ottoman'], [106, -22, 'marseille'], [-18, 13, 'hollywood'], [190, -40, 'foreign'], [-110, -80, 'foreign'], [305, 100, 'foreign']] as const) {
     const sample = world.sample(x, y);
-    assert.equal(sample.district, district); assert.equal(sample.surface, 'foreign');
-    assert.ok(sample.elevation >= 40 && sample.elevation <= max);
+    assert.equal(sample.district, district, `${x}, ${y}`); assert.equal(sample.surface, 'foreign');
+    assert.ok(sample.elevation >= 1 && sample.elevation <= 2900);
   }
-  for (const [x, y] of [[-5, 9], [220, 15], [60, 200], [-150, 0], [132.5, 60], [51.5, -6]] as const) assert.equal(world.sample(x, y).surface, 'sea', `${x}, ${y}`);
-  assert.equal(world.sample(60, -20).surface, 'sea');
-  const north = paintPixels(world, { west: 60, east: 70, south: 100, north: 107, width: 64, height: 48 });
-  const east = paintPixels(world, { west: 53, east: 61, south: 18, north: 26, width: 64, height: 48 });
+  for (const [x, y] of [[-5, 9], [60, -60], [20, 220], [-230, 0], [340, 200], [-20, 150]] as const) {
+    assert.equal(world.sample(x, y).surface, 'sea', `${x}, ${y}`);
+    assert.ok(world.worldHeightAt(x, y) < 0, 'at sea the relief grid tells the distance from the coast');
+  }
+  const north = paintPixels(world, { west: 100, east: 110, south: 140, north: 147, width: 64, height: 48 });
+  const east = paintPixels(world, { west: 86, east: 94, south: 14, north: 22, width: 64, height: 48 });
   const channel = (p: Pixels, c: number): number => p.data.reduce((sum, v, i) => sum + (i % 4 === c ? v : 0), 0) / (p.width * p.height);
   assert.ok(channel(north, 0) > channel(north, 2) + 25, 'arid land is warm');
-  const crest = Math.max(...Array.from({ length: 30 }, (_, i) => world.shadingElevationAt(44, 4 + i, 'east-region')));
-  assert.ok(crest > 500 && world.rangeAt(37.2, 15) === 0, `mountains stand between Monaco and Marseille, clear of the border: ${crest.toFixed(0)} m`);
+  const crest = Math.max(...Array.from({ length: 30 }, (_, i) => Math.max(...Array.from({ length: 30 }, (_, k) => world.shadingElevationAt(50 + k, 4 + i, 'foreign')))));
+  assert.ok(crest > 900 && world.shadingElevationAt(37.2, 15, 'foreign') < 200, `mountains stand between Monaco and Marseille, clear of the border: ${crest.toFixed(0)} m`);
   assert.ok(channel(east, 1) > channel(east, 2) && channel(east, 1) > channel(east, 0), 'the hills beyond the mountains stay green');
   assert.ok(new Set(north.data).size > 40, 'mountain relief is visible');
 });

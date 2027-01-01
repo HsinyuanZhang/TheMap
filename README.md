@@ -45,7 +45,7 @@ npm run build
 - 海岸线、陆地边界、城市与保留地的界线都来自 `data/source.ts`，画成不规则的自然线形。曼哈顿区的岸线保持原样。
 - 城区的建筑密度在商业核心、地标和地铁站附近最高，向保留地的界线变疏。建成区的边缘不与界线重合，最多后退两公里左右。
 - 地形和地表在陆地边界两侧是连续的，边界只是画在上面的一条线。
-- 摩纳哥以外的世界在 `data/world.ts`：按作者手绘示意图描出两块大陆、国界、马赛、好莱坞区和马扎尔岛，单位同为公里。这些地方只有轮廓，没有内部细节。干旱的北方和摩纳哥与马赛之间的山由 `src/world-model.ts` 的 `aridityAt`、`rangeAt` 决定，国名的位置在 `src/map-overlays.ts` 的 `WORLD_NAMES`。
+- 摩纳哥以外的世界按作者手绘示意图布局，单位同为公里。`scripts/survey-world.ts` 里写着两块大陆的轮廓、山脉走向和国界的交点；运行 `npm run survey:world`（约十秒）会用水流侵蚀模拟算出海岸、山脉、河流和湖泊，并让国界沿山脊与河流走，结果存入 `data/world-survey.json`。改动布局后要重新运行并提交这个文件。`data/world.ts` 再把它拼成各国，接到摩纳哥的海岸和边界上。摩纳哥、好莱坞区和马赛按实际大小画，其余按示意图放大一倍。干旱的北方由 `src/world-model.ts` 的 `aridityAt` 决定，国名位置在 `src/map-overlays.ts` 的 `WORLD_NAMES`，各国颜色在 `src/map-style.ts` 的 `COUNTRY_COLORS`。
 - 两条未命名的河流定义在 `data/source.ts` 的 `rivers` 中，随 `terrain` 数据输出，由样式里的 `rivers` 图层绘制。
 - 中央公园是中央区里一条纵向的长公园，南端到海岸，范围由 `data/source.ts` 的 `centralPark` 给出；园内的湖定义在 `data/generate.ts` 的 `parkLakes` 中。
 - 街区的用途和楼房轮廓在 `src/city-fabric.ts`：曼哈顿区和中央区以写字楼为主、夹一些高层公寓；上城区和圣日尔曼区是围合式老住宅与花园广场；比弗利区的山坡上是带泳池的别墅；哈林区和布鲁克林区是密集民居，夹着成片的工业街区；Richmond 是低密度住宅、少量工业和待开发的空地。约 13 级以上才显出轮廓，再远只剩底色。地名下的一行说明来自 `data/source.ts` 里城区的 `note`。

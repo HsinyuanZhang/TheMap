@@ -30,7 +30,7 @@ import {
   threeDimensionalView,
   type CenterBounds,
 } from './map-camera';
-import { buildingColorExpression, createMapStyle, createPointAnnotations } from './map-style';
+import { buildingColorExpression, createMapStyle, drawnTerrain, createPointAnnotations } from './map-style';
 import { applyMapRenderState, mapRenderState } from './map-render-state';
 import { layerIds, type LayerGroup } from './map-layer-groups';
 import { createRegionalBlockPattern } from './block-patterns';
@@ -77,8 +77,8 @@ const toGeographic = (x: number, y: number): [number, number] => [
   40 + y / latitudeScale,
 ];
 // The middle of the view may lie anywhere between the two continents' outer coasts.
-const centerSouthwest = toGeographic(-100, -109);
-const centerNortheast = toGeographic(157, 125);
+const centerSouthwest = toGeographic(-195, -240);
+const centerNortheast = toGeographic(330, 258);
 const centerBounds: CenterBounds = {
   west: centerSouthwest[0],
   south: centerSouthwest[1],
@@ -362,7 +362,7 @@ export class MapController {
     const shouldRefitOverview = shouldFitOverviewForDataset(name, this.isOverview);
     this.datasets[name] = data;
     const source = this.map.getSource(name) as GeoJSONSource | undefined;
-    source?.setData(name === 'labels' ? displayLabels(data) : name === 'blocks' || name === 'buildings' ? tagManhattanGeometry(data, this.datasets.districts) : data);
+    source?.setData(name === 'terrain' ? drawnTerrain(data) : name === 'labels' ? displayLabels(data) : name === 'blocks' || name === 'buildings' ? tagManhattanGeometry(data, this.datasets.districts) : data);
     if (name === 'roads' || name === 'metro_lines') for (const [id, derived] of Object.entries(overlaySources(this.datasets))) {
       if (derived.type === 'geojson') (this.map.getSource(id) as GeoJSONSource | undefined)?.setData(derived.data);
     }

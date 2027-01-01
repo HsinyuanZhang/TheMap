@@ -102,7 +102,7 @@ test('3D camera uses the low-zoom tower preset and preserves close-view bearing'
   assert.deepEqual(threeDimensionalView(15, [-149.8, 40.2], 24), {
     preset: false, center: [-149.8, 40.2], zoom: 15, pitch: 55, bearing: 24,
   });
-  assert.deepEqual(mapCameraLimits, { minZoom: 5.8, maxZoom: 15.5, maxPitch: 75, defaultPitch: 55 });
+  assert.deepEqual(mapCameraLimits, { minZoom: 4.8, maxZoom: 15.5, maxPitch: 75, defaultPitch: 55 });
 });
 
 test('district data refits only while the camera remains in the initial overview', () => {

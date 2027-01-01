@@ -51,7 +51,7 @@ test('U1 joins Broadway directly while U2 follows the east-edge reclamation road
 
 test('the kilometer source keeps district coverage, named arterial count, and highway connections compact', () => {
   assert.equal(districts.length, 11);
-  assert.equal(land.filter((feature) => feature.kind !== 'monaco').length, 13);
+  assert.equal(land.filter((feature) => feature.kind !== 'monaco').length, 12);
   assert.equal(new Set(points.map((point) => point.id)).size, points.length);
   assert.deepEqual(roads.filter((road) => road.roadClass === 'arterial').map((road) => road.id), [
     'fifth-avenue', 'broadway', 'queens-road', 'wall-street', 'promenade',

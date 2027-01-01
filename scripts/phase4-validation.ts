@@ -56,7 +56,8 @@ export function validatePhase4Data(data: ReadonlyMap<string, Dataset>): void {
   }));
   const arterials = roads.filter(r => r.roadClass === 'arterial');
   assert.ok(arterials.length >= 18 && arterials.length <= 48, `arterial count ${arterials.length} must be 18–48`);
-  const boundaries = get('boundaries').features.filter(f => f.properties?.kind !== 'north-border');
+  // Two desert borders are drawn with a ruler on purpose.
+  const boundaries = get('boundaries').features.filter(f => f.properties?.kind !== 'north-border' && !['country-nigeriaCongo', 'country-congoEthiopia'].includes(String(f.properties?.id)));
   for (const f of boundaries) {
     const path = (f.geometry as LineString).coordinates.map(local);
     let run = 0, direction: XY | undefined;

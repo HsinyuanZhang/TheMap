@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build:map": "vite build --config vite.map.config.ts",
+    "survey:world": "tsx scripts/survey-world.ts",
     "build:data": "tsx data/build.ts",
     "validate": "tsx scripts/validate.ts",
     "check": "tsx scripts/checked.ts",

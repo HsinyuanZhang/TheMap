@@ -36,17 +36,16 @@ const districtAnchors: Record<string, { far: readonly [number, number]; near: re
   richmond: { far: [27.2, 23.4], near: [26.8, 22.7] },
   'fleet-port': { far: [7, 29.1], near: [6.2, 29.1] },
 };
-const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], 'east-region': [56, 21] };
+const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], germany: [47, 20] };
 
-interface NamedPoint { name: string; at: readonly [number, number]; kind: 'country' | 'home' | 'part' | 'city' | 'sea'; near?: boolean; }
+interface NamedPoint { name: string; at: readonly [number, number]; kind: 'country' | 'home' | 'part' | 'city' | 'sea' | 'continent' | 'tall'; near?: boolean; }
 /** The names of the world map, in km. Those marked `near` also show from close up; the others have a label of their own there. */
 const WORLD_NAMES: readonly NamedPoint[] = [
-  { name: '摩纳哥', at: [17, 11], kind: 'home' }, { name: '好莱坞区', at: [-19, 12.6], kind: 'part', near: true },
-  { name: '奥斯曼', at: [40, 62], kind: 'country' }, { name: '埃塞俄比亚', at: [105, 70], kind: 'country', near: true },
-  { name: '尼日利亚', at: [60, 102], kind: 'country', near: true }, { name: '刚果', at: [102, 106], kind: 'country', near: true }, { name: '东邻自治区', at: [55, 27], kind: 'country' }, { name: '德意志', at: [104, -18], kind: 'country', near: true },
-  { name: '塞尔维亚', at: [115, 35], kind: 'country', near: true }, { name: '热那亚', at: [127, 12], kind: 'country', near: true }, { name: '比利时', at: [87, -54], kind: 'country', near: true },
-  { name: '马扎尔岛', at: [142, 42.5], kind: 'country', near: true }, { name: '马赛', at: [52.4, -0.6], kind: 'city', near: true },
-  { name: '太平洋', at: [12, -52], kind: 'sea' },
+  { name: '摩纳哥', at: [17, 15], kind: 'home' }, { name: '好莱坞区', at: [-22, 11.5], kind: 'part', near: true },
+  { name: '奥斯曼', at: [72, 104], kind: 'country' }, { name: '尼日利亚', at: [127, 196], kind: 'country', near: true }, { name: '刚果', at: [202, 204], kind: 'country', near: true }, { name: '埃塞俄比亚', at: [216, 118], kind: 'country', near: true },
+  { name: '德意志', at: [186, -14], kind: 'country' }, { name: '热那亚', at: [236, 58], kind: 'country', near: true }, { name: '塞尔维亚', at: [258, 8], kind: 'country', near: true },
+  { name: '比利时', at: [170, -126], kind: 'country', near: true }, { name: '马扎尔岛', at: [296, 130], kind: 'country', near: true }, { name: '马赛', at: [110, -19], kind: 'city', near: true },
+  { name: '欧罗巴', at: [212, -76], kind: 'continent' }, { name: '斯堪的纳维亚', at: [-106, -98], kind: 'tall' }, { name: '太平洋', at: [48, -128], kind: 'sea' },
 ];
 const SEA_NAMES: readonly NamedPoint[] = [{ name: '太平洋', at: [19, -4.5], kind: 'sea' }, { name: '海峡', at: [-5.4, 9], kind: 'sea' }];
 function namedPoints(names: readonly NamedPoint[]): Dataset {
@@ -206,11 +205,18 @@ const districtText = expr(['step', ['zoom'], ['get', 'name'], 10.2,
 function worldLabels(id: string, filter: ExpressionSpecification, range: { minzoom?: number; maxzoom: number }): LayerSpecification {
   const byKind = (home: unknown, part: unknown, city: unknown, sea: unknown, country: unknown): ExpressionSpecification => expr(['match', ['get', 'kind'], 'home', home, 'part', part, 'city', city, 'sea', sea, country]);
   return { id, type: 'symbol', source: 'world-labels', ...range, filter,
-    layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-letter-spacing': byKind(0.06, 0.02, 0.04, 0.4, 0.14),
-      'text-size': ['interpolate', ['linear'], ['zoom'], 6, byKind(13, 10.5, 11, 14, 11.5), 8.2, byKind(20, 15, 15, 20, 17), 12, byKind(26, 24, 20, 24, 24)],
-      'text-rotate': byKind(0, 0, 0, -10, 0), 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.5, 'text-allow-overlap': false, 'text-padding': 1,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-letter-spacing': byKind(0.04, 0.02, 0.02, 0.5, 0.12),
+      'text-size': ['interpolate', ['linear'], ['zoom'], 5, byKind(11, 9, 9, 12, 10), 6.4, byKind(15, 11, 12, 19, 14), 8.2, byKind(22, 16, 17, 26, 21), 12, byKind(26, 24, 22, 28, 28)],
+      'text-rotate': byKind(0, 0, 0, -12, 0), 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.5, 'text-allow-overlap': false, 'text-padding': 1,
       'symbol-sort-key': byKind(0, 1, 2, 4, 3) },
-    paint: { 'text-color': byKind('#8a3b2a', '#8a3b2a', '#4a4550', '#4f8fc4', '#6b6570'), 'text-halo-color': byKind('#ffffff', '#ffffff', '#ffffff', '#c4e2f8', '#ffffff'), 'text-halo-width': 1.6, 'text-halo-blur': 0.4 } };
+    paint: { 'text-color': byKind('#8a2f1c', '#8a2f1c', '#3f3a47', '#3f7db4', '#4d4659'), 'text-halo-color': byKind('#ffffff', '#ffffff', '#ffffff', '#8cc3ef', '#ffffff'), 'text-halo-width': ['interpolate', ['linear'], ['zoom'], 5, 1.1, 8, 1.7], 'text-halo-blur': 0.5 } };
+}
+/** The continents' names lie spread out under everything else, as on a wall map; the western one runs down its tall, narrow continent. */
+function continentLabels(kind: 'continent' | 'tall'): LayerSpecification {
+  return { id: `${kind}-labels`, type: 'symbol', source: 'world-labels', maxzoom: MAP_ZOOM.region, filter: ['==', ['get', 'kind'], kind],
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-writing-mode': kind === 'tall' ? ['vertical'] : ['horizontal'], 'text-letter-spacing': kind === 'tall' ? 0.4 : 0.9,
+      'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 6.4, 24, 8.2, 46], 'text-padding': 0, 'text-allow-overlap': true, 'text-ignore-placement': true },
+    paint: { 'text-color': '#5b6f52', 'text-opacity': 0.62, 'text-halo-color': '#eef5e2', 'text-halo-width': 1.2, 'text-halo-blur': 1 } };
 }
 
 export function labelLayers(): LayerSpecification[] {
@@ -236,7 +242,8 @@ export function labelLayers(): LayerSpecification[] {
   if (metroBadges.type === 'symbol') { metroBadges.layout = { ...metroBadges.layout, 'text-offset': ['match', ['get', 'id'], 'U1', ['literal', [-1.7, 1.8]], 'U2', ['literal', [1.7, 1.8]], ['literal', [0, 1.8]]] }; metroBadges.paint = { ...metroBadges.paint, 'text-opacity': metroOpacity, 'icon-opacity': metroOpacity }; }
   return [
     worldLabels('outer-labels', expr(['==', ['get', 'near'], 1]), { minzoom: MAP_ZOOM.region, maxzoom: 13.2 }),
-    worldLabels('world-labels', expr(['!=', ['get', 'name'], '']), { maxzoom: MAP_ZOOM.region }),
+    continentLabels('continent'), continentLabels('tall'),
+    worldLabels('world-labels', expr(['!', ['in', ['get', 'kind'], ['literal', ['continent', 'tall']]]]), { maxzoom: MAP_ZOOM.region }),
     district('reserve-east-label', expr(east), true), district('neighbor-labels', expr(['==', ['get', 'kind'], 'neighbor']), false, true),
     { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: MAP_ZOOM.region, maxzoom: 13.2, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 18, 'text-letter-spacing': 0.36, 'text-rotate': -10 }, paint: { 'text-color': '#4f8fc4', 'text-opacity': 0.85, 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.2 } },
     { id: 'road-labels', type: 'symbol', source: 'roads', minzoom: 12.2, filter: ['all', ['==', ['get', 'class'], 'arterial'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 10 }, paint: { 'text-color': '#6e6e73', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },

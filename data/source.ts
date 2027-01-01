@@ -13,6 +13,8 @@ import {
 } from "./geometry";
 import { buildWorld, type WorldLand } from "./world";
 
+export { beverlyHills } from "./beverly-hills";
+
 export type XY = readonly [number, number];
 export type Ring = readonly XY[];
 
@@ -30,6 +32,7 @@ export interface LandDefinition {
   id?: string;
   name?: string;
   ring: Ring;
+  islands?: readonly Ring[];
 }
 
 export interface PointDefinition {
@@ -73,6 +76,8 @@ export interface BoundaryDefinition {
   id: string;
   kind: "coastline" | "north-border" | "reserve-city" | "country-border";
   coordinates: Ring;
+  /** The countries to the left and right of a country border. */
+  sides?: readonly [string, string];
 }
 
 /** Where the coast meets the northern and the eastern land border, and where those two borders meet. */
@@ -275,7 +280,7 @@ const monacoRing = closeRing(stitchPaths(
   reversePath(coastline),
 ));
 /** Everything beyond the territory: neighbours, far countries and the two cities still to be drawn. */
-const world = buildWorld({ northWest: borderNorthWest, northEast: borderNorthEast, southEast: borderSouthEast, northernBorder, easternBorder });
+export const world = /* @__PURE__ */ buildWorld({ northWest: borderNorthWest, northEast: borderNorthEast, southEast: borderSouthEast, northernBorder, easternBorder, monaco: monacoRing });
 
 export const land: readonly LandDefinition[] = [
   { kind: "monaco", ring: monacoRing },
@@ -572,7 +577,7 @@ export const generatedBoundaries: readonly BoundaryDefinition[] = [
   { id: "reserve-city-brooklyn", kind: "reserve-city", coordinates: brooklynReserve },
   { id: "reserve-city-richmond", kind: "reserve-city", coordinates: richmondReserve },
   { id: "reserve-city-east", kind: "reserve-city", coordinates: reserveEastBoundary },
-  ...world.borders.map((line) => ({ ...line, kind: "country-border" as const })),
+  ...world.borders.map(({ id, coordinates, left, right }) => ({ id, coordinates, sides: [left, right] as const, kind: "country-border" as const })),
 ];
 
 export const districtLabelPositions: Readonly<Record<string, readonly XY[]>> = {
@@ -616,13 +621,6 @@ export const reserveTownCenters: readonly { id: string; position: XY }[] = [
   { id: "reserve-town-04", position: [31.6, 11.3] },
 ];
 
-export const beverlyHills = [
-  { center: [16.5, 5.9] as XY, peak: 290, sigmaX: 2.3, sigmaY: 2.15 },
-  { center: [19.1, 6.5] as XY, peak: 300, sigmaX: 2.4, sigmaY: 2.15 },
-  { center: [21.7, 5.8] as XY, peak: 285, sigmaX: 2.3, sigmaY: 2.15 },
-  { center: [24.3, 6.4] as XY, peak: 270, sigmaX: 2.25, sigmaY: 2.15 },
-  { center: [26.7, 5.7] as XY, peak: 245, sigmaX: 2.1, sigmaY: 2.05 },
-] as const;
 
 
 export const internalBoundaries = [

@@ -1,14 +1,14 @@
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec';
-import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
-import type { MapDatasets } from './dataset-loader';
+import type { FilterSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { Dataset, MapDatasets } from './dataset-loader';
 import { BLOCK_USES } from './city-fabric';
 import { BLANK_IMAGE } from './paint-messages';
 import { MAP_ZOOM } from './map-lod';
 import { overlaySources, displayLabels, tagManhattanGeometry, roadLayers, metroLayers, labelLayers, OVERVIEW_PLACES, placeKind } from './map-overlays';
 import { MAP_LIGHT, shadowOffset } from './map-light';
 import { FIRST_COORDINATES } from './paint-messages';
-import { SURFACE_COLORS, PAINT } from './terrain-painter';
+import { GROUND, SURFACE_COLORS, PAINT } from './terrain-painter';
 
 type Properties = Record<string, string | number | boolean>;
 type Annotation = Feature<Geometry, Properties>;
@@ -16,8 +16,13 @@ type StyleExpression = ExpressionSpecification;
 const expression = (value: unknown[]): StyleExpression => value as unknown as StyleExpression;
 const hex = (color: readonly number[]): string => '#' + color.map(v => v.toString(16).padStart(2, '0')).join('');
 const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => hex(SURFACE_COLORS[name]);
+/** The colours of the countries on the world map, chosen so that no two neighbours look alike. */
+export const COUNTRY_COLORS = {
+  monaco: '#d9482e', hollywood: '#d9482e', ottoman: '#d97a1e', nigeria: '#6f9e3a', congo: '#c8527c', ethiopia: '#8763bf', germany: '#4583cf',
+  marseille: '#2f9c86', genoa: '#d3a01c', serbia: '#cf5f50', belgium: '#9058b4', scandinavia: '#4f7fb5',
+} as const;
 export const MAP_PALETTE = {
-  water: surfaceColor('sea'), river: '#8fc3ee', terrain: '#d9e3c6',
+  water: surfaceColor('sea'), ocean: hex(GROUND.deep), river: '#8fc3ee', terrain: '#d9e3c6',
   terrainBands: {
     0: '#eef0e2', 40: '#e7ecd9', 80: '#dfe7cf', 120: '#d7e1c5',
     160: '#cfdbbb', 200: '#c8d5b3', 240: '#c1cfab', 280: '#bac9a3',
@@ -25,7 +30,7 @@ export const MAP_PALETTE = {
   woods: surfaceColor('wood'), parks: surfaceColor('park'),
   farmTones: ['#e3f0cd', '#dcecc6', '#e6f1d1', '#d8e9c2', '#e5eecc', '#dfefc9', '#dbeac5'],
   roads: '#ffffff', roadCasing: '#d4cfc4', highways: '#fbd971', highwayCasing: '#e6a93c',
-  boundary: '#9f98ac', districtBoundary: '#8f889e', countryBorder: '#8d8598', home: '#f0906a', homeOutline: '#c05a3c', military: surfaceColor('military'),
+  boundary: '#9f98ac', districtBoundary: '#8f889e', countryBorder: '#6f6480', home: '#f0906a', homeOutline: '#c05a3c', military: surfaceColor('military'),
   metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7' },
   blockTypes: {
     highrise: surfaceColor('highrise'), midrise: surfaceColor('midrise'), lowrise: surfaceColor('lowrise'), lowdensity: surfaceColor('lowdensity'),
@@ -141,6 +146,27 @@ export function blockTypeColorExpression(): StyleExpression {
   ]]);
 }
 
+/** The relief grid travels with the terrain but only the painters read it: the map itself need not hold it. */
+export const drawnTerrain = (data: Dataset): Dataset => ({ ...data, features: data.features.filter((item) => item.properties.kind !== 'world-relief') });
+const home = expression(['in', ['get', 'kind'], ['literal', ['monaco', 'hollywood']]]) as FilterSpecification;
+/** The borders between other countries. Monaco's own two are outlined on the world map and drawn by `north-border` in the city. */
+const abroad = expression(['all', ['==', ['get', 'kind'], 'country-border'], ['!', ['in', ['get', 'id'], ['literal', ['country-north', 'country-east']]]]]) as FilterSpecification;
+/** Width of a river by the water it carries, between two widths in pixels. */
+const riverWidth = (narrow: number, wide: number): StyleExpression => expression(['interpolate', ['linear'], ['get', 'flow'], 190, narrow, 1500, (narrow + wide) / 2, 9000, wide]);
+function borderRibbon(side: 'left' | 'right'): LayerSpecification {
+  const way = side === 'left' ? -1 : 1;
+  return {
+    id: `country-ribbon-${side}`, type: 'line', source: 'boundaries', maxzoom: 8.9,
+    filter: ['==', ['get', 'kind'], 'country-border'],
+    layout: { 'line-join': 'round' },
+    paint: {
+      'line-color': expression(['match', ['get', side], ...Object.entries(COUNTRY_COLORS).flat(), MAP_PALETTE.countryBorder]),
+      'line-width': ['interpolate', ['linear'], ['zoom'], 5, 5, 7, 10, 9, 18], 'line-offset': ['interpolate', ['linear'], ['zoom'], 5, 2.4 * way, 7, 4.8 * way, 9, 8.8 * way],
+      'line-blur': ['interpolate', ['linear'], ['zoom'], 5, 2, 7, 4, 9, 8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0.44, 8.9, 0],
+    },
+  } as LayerSpecification;
+}
+
 function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecification['sources'] {
   return {
     'paint-first': { type: 'image', url: BLANK_IMAGE, coordinates: FIRST_COORDINATES },
@@ -158,7 +184,7 @@ function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecifica
     labels: { type: 'geojson', data: displayLabels(datasets.labels) },
     trees: { type: 'geojson', data: datasets.trees },
     surface: { type: 'geojson', data: datasets.surface },
-    terrain: { type: 'geojson', data: datasets.terrain },
+    terrain: { type: 'geojson', data: drawnTerrain(datasets.terrain) },
     annotations: { type: 'geojson', data: createPointAnnotations(datasets) },
     'selection-highlight': { type: 'geojson', data: collection([]) },
     ...overlaySources(datasets),
@@ -169,7 +195,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
   const blockTypeColor = blockTypeColorExpression();
   const inManhattan = expression(['==', ['get', 'flatManhattan'], 1]);
   const layers: LayerSpecification[] = [
-    { id: 'ocean', type: 'background', paint: { 'background-color': MAP_PALETTE.water } },
+    { id: 'ocean', type: 'background', paint: { 'background-color': MAP_PALETTE.ocean } },
     { id: 'paint-first', type: 'raster', source: 'paint-first', paint: { 'raster-fade-duration': 0 } },
     { id: 'painted-terrain', type: 'raster', source: 'painted-terrain', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
     {
@@ -196,23 +222,37 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'fill-opacity': 0,
       },
     },
+    { id: 'world-lakes', type: 'fill', source: 'terrain', filter: ['==', ['get', 'kind'], 'world-lake'], paint: { 'fill-color': MAP_PALETTE.water, 'fill-outline-color': MAP_PALETTE.river } },
+    {
+      id: 'world-rivers', type: 'line', source: 'terrain', filter: ['==', ['get', 'kind'], 'world-river'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      // A river is as wide as the water it carries: thin brooks are left to appear as the map comes closer.
+      paint: {
+        'line-color': MAP_PALETTE.river, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 5, riverWidth(0.32, 1), 8, riverWidth(0.8, 2.2), 11, riverWidth(2, 7)],
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, ['case', ['>', ['get', 'flow'], 900], 0.95, 0.45], 7, 0.95],
+      },
+    },
+    // Every country has its own colour, laid along the inside of its borders as in an atlas and fading towards the middle.
+    borderRibbon('left'), borderRibbon('right'),
     // On the world map both halves of Monaco, one on either side of the strait, carry the same tint.
     {
-      id: 'home-tint', type: 'fill', source: 'land', maxzoom: 9.2,
-      filter: ['in', ['get', 'kind'], ['literal', ['monaco', 'hollywood']]],
-      paint: { 'fill-color': MAP_PALETTE.home, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0.34, 9.2, 0] },
+      id: 'home-tint', type: 'fill', source: 'land', maxzoom: 9.2, filter: home,
+      paint: { 'fill-color': MAP_PALETTE.home, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0.24, 9.2, 0] },
     },
     {
-      id: 'home-outline', type: 'line', source: 'land', maxzoom: 9.2,
-      filter: ['in', ['get', 'kind'], ['literal', ['monaco', 'hollywood']]],
+      id: 'home-outline', type: 'line', source: 'land', maxzoom: 9.2, filter: home,
       layout: { 'line-join': 'round' },
-      paint: { 'line-color': MAP_PALETTE.homeOutline, 'line-width': 1.3, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0.85, 9.2, 0] },
+      paint: { 'line-color': MAP_PALETTE.homeOutline, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 8, 1.4], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0.85, 9.2, 0] },
     },
     {
-      id: 'country-borders', type: 'line', source: 'boundaries',
-      filter: ['==', ['get', 'kind'], 'country-border'],
+      id: 'country-borders-casing', type: 'line', source: 'boundaries', filter: abroad,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.8, 9, 3.4], 'line-opacity': 0.55, 'line-blur': 0.6 },
+    },
+    {
+      id: 'country-borders', type: 'line', source: 'boundaries', filter: abroad,
       layout: { 'line-join': 'round' },
-      paint: { 'line-color': MAP_PALETTE.countryBorder, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 9, 1.6], 'line-opacity': 0.85, 'line-dasharray': [4, 3] },
+      paint: { 'line-color': MAP_PALETTE.countryBorder, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 9, 1.5], 'line-opacity': 0.9, 'line-dasharray': [7, 2, 1.4, 2] },
     },
     // Watercourses are drawn to scale: a width in metres becomes pixels, with a floor so they survive zooming out.
     {

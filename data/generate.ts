@@ -2,6 +2,7 @@ import {
   booleanDisjoint, booleanValid, booleanWithin, buffer, difference, featureCollection, intersect, isobands, isolines,
   lineIntersect, lineString, point, pointOnFeature, simplify, voronoi,
 } from "@turf/turf";
+import survey from "./world-survey.json";
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from "geojson";
 import {
   closeRing, distanceToSegment, pointInRing, polygonArea, rectangleRing, reversePath,
@@ -13,7 +14,7 @@ import { roundHillroadTurns } from "./hillroad-arcs";
 import { beverlyHeight } from "../src/terrain-elevation";
 import {
   coastline, coastlineYAtX, districts, generatedBoundaries, land, parks, points,
-  districtLabelPositions, reserveTownCenters, rivers, roads as sourceRoads, stations, transitLines, urbanGrid,
+  districtLabelPositions, reserveTownCenters, rivers, roads as sourceRoads, stations, transitLines, urbanGrid, world,
   type RoadDefinition, type Ring, type XY,
 } from "./source";
 
@@ -1947,7 +1948,7 @@ function generateTrees(): Feature<Polygon, Properties>[] {
 function generateLabels(): Feature<Point, Properties>[] {
   const areas = [
     ...districts.map((district) => ({ id: district.id, name: district.name, kind: "district", priority: 10, ring: district.ring, note: district.note })),
-    ...land.filter((region) => region.kind === "ottoman" || region.kind === "east-region").map((region) => ({
+    ...land.filter((region) => region.id === "ottoman" || region.id === "germany").map((region) => ({
       id: region.id!, name: region.name!, kind: "neighbor", priority: 5, ring: region.ring, note: undefined,
     })),
   ];
@@ -2070,10 +2071,10 @@ export function generateData(): Record<string, Collection> {
   generateBlocksAndBuildings(roadIndex, coastIndex);
   const metro = generateMetro();
 
-  const landFeatures = land.map(({ kind, id, name, ring }) => feature(
-    { type: "Polygon", coordinates: [ring.map(coordinate)] },
+  const landFeatures = land.flatMap(({ kind, id, name, ring, islands = [] }) => [ring, ...islands].map((piece) => feature(
+    { type: "Polygon", coordinates: [piece.map(coordinate)] },
     { kind, ...(id ? { id, name: name! } : {}) },
-  ));
+  )));
   const districtFeatures = districts.map(({ id, name, kind, ring }) => feature(
     { type: "Polygon", coordinates: [ring.map(coordinate)] }, { id, name, kind },
   ));
@@ -2086,8 +2087,8 @@ export function generateData(): Record<string, Collection> {
   const poiFeatures = points.map(({ id, name, category, district, position }) => feature(
     pointGeometry(position), { id, name, category, district },
   ));
-  const boundaryFeatures = generatedBoundaries.map(({ id, kind, coordinates }) => feature(
-    lineGeometry(coordinates), { id, kind },
+  const boundaryFeatures = generatedBoundaries.map(({ id, kind, coordinates, sides }) => feature(
+    lineGeometry(coordinates), { id, kind, ...(sides ? { left: sides[0], right: sides[1] } : {}) },
   ));
   const treeFeatures = generateTrees();
   const surfaceFeatures = generateSurfaces(woods.features, woods.rings, towns);
@@ -2104,7 +2105,13 @@ export function generateData(): Record<string, Collection> {
       { kind: "river", river: id, reach: index, width: Number((widthStart + (widthEnd - widthStart) * (index + 0.5) / count).toFixed(1)) },
     ));
   });
-  const terrainFeatures = [...terrain.bands, ...terrain.contours, ...riverFeatures];
+  const relief = survey.relief, reliefCorners: XY[] = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([x, y]) => [relief.west + x! * (relief.columns - 1) * relief.step, relief.south + y! * (relief.rows - 1) * relief.step]);
+  const worldFeatures = [
+    ...world.rivers.map(({ id, flow, coordinates }) => feature(lineGeometry(coordinates), { kind: "world-river", river: id, flow })),
+    ...world.lakes.map((ring) => feature(polygonGeometry([ring]), { kind: "world-lake" })),
+    feature(polygonGeometry([reliefCorners]), { kind: "world-relief", ...relief }),
+  ];
+  const terrainFeatures = [...terrain.bands, ...terrain.contours, ...riverFeatures, ...worldFeatures];
   for (const town of towns) blockFeatures.push(feature(polygonGeometry([town.ring]), { kind: 'town', type: 'town', zone: 'reserve', town_id: town.id }));
   surfaceFeatures.push(feature(polygonGeometry([airportRing]), { kind: 'airport', id: 'airport' }));
   for (const [index, endpoints] of airportRunways.entries()) {

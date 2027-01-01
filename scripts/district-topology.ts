@@ -253,7 +253,7 @@ export function validateDistrictTopology(): DistrictTopologyReport {
   // Only the two neighbours on the land border are labelled from the data; the rest of the world has its names on the world map.
   const regionIds = [
     ...districts.map((district) => district.id),
-    ...land.filter((region) => region.kind === 'ottoman' || region.kind === 'east-region').map((region) => region.id!),
+    ...land.filter((region) => region.id === 'ottoman' || region.id === 'germany').map((region) => region.id!),
   ];
   const labelCounts = Object.fromEntries(regionIds.map((id) => [id, districtLabelPositions[id]?.length ?? 1]));
   assert.equal(labelCounts.reserve, 2, 'reserve must have exactly two labels');

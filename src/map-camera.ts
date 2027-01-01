@@ -22,7 +22,7 @@ export interface MapPadding {
   left: number;
 }
 
-export const mapCameraLimits = { minZoom: 5.8, maxZoom: 15.5, maxPitch: 75, defaultPitch: 55 } as const;
+export const mapCameraLimits = { minZoom: 4.8, maxZoom: 15.5, maxPitch: 75, defaultPitch: 55 } as const;
 export const initialMapCamera = { pitch: 0, bearing: 0 } as const;
 
 export function shouldFitOverviewForDataset(name: string, isOverview: boolean): boolean {

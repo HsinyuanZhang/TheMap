@@ -1,0 +1,351 @@
+/**
+ * Surveys the world around Monaco: the author's sketch gives the layout, nature does the rest. Mountains are pushed up
+ * along a few chains, rain and rivers wear them down, coasts break up at every scale, and borders then look for the
+ * cheapest way between the points where they meet, which is along the rivers and the watersheds, as real ones are.
+ *
+ * It takes half a minute and changes nothing by itself, so it is not part of the build: run `npm run survey:world` after
+ * editing the layout below and commit `data/world-survey.json`, which `data/world.ts` reads.
+ */
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+type XY = readonly [number, number];
+// ---------------------------------------------------------------------------------------------------------- layout
+// The sketch at twice its first size, in km, so that Monaco and Hollywood, which keep their true size, take up half of it.
+const NORTH_WEST: XY = [0.4, 34], SOUTH_EAST: XY = [36.3, 0.4], NORTH_EAST: XY = [36.4, 35];
+const HOLLYWOOD_NORTH: XY = [-28.5, 20], HOLLYWOOD_SOUTH: XY = [-24, 3];
+const EAST: XY[] = [NORTH_WEST, [1.5, 42], [3, 52], [7, 64], [17, 80], [30, 97], [43, 121], [52, 147], [58, 173], [64, 189], [72, 200], [83, 214], [98, 226], [124, 232], [154, 234],
+  [186, 229], [214, 223], [234, 209], [246, 191], [252, 176], [256, 160], [262, 145], [263, 128], [254, 108], [247, 92], [249, 67], [260, 45], [270, 30], [277, 14], [281, -4],
+  [279, -22], [281, -40], [286, -60], [294, -78], [299, -96], [297, -114], [287, -131], [272, -141], [275, -152], [263, -157], [253, -153], [249, -145], [242, -143], [233, -150],
+  [222, -155], [202, -162], [182, -158], [162, -144], [148, -126], [140, -112], [143, -96], [144, -76], [138, -58], [126, -44], [115, -38], [108, -36], [104, -31], [103, -24],
+  [101, -22], [99.5, -26], [96, -29], [90, -25], [80, -17], [66, -10], [52, -4.5], [43, -1], SOUTH_EAST, [30, 12], [14, 14], [6, 26]];
+const WEST: XY[] = [HOLLYWOOD_NORTH, [-31, 29], [-37, 41], [-51, 56], [-70, 63], [-92, 58], [-107, 47], [-114, 31], [-121, 22], [-134, 18], [-141, 6], [-143, -12], [-149, -37], [-157, -63],
+  [-168, -91], [-172, -111], [-168, -128], [-157, -144], [-154, -164], [-154, -191], [-149, -214], [-140, -229], [-125, -223], [-108, -213], [-89, -203], [-79, -185], [-72, -165],
+  [-70, -147], [-72, -130], [-65, -101], [-56, -76], [-44, -57], [-33, -41], [-26, -20], HOLLYWOOD_SOUTH, [-16, 8], [-13, 12], [-18, 16]];
+const ISLAND: XY[] = [[276, 117], [275, 103], [280, 88], [293, 77], [306, 79], [314, 92], [312, 106], [300, 111], [292, 121], [283, 124]];
+/** Mountain chains: where they run, how wide they are in km and how fast they rise. */
+const RANGES: { line: XY[]; width: number; rise: number }[] = [
+  { line: [[61, 0], [59, 15], [64, 30], [78, 45], [98, 57], [124, 64]], width: 11, rise: 1 },
+  { line: [[206, 74], [207, 56], [222, 34], [234, 24], [238, 4], [254, -14], [268, -34]], width: 11, rise: 0.9 },
+  { line: [[176, 96], [196, 118], [216, 146]], width: 22, rise: 0.62 },
+  { line: [[80, 190], [104, 166], [120, 142], [136, 118], [153, 103]], width: 9, rise: 0.5 },
+  { line: [[152, -98], [178, -92], [188, -104], [202, -126], [222, -146]], width: 8, rise: 0.42 },
+  { line: [[-58, 44], [-92, 32], [-116, -2], [-136, -52], [-142, -104], [-130, -164], [-122, -204]], width: 14, rise: 1.5 },
+  { line: [[286, 112], [297, 92]], width: 6, rise: 0.35 },
+];
+/** Where borders meet, and where they reach the sea (`sea` is a point well offshore beyond it). */
+const NODE = { region: [102, 56], ottoman: [184, 70], genoa: [205, 74], north: [153, 104], far: [176, 146], serbia: [232, 27] } satisfies Record<string, XY>;
+interface Course { from?: XY; to?: XY; fromSea?: XY; toSea?: XY; via?: XY[]; /** How far it may stray from the sketch, in km. */ width?: number; /** Drawn with a ruler, as across a desert. */ straight?: true; }
+const BORDERS: Record<string, Course[]> = {
+  ottomanGerman: [{ from: NORTH_EAST, to: NODE.region, via: [[46, 40], [64, 46], [82, 52]] }, { from: NODE.region, to: NODE.ottoman, via: [[128, 64], [156, 66]] }],
+  ethiopiaGerman: [{ from: NODE.ottoman, to: NODE.genoa, via: [[195, 73]] }],
+  ethiopiaGenoa: [{ from: NODE.genoa, toSea: [271, 89], via: [[225, 80], [248, 82]] }],
+  nigeriaOttoman: [{ fromSea: [38, 212], to: NODE.north, via: [[74, 196], [98, 174], [118, 146], [136, 118]] }],
+  ottomanEthiopia: [{ from: NODE.north, to: NODE.ottoman, via: [[166, 90], [176, 80]] }],
+  congoEthiopia: [{ fromSea: [290, 186], to: [212, 168], straight: true }, { from: [212, 168], to: NODE.far, via: [[195, 158]] }],
+  nigeriaEthiopia: [{ from: NODE.far, to: [164, 128], straight: true }, { from: [164, 128], to: NODE.north, via: [[157, 116]] }],
+  nigeriaCongo: [{ fromSea: [160, 262], to: [160, 184], straight: true }, { from: [160, 184], to: NODE.far, via: [[166, 164]] }],
+  marseilleGerman: [{ fromSea: [90, -34], to: [95, -9], width: 5 }, { from: [95, -9], to: [108, 1], width: 5 }, { from: [108, 1], to: [121, -11], width: 5 }, { from: [121, -11], toSea: [123, -62], via: [[123, -30], [124, -48]], width: 5 }],
+  genoaGerman: [{ from: NODE.genoa, to: NODE.serbia, via: [[203, 58], [216, 40]] }],
+  genoaSerbia: [{ from: NODE.serbia, toSea: [305, 38], via: [[250, 30], [268, 32]] }],
+  serbiaGerman: [{ from: NODE.serbia, toSea: [318, -24], via: [[234, 8], [250, -10], [270, -20]] }],
+  belgiumGerman: [{ fromSea: [112, -100], toSea: [226, -188], via: [[144, -100], [162, -92], [182, -92], [188, -106], [206, -130], [223, -152]] }],
+};
+/** Lakes fill the valley upstream of a point, to this many metres above it. */
+const LAKES: { at: XY; size: number }[] = [{ at: [203, 104], size: 150 }, { at: [176, -28], size: 130 }, { at: [214, -62], size: 70 }, { at: [-104, -88], size: 120 }, { at: [90, 112], size: 60 }, { at: [150, 24], size: 45 }];
+
+// ------------------------------------------------------------------------------------------------------------ noise
+function hash(x: number, y: number, salt: number): number {
+  let h = Math.imul(x | 0, 0x45d9f3b) ^ Math.imul(y | 0, 0x27d4eb2d) ^ Math.imul(salt, 0x165667b1);
+  h = Math.imul(h ^ h >>> 16, 0x7feb352d); h = Math.imul(h ^ h >>> 15, 0x846ca68b);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+}
+const ease = (t: number): number => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
+/** Gradient noise, roughly -1 to 1. */
+function noise(x: number, y: number, salt: number): number {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+  const corner = (a: number, b: number): number => { const t = hash(i + a, j + b, salt) * Math.PI * 2; return Math.cos(t) * (u - a) + Math.sin(t) * (v - b); };
+  const s = u * u * u * (u * (u * 6 - 15) + 10), t = v * v * v * (v * (v * 6 - 15) + 10);
+  const low = corner(0, 0) * (1 - s) + corner(1, 0) * s, high = corner(0, 1) * (1 - s) + corner(1, 1) * s;
+  return (low * (1 - t) + high * t) * 1.5;
+}
+const length = (a: XY, b: XY): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function segment(x: number, y: number, a: XY, b: XY): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+}
+const toPath = (x: number, y: number, path: readonly XY[]): number => { let d = Infinity; for (let i = 1; i < path.length; i++) d = Math.min(d, segment(x, y, path[i - 1]!, path[i]!)); return d; };
+function inside(x: number, y: number, ring: readonly XY[]): boolean {
+  let result = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) result = !result;
+  }
+  return result;
+}
+function smoothRing(ring: readonly XY[]): XY[] {
+  let points = [...ring];
+  for (let k = 0; k < 2; k++) points = points.flatMap((a, i) => { const b = points[(i + 1) % points.length]!; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]] as XY[]; });
+  return points;
+}
+
+// ------------------------------------------------------------------------------------------------------- coastlines
+const WESTERN = -205, SOUTHERN = -250, COLS = 536, ROWS = 502;
+const FINE = 0.5, fineCols = (COLS - 1) * 2 + 1, fineRows = (ROWS - 1) * 2 + 1;
+const clean = (ring: readonly XY[]): XY[] => smoothRing(ring);
+const outlines = [clean(EAST), clean(WEST), clean(ISLAND)];
+/** Distance to the edge of the drawn part, where the surveyed coasts of Monaco and Hollywood take over: nothing may move there. */
+const fixed = (x: number, y: number): number => Math.min(...[NORTH_WEST, SOUTH_EAST, HOLLYWOOD_NORTH, HOLLYWOOD_SOUTH].map((p) => Math.hypot(x - p[0], y - p[1])));
+function signed(x: number, y: number): number {
+  let best = -Infinity;
+  for (const ring of outlines) { const d = toPath(x, y, ring) ; const closing = segment(x, y, ring.at(-1)!, ring[0]!); best = Math.max(best, inside(x, y, ring) ? Math.min(d, closing) : -Math.min(d, closing)); }
+  return best;
+}
+const coarseStep = 4, signedCols = Math.ceil(COLS / coarseStep) + 2, signedRows = Math.ceil(ROWS / coarseStep) + 2;
+const signedGrid = new Float64Array(signedCols * signedRows);
+for (let j = 0; j < signedRows; j++) for (let i = 0; i < signedCols; i++) signedGrid[j * signedCols + i] = signed(WESTERN + i * coarseStep, SOUTHERN + j * coarseStep);
+function signedAt(x: number, y: number): number {
+  const u = Math.max(0, Math.min(signedCols - 1.001, (x - WESTERN) / coarseStep)), v = Math.max(0, Math.min(signedRows - 1.001, (y - SOUTHERN) / coarseStep)), i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j;
+  const at = (a: number, b: number): number => signedGrid[(j + b) * signedCols + i + a]!;
+  return (at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) + (at(0, 1) * (1 - s) + at(1, 1) * s) * t;
+}
+/** Positive on land, in km from the coast more or less. */
+function landness(x: number, y: number): number {
+  const reach = fixed(x, y);
+  // Close to a fixed point the exact outline counts, and only ripples shorter than the distance to it are allowed.
+  const free = (wavelength: number): number => ease(reach / wavelength - 0.15);
+  // The ocean side of the western continent is cut up by fjords.
+  const fjords = ease((-60 - x - 0.25 * (y + 60)) / 50), rugged = 0.42 + 1.05 * ease(0.55 + 1.5 * noise(x / 75, y / 75, 11)) + 0.55 * fjords;
+  const bend = (wave: number, amount: number, salt: number): XY => { const k = amount * free(wave); return k ? [noise(x / wave, y / wave, salt) * k, noise(x / wave, y / wave, salt + 1) * k] : [0, 0]; };
+  const a = bend(66, 24, 21), b = bend(25, 14 * rugged, 23), c = bend(10, 6.5 * rugged, 25);
+  let d = signedAt(x + a[0] + b[0] + c[0], y + a[1] + b[1] + c[1]);
+  if (reach < 14) { const exact = signed(x, y), t = ease((reach - 3) / 11); d = exact * (1 - t) + d * t; }
+  if (Math.abs(d) < 24) {
+    for (const [wave, amount, salt] of [[36, 10, 31], [15, 6.5, 32], [6.5, 3.2, 33], [2.8, 1.3, 34], [1.3, 0.5, 35]] as const) d += noise(x / wave, y / wave, salt) * amount * rugged * free(wave);
+  }
+  return d;
+}
+console.time('coast');
+const field = new Float32Array(fineCols * fineRows);
+for (let j = 0; j < fineRows; j++) for (let i = 0; i < fineCols; i++) field[j * fineCols + i] = landness(WESTERN + i * FINE, SOUTHERN + j * FINE);
+// Leave out specks, and ponds cut off behind the coast.
+{
+  const seen = new Uint8Array(field.length), stack: number[] = [];
+  for (let start = 0; start < field.length; start++) {
+    if (seen[start]) continue;
+    const land = field[start]! > 0, cells: number[] = [start]; seen[start] = 1; stack.push(start);
+    let edge = false;
+    while (stack.length) {
+      const k = stack.pop()!, i = k % fineCols, j = (k - i) / fineCols;
+      if (!i || !j || i === fineCols - 1 || j === fineRows - 1) edge = true;
+      for (const n of [i ? k - 1 : -1, i < fineCols - 1 ? k + 1 : -1, j ? k - fineCols : -1, j < fineRows - 1 ? k + fineCols : -1]) if (n >= 0 && !seen[n] && (field[n]! > 0) === land) { seen[n] = 1; cells.push(n); stack.push(n); }
+    }
+    const area = cells.length * FINE * FINE, x = WESTERN + (start % fineCols) * FINE, y = SOUTHERN + Math.floor(start / fineCols) * FINE;
+    const strait = land && x > -40 && x < 60 && y > -40 && y < 60;
+    if (land ? area < (strait ? 2000 : 5) : !edge) for (const k of cells) field[k] = land ? -0.3 : 0.3;
+  }
+}
+/** Marching squares: the lines where a grid passes through zero, as closed rings with land on the left. */
+function contours(values: Float32Array, cols: number, rows: number, step: number): XY[][] {
+  const next = new Map<number, number>(), points = new Map<number, XY>();
+  const at = (i: number, j: number): number => i < 0 || j < 0 || i >= cols || j >= rows ? -1 : values[j * cols + i]! || -1e-6;
+  const edge = (i: number, j: number, up: 0 | 1): number => {
+    const key = ((j + 2) * (cols + 4) + i + 2) * 2 + up;
+    if (!points.has(key)) { const a = at(i, j), b = up ? at(i, j + 1) : at(i + 1, j), t = a / (a - b); points.set(key, [WESTERN + (i + (up ? 0 : t)) * step, SOUTHERN + (j + (up ? t : 0)) * step]); }
+    return key;
+  };
+  for (let j = -1; j < rows; j++) for (let i = -1; i < cols; i++) {
+    const a = at(i, j) > 0, b = at(i + 1, j) > 0, c = at(i + 1, j + 1) > 0, d = at(i, j + 1) > 0, code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0);
+    if (!code || code === 15) continue;
+    const S = (): number => edge(i, j, 0), N = (): number => edge(i, j + 1, 0), W = (): number => edge(i, j, 1), E = (): number => edge(i + 1, j, 1), link = (from: number, to: number): void => { next.set(from, to); };
+    if (code === 1) link(S(), W()); else if (code === 2) link(E(), S()); else if (code === 3) link(E(), W()); else if (code === 4) link(N(), E());
+    else if (code === 5) { link(S(), W()); link(N(), E()); } else if (code === 6) link(N(), S()); else if (code === 7) link(N(), W());
+    else if (code === 8) link(W(), N()); else if (code === 9) link(S(), N()); else if (code === 10) { link(E(), S()); link(W(), N()); }
+    else if (code === 11) link(E(), N()); else if (code === 12) link(W(), E()); else if (code === 13) link(S(), E()); else link(W(), S());
+  }
+  const rings: XY[][] = [];
+  while (next.size) {
+    const start = next.keys().next().value!, ring: XY[] = [];
+    let key = start;
+    do { ring.push(points.get(key)!); const to = next.get(key); if (to === undefined) throw new Error('A contour does not close.'); next.delete(key); key = to; } while (key !== start);
+    rings.push(ring);
+  }
+  return rings;
+}
+/** Leaves out the points a line can do without, to within `tolerance` km. */
+function simplify(path: readonly XY[], tolerance: number): XY[] {
+  const keep = new Uint8Array(path.length); keep[0] = keep[path.length - 1] = 1;
+  const stack: [number, number][] = [[0, path.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!; let worst = tolerance, at = -1;
+    for (let i = a + 1; i < b; i++) { const d = segment(path[i]![0], path[i]![1], path[a]!, path[b]!); if (d > worst) { worst = d; at = i; } }
+    if (at > 0) { keep[at] = 1; stack.push([a, at], [at, b]); }
+  }
+  return path.filter((_, i) => keep[i]);
+}
+function simplifyRing(ring: readonly XY[], tolerance: number): XY[] {
+  const half = ring.length >> 1, a = simplify(ring.slice(0, half + 1), tolerance), b = simplify([...ring.slice(half), ring[0]!], tolerance);
+  return [...a.slice(0, -1), ...b];
+}
+const round = (v: number): number => Math.round(v * 1000) / 1000;
+const coast = contours(field, fineCols, fineRows, FINE).map((ring) => simplifyRing(ring, 0.075).map(([x, y]) => [round(x), round(y)] as XY));
+console.timeEnd('coast');
+console.log(`${coast.length} pieces of land, ${coast.reduce((sum, ring) => sum + ring.length, 0)} points of coast`);
+
+// --------------------------------------------------------------------------------------------- mountains and rivers
+const CELLS = COLS * ROWS, land = new Uint8Array(CELLS), shore = new Float32Array(CELLS), X = (k: number): number => WESTERN + k % COLS, Y = (k: number): number => SOUTHERN + Math.floor(k / COLS);
+for (let k = 0; k < CELLS; k++) { const i = k % COLS, j = Math.floor(k / COLS); shore[k] = field[j * 2 * fineCols + i * 2]!; land[k] = shore[k]! > 0 && i > 0 && j > 0 && i < COLS - 1 && j < ROWS - 1 ? 1 : 0; }
+/** How dry the country is, 0 to 1: the north of the eastern continent is desert and steppe. */
+export function dryness(x: number, y: number): number { return x < -5 || x > 269 && y < 130 ? 0 : ease((y - 40 - 0.13 * Math.max(0, x - 40) - 9 * noise(x / 40, y / 40, 51)) / 26); }
+const rise = new Float64Array(CELLS), rain = new Float64Array(CELLS), height = new Float64Array(CELLS);
+for (let k = 0; k < CELLS; k++) if (land[k]) {
+  const x = X(k), y = Y(k), wx = x + 15 * noise(x / 46, y / 46, 41) + 3 * noise(x / 9, y / 9, 43), wy = y + 15 * noise(x / 46, y / 46, 42) + 3 * noise(x / 9, y / 9, 44);
+  let up = 0.02 + 0.05 * ease(0.45 + noise(x / 48, y / 48, 45)) + 0.035 * ease(0.3 + noise(x / 17, y / 17, 46));
+  for (const range of RANGES) { const d = toPath(wx, wy, range.line) / range.width; if (d < 3) up += range.rise * Math.exp(-d * d) * (0.72 + 0.5 * noise(x / 15, y / 15, 47)); }
+  rise[k] = Math.max(0.005, up); rain[k] = 1 - 0.88 * dryness(x, y); height[k] = 0.001 * hash(k, 0, 48) + 0.0005 * shore[k]!;
+}
+const NEIGHBOURS = [1, -1, COLS, -COLS, COLS + 1, COLS - 1, -COLS + 1, -COLS - 1], STEPS = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
+class Heap {
+  private readonly keys = new Float64Array(CELLS * 4); private readonly items = new Int32Array(CELLS * 4); size = 0;
+  push(key: number, item: number): void { let i = this.size++; while (i) { const p = i - 1 >> 1; if (this.keys[p]! <= key) break; this.keys[i] = this.keys[p]!; this.items[i] = this.items[p]!; i = p; } this.keys[i] = key; this.items[i] = item; }
+  pop(): number {
+    const top = this.items[0]!, key = this.keys[--this.size]!, item = this.items[this.size]!; let i = 0;
+    for (;;) { let c = 2 * i + 1; if (c >= this.size) break; if (c + 1 < this.size && this.keys[c + 1]! < this.keys[c]!) c++; if (this.keys[c]! >= key) break; this.keys[i] = this.keys[c]!; this.items[i] = this.items[c]!; i = c; }
+    this.keys[i] = key; this.items[i] = item; return top;
+  }
+}
+const receiver = new Int32Array(CELLS), stepTo = new Float64Array(CELLS), order = new Int32Array(CELLS), flow = new Float64Array(CELLS), heap = new Heap();
+let count = 0;
+/** Finds the way down to the sea from everywhere, over the lowest sill where there is none, and adds up the water on it. */
+function drain(): void {
+  const done = new Uint8Array(CELLS), level = Float64Array.from(height); count = 0; heap.size = 0;
+  for (let k = 0; k < CELLS; k++) if (!land[k]) { done[k] = 1; level[k] = 0; if (NEIGHBOURS.some((n) => land[k + n])) heap.push(0, k); }
+  while (heap.size) {
+    const k = heap.pop(); if (land[k]) order[count++] = k;
+    for (let n = 0; n < 8; n++) { const m = k + NEIGHBOURS[n]!; if (!land[m] || done[m]) continue; done[m] = 1; receiver[m] = k; stepTo[m] = STEPS[n]!; level[m] = Math.max(height[m]!, level[k]! + 1e-7); heap.push(level[m]!, m); }
+  }
+  // Where the ground falls by itself, water takes the steepest way.
+  for (let q = 0; q < count; q++) { const k = order[q]!; let best = 0; for (let n = 0; n < 8; n++) { const m = k + NEIGHBOURS[n]!, s = (level[k]! - level[m]!) / STEPS[n]!; if (s > best) { best = s; receiver[k] = m; stepTo[k] = STEPS[n]!; } } }
+  flow.set(rain);
+  for (let q = count - 1; q >= 0; q--) { const k = order[q]!; flow[receiver[k]!]! += flow[k]!; }
+}
+console.time('erosion');
+for (let pass = 0; pass < 90; pass++) {
+  drain();
+  for (let q = 0; q < count; q++) {
+    const k = order[q]!, r = receiver[k]!, wear = 0.3 * Math.sqrt(flow[k]!) / stepTo[k]!;
+    height[k] = (height[k]! + rise[k]! + wear * Math.max(0, land[r] ? height[r]! : 0)) / (1 + wear);
+  }
+  // Slopes creep: this rounds the crests and keeps valley floors wider than a single cell.
+  const before = Float64Array.from(height), creep = pass > 84 ? 0.1 : 0.03;
+  for (let q = 0; q < count; q++) { const k = order[q]!; height[k] += creep * (before[k + 1]! + before[k - 1]! + before[k + COLS]! + before[k - COLS]! - 4 * before[k]!); }
+}
+for (let pass = 0; pass < 2; pass++) { // settles the last cell-to-cell flicker of the steepest faces
+  const before = Float64Array.from(height);
+  for (let q = 0; q < count; q++) { const k = order[q]!; height[k] = (4 * before[k]! + 2 * (before[k + 1]! + before[k - 1]! + before[k + COLS]! + before[k - COLS]!) + before[k + COLS + 1]! + before[k + COLS - 1]! + before[k - COLS + 1]! + before[k - COLS - 1]!) / 16; }
+}
+drain();
+console.timeEnd('erosion');
+// Nearly all of the land lies below the highest few peaks, which are cut off at 2900 m.
+const peak = Float64Array.from(height).filter((h) => h > 0).sort(), metres = 2900 / peak[Math.floor(peak.length * 0.997)]!;
+for (let k = 0; k < CELLS; k++) height[k] = Math.min(2900, height[k]! * metres);
+// Every line runs through the same slightly displaced points, so that a border on a river lies exactly on it.
+const place = (k: number): XY => [X(k) + (hash(k, 1, 61) - 0.5) * 0.62, Y(k) + (hash(k, 2, 61) - 0.5) * 0.62];
+/** Rounds a line off without moving its ends. */
+const relax = (path: readonly XY[], passes = 2): XY[] => { let p = [...path]; for (let n = 0; n < passes; n++) p = p.map((q, i) => i && i < p.length - 1 ? [(p[i - 1]![0] + 2 * q[0] + p[i + 1]![0]) / 4, (p[i - 1]![1] + 2 * q[1] + p[i + 1]![1]) / 4] : q); return p; };
+const curve = (path: readonly XY[]): XY[] => { let p = [...path]; for (let n = 0; n < 2; n++) p = p.flatMap((a, i) => i === p.length - 1 ? [a] : [i ? [a[0] * 0.75 + p[i + 1]![0] * 0.25, a[1] * 0.75 + p[i + 1]![1] * 0.25] : a, ...(i < p.length - 2 ? [[a[0] * 0.25 + p[i + 1]![0] * 0.75, a[1] * 0.25 + p[i + 1]![1] * 0.75] as XY] : [])] as XY[]); return p; };
+const RIVER = 190, riverCell = new Uint8Array(CELLS);
+for (let k = 0; k < CELLS; k++) if (land[k] && flow[k]! > RIVER) riverCell[k] = 1;
+
+// Lakes: dam a river and let the valley behind it fill to the size wanted.
+const lakeField = new Float32Array(CELLS), lakes: XY[][] = [];
+for (const { at, size } of LAKES) {
+  let dam = -1, best = Infinity;
+  for (let k = 0; k < CELLS; k++) if (riverCell[k]) { const d = length(at, [X(k), Y(k)]) - 2 * Math.log(flow[k]!); if (d < best) { best = d; dam = k; } }
+  const filled = new Set<number>([dam]), rim = new Heap(); let level = height[dam]!;
+  const upstream = (m: number): boolean => { for (let n = 0, k = m; n < 400 && land[k]; n++, k = receiver[k]!) if (k === dam) return true; return false; };
+  const look = (k: number): void => { for (const n of NEIGHBOURS) { const m = k + n; if (land[m] && !filled.has(m) && upstream(m)) rim.push(height[m]!, m); } };
+  look(dam);
+  while (filled.size < size && rim.size) { const m = rim.pop(); if (filled.has(m)) continue; filled.add(m); level = Math.max(level, height[m]!); look(m); }
+  for (const k of filled) { lakeField[k] = 1; height[k] = level; }
+}
+// Shores are rounded off and then roughened a little, so that no lake shows the grid it was found on.
+for (let pass = 0; pass < 2; pass++) {
+  const before = Float32Array.from(lakeField);
+  for (let k = COLS + 1; k < CELLS - COLS - 1; k++) lakeField[k] = (4 * before[k]! + 2 * (before[k + 1]! + before[k - 1]! + before[k + COLS]! + before[k - COLS]!) + before[k + COLS + 1]! + before[k + COLS - 1]! + before[k - COLS + 1]! + before[k - COLS - 1]!) / 16;
+}
+for (let k = 0; k < CELLS; k++) if (lakeField[k]! > 0) lakeField[k]! += 0.5 * noise(X(k) / 3.1, Y(k) / 3.1, 91) - 0.4;
+for (const ring of contours(lakeField, COLS, ROWS, 1)) if (Math.abs(ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]!; return sum + a[0] * b[1] - a[1] * b[0]; }, 0)) > 12) lakes.push(simplifyRing(smoothRing(ring), 0.06).map(([x, y]) => [round(x), round(y)] as XY));
+
+// Rivers: from the sea up along the larger branch each time; what is left over are the tributaries.
+interface River { flow: number; path: XY[]; }
+const rivers: River[] = [], used = new Uint8Array(CELLS), upstreamOf = new Map<number, number[]>();
+for (let k = 0; k < CELLS; k++) if (riverCell[k]) { const list = upstreamOf.get(receiver[k]!); if (list) list.push(k); else upstreamOf.set(receiver[k]!, [k]); }
+const mouths = [...upstreamOf].flatMap(([to, from]) => land[to] ? [] : from).sort((a, b) => flow[b]! - flow[a]!);
+const starts: [number, number][] = mouths.map((k) => [receiver[k]!, k]);
+while (starts.length) {
+  const [end, first] = starts.shift()!, path: number[] = [end]; let k: number | undefined = first;
+  while (k !== undefined) { path.push(k); used[k] = 1; const from: number[] = (upstreamOf.get(k) ?? []).sort((a, b) => flow[b]! - flow[a]!); for (const other of from.slice(1)) starts.push([k, other]); k = from[0]; }
+  if (path.length < 9) continue;
+  rivers.push({ flow: Math.round(flow[first]!), path: simplify(curve(relax(path.reverse().map(place))), 0.05).map(([x, y]) => [round(x), round(y)] as XY) });
+}
+console.log(`${rivers.length} rivers, ${rivers.reduce((s, r) => s + r.path.length, 0)} points; ${lakes.length} lakes; the largest river carries ${Math.round(Math.max(...rivers.map((r) => r.flow)))}`);
+
+// ---------------------------------------------------------------------------------------------------------- borders
+const cellOf = (p: XY): number => Math.round(p[1] - SOUTHERN) * COLS + Math.round(p[0] - WESTERN);
+/** Ground already taken by a border, and next to one: two borders may meet at a point, but not run side by side. */
+const taken = new Float32Array(CELLS);
+function route(course: Course): XY[] {
+  const from = course.from ?? course.fromSea!, to = course.to ?? course.toSea!, guide = [from, ...(course.via ?? []), to];
+  if (course.straight) return [from, to];
+  const a = cellOf(from), b = cellOf(to), cost = new Float64Array(CELLS).fill(Infinity), back = new Int32Array(CELLS).fill(-1); cost[a] = 0; heap.size = 0; heap.push(0, a);
+  while (heap.size) {
+    const k = heap.pop(); if (k === b) break;
+    for (let n = 0; n < 8; n++) {
+      const m = k + NEIGHBOURS[n]!, i = m % COLS, j = Math.floor(m / COLS);
+      if (i < 1 || j < 1 || i > COLS - 2 || j > ROWS - 2) continue;
+      const off = toPath(X(m), Y(m), guide);
+      if (off > 26) continue;
+      let price = land[m] ? 1 : 1.3;
+      if (riverCell[m] && riverCell[k] && (receiver[k] === m || receiver[m] === k)) price = 0.22;
+      else if (land[m]) {
+        // A watershed gathers no water and stands above the country on both sides of it.
+        const over = height[m]! - (height[m + 6]! + height[m - 6]! + height[m + 6 * COLS]! + height[m - 6 * COLS]!) / 4;
+        price -= 0.62 * ease(over / 240) * (flow[m]! < 2.5 ? 1 : 0.35);
+        price += 0.5 * (riverCell[m] ? 1 : 0);
+      }
+      price += (off / (course.width ?? 17)) ** 2 * 0.4 + 0.45 * noise(X(m) / 5, Y(m) / 5, 81) + 0.3 * noise(X(m) / 13, Y(m) / 13, 82);
+      price = Math.max(0.15, price);
+      if (m !== b) price += taken[m]!;
+      const total = cost[k]! + price * STEPS[n]!;
+      if (total < cost[m]!) { cost[m] = total; back[m] = k; heap.push(total, m); }
+    }
+  }
+  const cells: number[] = []; for (let k = b; k !== -1; k = back[k]!) cells.push(k);
+  if (cells.at(-1) !== a) throw new Error(`No way from ${from} to ${to}.`);
+  for (const k of cells) { taken[k] = 40; for (const n of NEIGHBOURS) taken[k + n] = Math.max(taken[k + n]!, 5); }
+  const path = cells.reverse().map(place); path[0] = from; path[path.length - 1] = to;
+  return simplify(curve(relax(path)), 0.05);
+}
+const borders = Object.fromEntries(Object.entries(BORDERS).map(([id, courses]) => [id, courses.flatMap((course, i) => route(course).slice(i ? 1 : 0)).map(([x, y]) => [round(x), round(y)] as XY)]));
+console.log(`${Object.keys(borders).length} borders, ${Object.values(borders).reduce((s, p) => s + p.length, 0)} points`);
+
+// ----------------------------------------------------------------------------------------------------------- relief
+/** Heights in 90 steps, finer low down, and for the sea the distance from the coast. Each is written as its difference from what its neighbours suggest. */
+const LEVELS = 90, tone = new Int16Array(CELLS);
+const offshore = new Float64Array(CELLS);
+{ // distance to land, in cells, by two sweeps
+  for (let k = 0; k < CELLS; k++) offshore[k] = land[k] ? 0 : 1e6;
+  const pass = (k: number, ns: number[]): void => { for (const n of ns) { const m = NEIGHBOURS[n]!; if (k + m >= 0 && k + m < CELLS && Math.abs((k + m) % COLS - k % COLS) < 2) offshore[k] = Math.min(offshore[k]!, offshore[k + m]! + STEPS[n]!); } };
+  for (let k = 0; k < CELLS; k++) pass(k, [1, 3, 6, 7]); for (let k = CELLS - 1; k >= 0; k--) pass(k, [0, 2, 4, 5]);
+}
+for (let k = 0; k < CELLS; k++) tone[k] = land[k] ? Math.max(1, Math.round(LEVELS * Math.sqrt(Math.min(1, Math.max(0, height[k]!) / 2900)))) : -Math.min(12, Math.round(Math.sqrt(offshore[k]! * (0.75 + 0.5 * noise(X(k) / 40, Y(k) / 40, 71))) * 1.5));
+let heights = '';
+for (let k = 0; k < CELLS; k++) {
+  const i = k % COLS, w = i ? tone[k - 1]! : 0, s = k >= COLS ? tone[k - COLS]! : 0, d = i && k >= COLS ? tone[k - COLS - 1]! : 0;
+  const expected = d >= Math.max(w, s) ? Math.min(w, s) : d <= Math.min(w, s) ? Math.max(w, s) : w + s - d, off = tone[k]! - expected;
+  // Printable characters from '#', small differences first, leaving out the backslash.
+  const code = 35 + (off > 0 ? off * 2 - 1 : -off * 2); heights += String.fromCharCode(code >= 92 ? code + 1 : code);
+}
+writeFileSync(resolve('data/world-survey.json'), JSON.stringify({ coast, lakes, rivers, borders, relief: { west: WESTERN, south: SOUTHERN, step: 1, columns: COLS, rows: ROWS, top: 2900, levels: LEVELS, heights } }) + '\n');
+if (process.env.SURVEY_DEBUG) writeFileSync(process.env.SURVEY_DEBUG, Buffer.from(Float32Array.from(height).buffer));

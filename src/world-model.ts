@@ -3,7 +3,7 @@ import type { Geometry, Position } from 'geojson';
 import type { Dataset, MapDatasets } from './dataset-loader';
 import { beverlyHeight, smooth } from './terrain-elevation';
 import { centralTerrain } from '../data/phase4-config';
-import { beverlyHills } from '../data/source';
+import { beverlyHills } from '../data/beverly-hills';
 
 export type XY = readonly [number, number];
 export type Surface = 'sea' | 'wood' | 'farm' | 'meadow' | 'lowdensity' | 'lowrise' | 'midrise' | 'highrise' | 'town' | 'park' | 'military' | 'airport' | 'foreign' | 'lake' | 'pier';
@@ -40,7 +40,7 @@ export class SpatialIndex<T> {
 }
 const NONE: readonly never[] = [];
 /** Land outside the eleven districts that have been drawn: open country, painted from climate and relief alone. */
-const OUTER_LAND: ReadonlySet<string> = new Set(['ottoman', 'east-region', 'marseille', 'hollywood', 'foreign']);
+const OUTER_LAND: ReadonlySet<string> = new Set(['ottoman', 'marseille', 'hollywood', 'foreign']);
 /** Numbers on a grid without edges, stored in blocks of 32 by 32 so that a filled-in grid costs a few bytes a point instead of a map entry. */
 class Lattice<T extends Float64Array | Uint8Array> {
   private readonly chunks = new Map<number, T>();
@@ -176,7 +176,36 @@ const URBAN_BASE: Readonly<Record<string, number>> = {
 export const DENSITY = { highrise: 0.74, midrise: 0.47, lowrise: 0.22, lowdensity: 0.09 } as const;
 interface UrbanBlock { use: BlockUse; seed: number; }
 interface Core { x: number; y: number; peak: number; spread: number; }
-export interface ReliefContext { kind: 'sea' | 'city' | 'reserve' | 'foreign'; shore: number; border: number; far: number; arid: number; rise: number; range: number; }
+/** The relief of the whole world on a one-kilometre grid: heights in metres, and at sea how far off the coast a point lies. */
+class WorldRelief {
+  private readonly west: number; private readonly south: number; private readonly step: number; private readonly columns: number; private readonly rows: number;
+  private readonly values: Float32Array;
+  constructor(properties: Record<string, string | number | boolean>) {
+    this.west = Number(properties.west); this.south = Number(properties.south); this.step = Number(properties.step); this.columns = Number(properties.columns); this.rows = Number(properties.rows);
+    const text = String(properties.heights), levels = Number(properties.levels), top = Number(properties.top), columns = this.columns, tones = new Int16Array(columns * this.rows);
+    if (text.length !== tones.length) throw new Error('The world relief is incomplete.');
+    this.values = new Float32Array(tones.length);
+    for (let k = 0; k < tones.length; k++) {
+      // Each character is the difference from what the neighbours to the west and south suggest; see `scripts/survey-world.ts`.
+      const i = k % columns, w = i ? tones[k - 1] : 0, s = k >= columns ? tones[k - columns] : 0, d = i && k >= columns ? tones[k - columns - 1] : 0;
+      const read = text.charCodeAt(k), code = (read > 92 ? read - 1 : read) - 35;
+      const tone = tones[k] = (d >= Math.max(w, s) ? Math.min(w, s) : d <= Math.min(w, s) ? Math.max(w, s) : w + s - d) + (code & 1 ? (code + 1) / 2 : -code / 2);
+      this.values[k] = tone > 0 ? top * (tone / levels) ** 2 : tone;
+    }
+  }
+  /** Smoothly interpolated; negative at sea. */
+  at(x: number, y: number): number {
+    const east = (x - this.west) / this.step, north = (y - this.south) / this.step, u = Math.max(1, Math.min(this.columns - 3.001, east)), v = Math.max(1, Math.min(this.rows - 3.001, north));
+    // Off the grid there is only sea, which goes on getting deeper.
+    if (u !== east || v !== north) { const edge = Math.min(0, this.values[Math.floor(v) * this.columns + Math.floor(u)]); return -Math.min(12, Math.sqrt(edge * edge + 2.25 * Math.hypot(u - east, v - north) * this.step)); }
+    const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, n = this.columns, values = this.values;
+    const a0 = (1 - s) ** 3 / 6, a1 = (3 * s * s * s - 6 * s * s + 4) / 6, a3 = s * s * s / 6, a2 = 1 - a0 - a1 - a3;
+    const b0 = (1 - t) ** 3 / 6, b1 = (3 * t * t * t - 6 * t * t + 4) / 6, b3 = t * t * t / 6, b2 = 1 - b0 - b1 - b3;
+    const row = (k: number): number => values[k - 1] * a0 + values[k] * a1 + values[k + 1] * a2 + values[k + 2] * a3, k = j * n + i;
+    return row(k - n) * b0 + row(k) * b1 + row(k + n) * b2 + row(k + 2 * n) * b3;
+  }
+}
+export interface ReliefContext { kind: 'sea' | 'city' | 'reserve' | 'foreign'; shore: number; border: number; far: number; arid: number; rise: number; }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export class WorldModel {
   readonly bounds: readonly [number, number, number, number];
@@ -202,6 +231,8 @@ export class WorldModel {
   readonly stadium: XY | undefined;
   private readonly urbanBlocks = new Map<string, UrbanBlock>();
   private readonly airfield: XY | undefined;
+  private readonly relief: WorldRelief | undefined;
+  private readonly rivers = new DistanceField(5, 0.5, 0.3);
   constructor(data: MapDatasets) {
     const vertices = shapes(data.districts).flatMap(s => s.rings[0]);
     this.bounds = vertices.length ? [Math.min(...vertices.map(p => p[0])), Math.min(...vertices.map(p => p[1])), Math.max(...vertices.map(p => p[0])), Math.max(...vertices.map(p => p[1]))] : [0, 0, 0, 0];
@@ -215,7 +246,10 @@ export class WorldModel {
         for (let cx = Math.floor(Math.min(x0, x1) * 4); cx <= Math.floor(Math.max(x0, x1) * 4); cx++) for (let cy = Math.floor(Math.min(y0, y1) * 4); cy <= Math.floor(Math.max(y0, y1) * 4); cy++) this.mixed.add(cellKey(cx, cy));
       }
     }
-    this.blocks = indexShapes(data.blocks, 0.5); this.terrain = indexShapes(data.terrain, 1);
+    this.blocks = indexShapes(data.blocks, 0.5); this.terrain = indexShapes({ ...data.terrain, features: data.terrain.features.filter(f => f.properties.kind === 'band') }, 1);
+    const relief = data.terrain.features.find(f => f.properties.kind === 'world-relief');
+    this.relief = relief && new WorldRelief(relief.properties);
+    for (const f of data.terrain.features.filter(f => f.properties.kind === 'world-river')) for (const path of paths(f.geometry)) for (let i = 1; i < path.length; i++) this.rivers.add(path[i - 1], path[i]);
     for (const district of shapes(data.districts).filter(s => s.properties.id === 'beverly')) for (const ring of district.rings) for (let i = 1; i < ring.length; i++) {
       const a = ring[i - 1], b = ring[i], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (!length) continue;
@@ -408,27 +442,26 @@ export class WorldModel {
   }
   /** 0 in the green south, 1 in the dry north: the border follows the climate rather than the other way round. */
   aridityAt(x: number, y: number): number {
-    // The dry north ends at the eastern sea: the island beyond it is green. Further east the climate line lies a little higher.
-    if (y < 33 || x > 133.5) return 0;
-    y -= 0.17 * Math.max(0, x - 40);
+    // Only the north of the eastern continent is dry: neither the western continent nor the island off the east coast.
+    if (y < 33 || x < -12 || x > 268 && y < 135) return 0;
+    const line = y - 0.16 * Math.max(0, x - 50);
     // Dry country begins just north of the border and a little way in from the ocean, never along a straight line.
     const inland = (x - 0.4) * 0.72 + (y - 34) * 0.695;
-    return smooth((y - 32.4 - 4 * noise(x * 0.021 + 3, y * 0.021 + 7.7) - 4 * noise(x * 0.07, y * 0.07 + 2)) / 8) * smooth((inland - 1 - 6 * noise(x * 0.03 + 9, y * 0.03)) / 7);
+    return smooth((line - 32.4 - (4 + 14 * smooth((x - 45) / 60)) * noise(x * 0.021 + 3, y * 0.021 + 7.7) - 4 * noise(x * 0.07, y * 0.07 + 2)) / 15) * smooth((inland - 1 - 6 * noise(x * 0.03 + 9, y * 0.03)) / 9);
   }
-  /** The mountains between Monaco and Marseille: 0 off them, 1 along the crest line. They never reach the border itself. */
-  rangeAt(x: number, y: number): number {
-    if (x < 37.3 || x > 54 || y > 45) return 0;
-    const sway = (noise(y * 0.13 + 3, 7.5) - 0.5) * 6 + (noise(y * 0.4, x * 0.2) - 0.5) * 3;
-    return smooth((x - 37.4) / 4.5) * smooth((50.8 - 3.2 * smooth((15 - y) / 7) + sway - x) / 5) * smooth((45 - y) / 9);
-  }
+  /** Height in metres of the land outside Monaco, and at sea, as a negative number, a measure of the distance from the coast. */
+  worldHeightAt(x: number, y: number): number { return this.relief ? this.relief.at(x, y) : 0; }
+  /** Distance in km to the nearest of the world's larger rivers, capped at 5. */
+  riverDistance(x: number, y: number): number { return this.rivers.at(x, y); }
   /** How built-up the ground round Marseille's harbour is. The city itself is not drawn yet, only where it lies. */
   marseilleAt(x: number, y: number): number {
-    const reach = Math.hypot((x - 52.2) / 5.4, (y + 1) / 5.6) + (noise(x * 0.5 + 3, y * 0.5 + 9) - 0.5) * 0.55 + (noise(x * 1.7, y * 1.7) - 0.5) * 0.2;
+    const reach = Math.hypot((x - 108) / 6.4, (y + 21) / 7.4) + (noise(x * 0.5 + 3, y * 0.5 + 9) - 0.5) * 0.55 + (noise(x * 1.7, y * 1.7) - 0.5) * 0.2;
     return smooth((1 - reach) / 0.1);
   }
-  /** How rugged the country beyond the border is: ranges in some places, plains in others. */
-  ruggedAt(x: number, y: number): number {
-    return 0.22 + 0.78 * smooth((noise(x * 0.034 + 13, y * 0.034 + 41) * 0.7 + noise(x * 0.09, y * 0.09 + 5) * 0.3 - 0.33) / 0.3);
+  /** How densely the country is wooded, 0 to 1: a soft version of `wildAt` for country seen from far away. */
+  woodedAt(x: number, y: number): number {
+    const upland = noise(x * 0.045 + 5, y * 0.045 + 2) * 0.45 + noise(x * 0.14 + 1, y * 0.14 + 8) * 0.33 + noise(x * 0.42, y * 0.42) * 0.22;
+    return smooth((upland - 0.42) / 0.3);
   }
   /**
    * Whether open country is wooded. The same rule holds on both sides of the border, so the landscape carries
@@ -441,13 +474,7 @@ export class WorldModel {
   elevationAt(x: number, y: number, district = this.districtAt(x, y)): number {
     if (district === 'beverly') return beverlyHeight(x, y);
     if (district === 'reserve') return 8 + 70 * (noise(x * 0.24, y * 0.24) * 0.25 + noise(x * 0.75, y * 0.75) * 0.5 + noise(x * 1.8, y * 1.8) * 0.25);
-    const ridge = (f: number): number => {
-      const a = noise((x * 0.81 - y * 0.58) * f + 17, (x * 0.58 + y * 0.81) * f);
-      const b = noise((x * 0.31 + y * 0.95) * f * 1.8, (-x * 0.95 + y * 0.31) * f * 1.8 + 31);
-      return 1 - Math.abs((a * 0.6 + b * 0.4) * 2 - 1);
-    };
-    if (district === 'ottoman') return 40 + 560 * (ridge(0.23) * 0.5 + ridge(0.6) * 0.3 + ridge(1.5) * 0.14 + ridge(3.1) * 0.06);
-    if (OUTER_LAND.has(district)) return 40 + 330 * (noise(x * 0.19, y * 0.19) * 0.5 + ridge(0.4) * 0.3 + ridge(1.1) * 0.15 + ridge(2.5) * 0.05);
+    if (OUTER_LAND.has(district)) return Math.max(1, this.worldHeightAt(x, y));
     if (district === 'sea') return 0;
     let level = 4;
     if (this.hilly(x, y)) for (const band of this.terrain.at(x, y)) if (contains(band, x, y)) level = Math.max(level, Number(band.properties.level));
@@ -462,7 +489,7 @@ export class WorldModel {
     const border = this.borderDistance(x, y), foreign = OUTER_LAND.has(district);
     return {
       kind: district === 'sea' ? 'sea' : foreign ? 'foreign' : district === 'reserve' || district === 'fleet-port' ? 'reserve' : 'city',
-      shore: 0.3 + 0.7 * smooth(coast / 1.6), border, far: smooth(border / 9) * (foreign ? this.ruggedAt(x, y) : 1), arid: this.aridityAt(x, y), range: foreign ? this.rangeAt(x, y) : 0,
+      shore: 0.3 + 0.7 * smooth(coast / 1.6), border, far: smooth((border - 0.4) / 10), arid: this.aridityAt(x, y),
       rise: 0.2 + 0.8 * smooth((district === 'fleet-port' ? this.baseEdges.at(x, y) : this.cityEdgeDistance(x, y)) / 2.5),
     };
   }
@@ -475,15 +502,10 @@ export class WorldModel {
     if (context.kind === 'city') return 8 + beverly * context.shore;
     const rolling = 8 + 70 * (noise(x * 0.24, y * 0.24) * 0.25 + noise(x * 0.75, y * 0.75) * 0.5 + noise(x * 1.8, y * 1.8) * 0.25);
     if (context.kind === 'reserve') return (6 + (rolling - 6) * context.rise + beverly) * context.shore;
-    const ridge = (f: number): number => {
-      const a = noise((x * 0.81 - y * 0.58) * f + 17, (x * 0.58 + y * 0.81) * f);
-      const b = noise((x * 0.31 + y * 0.95) * f * 1.8, (-x * 0.95 + y * 0.31) * f * 1.8 + 31);
-      return 1 - Math.abs((a * 0.6 + b * 0.4) * 2 - 1);
-    };
-    const north = context.arid > 0 ? 40 + 560 * (ridge(0.23) * 0.5 + ridge(0.6) * 0.3 + ridge(1.5) * 0.14 + ridge(3.1) * 0.06) : 0;
-    const east = context.arid < 1 ? 40 + 330 * (noise(x * 0.19, y * 0.19) * 0.5 + ridge(0.4) * 0.3 + ridge(1.1) * 0.15 + ridge(2.5) * 0.05) : 0;
-    const mountains = context.range > 0 ? context.range * (120 + 1050 * Math.pow(ridge(0.15) * 0.62 + ridge(0.42) * 0.3 + ridge(1.1) * 0.08, 1.6)) : 0;
-    return (lerp(rolling, lerp(east, north, context.arid), context.far) + mountains + beverly) * context.shore;
+    if (!context.far) return (rolling + beverly) * context.shore;
+    // The surveyed relief of the world, with the detail a one-kilometre grid leaves out.
+    const height = Math.max(0, this.worldHeightAt(x, y)), grain = (noise(x * 0.9 + 4, y * 0.9) - 0.5) * 0.6 + (noise(x * 2.3, y * 2.3 + 9) - 0.5) * 0.3 + (noise(x * 5.7 + 3, y * 5.7) - 0.5) * 0.1;
+    return (lerp(rolling, height + grain * (26 + 0.16 * height), context.far) + beverly) * context.shore;
   }
   shadingElevationAt(x: number, y: number, district: string): number {
     return this.reliefAt(x, y, this.reliefContext(x, y, district));

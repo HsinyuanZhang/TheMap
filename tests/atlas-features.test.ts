@@ -39,7 +39,7 @@ test('almanac uses all district and neighbor data ids, independent of content ty
   const groups = almanacGroups(places, data);
   assert.equal(groups.districts.length, 11);
   assert.deepEqual(new Set(groups.districts.map((doc) => doc.metadata.id)), new Set(data.districts.features.map((feature) => feature.properties?.id)));
-  assert.deepEqual(new Set(groups.neighbors.map((doc) => doc.metadata.id)), new Set(['ottoman', 'east-region', 'marseille', 'hollywood', 'germany', 'magyar-island', 'ethiopia', 'nigeria', 'congo', 'serbia', 'genoa', 'belgium']));
+  assert.deepEqual(new Set(groups.neighbors.map((doc) => doc.metadata.id)), new Set(['ottoman', 'scandinavia', 'marseille', 'hollywood', 'germany', 'magyar-island', 'ethiopia', 'nigeria', 'congo', 'serbia', 'genoa', 'belgium']));
   assert.deepEqual(almanacGroups(places, undefined), { districts: [], neighbors: [] });
   assert.deepEqual(almanacGroups(new Map(), data), { districts: [], neighbors: [] });
 });

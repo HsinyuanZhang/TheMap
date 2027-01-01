@@ -157,7 +157,8 @@ for (const name of names) {
         if (existingName) assert.equal(buildingName, existingName, `${name}: inconsistent name for landmark ${id}`);
         else buildingNames.set(id, buildingName as string);
       } else {
-        if (!(name === 'labels' && id === 'reserve')) assert.ok(!seenIds.has(id), `${name}: duplicate id ${id}`);
+        // The reserve is labelled twice, and a country may have islands besides its mainland.
+        if (!(name === 'labels' && id === 'reserve') && name !== 'land') assert.ok(!seenIds.has(id), `${name}: duplicate id ${id}`);
         seenIds.add(id);
       }
     }
@@ -226,7 +227,7 @@ validatePhase4Data(datasets);
 const featureById = (collection: Collection, id: string) => collection.features.find((feature) => feature.properties?.id === id);
 for (const feature of landCollection.features) {
   const kind = requireString(feature.properties!, 'kind', 'land');
-  assert.ok(['monaco', 'ottoman', 'east-region', 'marseille', 'hollywood', 'foreign'].includes(kind), `land: unsupported kind ${kind}`);
+  assert.ok(['monaco', 'ottoman', 'marseille', 'hollywood', 'foreign'].includes(kind), `land: unsupported kind ${kind}`);
   // Countries that are only outlined so far may go without a name; everything else can be looked up.
   if (kind !== 'monaco' && (kind !== 'foreign' || feature.properties!.id || feature.properties!.name)) {
     requireString(feature.properties!, 'id', 'neighbor land');
@@ -282,13 +283,15 @@ assert.ok(Math.abs(districtArea - area(monaco)) <= overlappingDistrictArea + unc
   'districts must cover Monaco with only coordinate-precision overlap and boundary slivers');
 for (let first = 0; first < landCollection.features.length; first += 1) {
   for (let second = first + 1; second < landCollection.features.length; second += 1) {
-    assert.equal(intersect({
+    const overlap = intersect({
       type: 'FeatureCollection',
       features: [
         landCollection.features[first] as Feature<Polygon, Properties>,
         landCollection.features[second] as Feature<Polygon, Properties>,
       ],
-    }), null, 'neighbor land polygon interiors must not overlap');
+    });
+    // Two countries cut from the same coast meet it to within the rounding of the last digit.
+    if (overlap) assert.ok(area(overlap) < 1000, `countries ${first} and ${second} overlap by ${area(overlap).toFixed(0)} m²`);
   }
 }
 
@@ -572,7 +575,7 @@ for (const feature of districtCollection.features) {
   }
 }
 assertAreaCoverage(districtArea, area(monaco));
-const expectedLabelIds = [...districtIds, ...landCollection.features.filter((item) => ['ottoman', 'east-region'].includes(String(item.properties?.kind))).map((item) => String(item.properties?.id)), 'reserve'];
+const expectedLabelIds = [...districtIds, 'ottoman', 'germany', 'reserve'];
 const labelCollection = datasets.get('labels')!;
 assert.equal(labelCollection.features.length, 14, 'two reserve labels plus one label for each other district and for both neighbours on the land border are required');
 assertLabelCoverage(expectedLabelIds, labelCollection.features.map((item) => String(item.properties?.id)));
@@ -1100,8 +1103,8 @@ assert.equal(stationIds.size, sourceStations.length, 'station ids are generated 
 assert.ok([...stationIds].every((id) => !contentIds.has(id)), 'metro stations must use their own panel data');
 
 assert.equal(sourceDistricts.length, 11);
-assert.equal(sourceLand.length, 14, 'Monaco, the twelve named places around it and the countries that are only outlined');
-assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['belgium', 'congo', 'east-region', 'ethiopia', 'genoa', 'germany', 'hollywood', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'serbia']);
+assert.equal(sourceLand.length, 13, 'Monaco, the twelve named places around it and the countries that are only outlined');
+assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['belgium', 'congo', 'ethiopia', 'genoa', 'germany', 'hollywood', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'scandinavia', 'serbia']);
 assert.equal(new Set(sourcePoints.map((point) => point.id)).size, sourcePoints.length, 'source POI ids must be unique');
 assert.equal(new Set(sourceStations.map((station) => station.id)).size, sourceStations.length);
 assert.equal(sourceRoads.filter((road) => road.roadClass === 'motorway').length, 3);
