@@ -11,6 +11,7 @@ import {
   stitchPaths,
   type XY as GeometryXY,
 } from "./geometry";
+import { buildWorld, type WorldLand } from "./world";
 
 export type XY = readonly [number, number];
 export type Ring = readonly XY[];
@@ -25,7 +26,7 @@ export interface DistrictDefinition {
 }
 
 export interface LandDefinition {
-  kind: "monaco" | "ottoman" | "east-region";
+  kind: "monaco" | WorldLand["kind"];
   id?: string;
   name?: string;
   ring: Ring;
@@ -70,7 +71,7 @@ export interface ParkDefinition {
 
 export interface BoundaryDefinition {
   id: string;
-  kind: "coastline" | "north-border" | "reserve-city";
+  kind: "coastline" | "north-border" | "reserve-city" | "country-border";
   coordinates: Ring;
 }
 
@@ -171,10 +172,6 @@ const northernBorder = stitchPaths(fleetPortNorth, reserveNorth);
 /** The eastern land border, from the coast north to the corner. */
 export const easternBorder: readonly XY[] = naturalBorder([borderSouthEast, [35.5, 3.2], [36.6, 6.4], [37, 9.8], [35.8, 13.2], [35.2, 16.8],
   [36.4, 20.2], [37.1, 23.6], [36, 27], [35.4, 30.4], [36.6, 33], borderNorthEast], 23);
-// Beyond the territory the neighbours carry on well past any view of the map, with coasts and a mutual border of their own.
-const farEdge = { east: 160, north: 150 } as const;
-const neighbourBorder = naturalBorder([borderNorthEast, [39.5, 35.9], [43, 34.2], [47, 35.4], [52, 33.6], [57, 34.9], [63, 33], [70, 34.6], [78, 32.8],
-  [87, 34.4], [97, 32.6], [108, 34.8], [120, 33.2], [133, 35], [146, 33.4], [farEdge.east, 34.5]], 24);
 const reserveEastRaw = reserveLine([coast28ToEast[0]!, [28.2, 2.5], [27.6, 5.5], [28.1, 8.5], [29.2, 11.5], [28.3, 14.5], [27.4, 17.5],
   [28.5, 19.3], [31, 20], [32.6, 22.4], richmondNorthEast], 42);
 const [eastCoastTo17, eastUpper] = splitPathAtY(reserveEastRaw, 17);
@@ -184,15 +181,6 @@ const beverlyHarlem = windingBoundary([16, 9], eastLower.at(-1)! as GeometryXY, 
 const harlemBrooklynFull = windingBoundary([16, 17], eastMiddle.at(-1)! as GeometryXY, 0.75, 0.9);
 const [harlemBrooklyn, harlemRichmond] = splitPathAtX(harlemBrooklynFull, 21.4);
 const brooklynRichmond = windingBoundary(harlemBrooklyn.at(-1)! as GeometryXY, brooklynReserve.at(-1)! as GeometryXY, 0.5, -1.2);
-const farShore = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.2), 0.3, 2.4, seed, 1.5);
-const ottomanWestCoast = farShore([borderNorthWest, [-0.8, 35.3], [-2.4, 36.4], [-3, 38.2], [-4.8, 39.9], [-7.6, 40.9], [-8.6, 43.4], [-11.2, 45.6],
-  [-14.6, 46.6], [-15.8, 49.6], [-18.6, 52.4], [-22.4, 53.6], [-23.6, 57], [-27, 60], [-31.5, 61.5], [-33, 65.5], [-37, 69], [-42, 71], [-43.5, 76],
-  [-48, 80], [-54, 82.5], [-56, 88], [-61, 93], [-68, 96], [-70, 103], [-76, 109], [-84, 113], [-87, 121], [-94, 128], [-103, 133], [-106, 142],
-  [-112, farEdge.north]], 31);
-const eastRegionSouthCoast = farShore([borderSouthEast, [38.2, -0.4], [40.6, -1.7], [43.4, -1.3], [45.6, 0.5], [48.4, 1.9], [51.6, 1.2], [54.4, -1],
-  [57.8, -2.6], [61.5, -1.8], [64.5, 0.6], [68.5, 2.2], [73, 1], [77, -1.6], [82, -3.2], [88, -2], [93, 1], [99, 2.6], [106, 0.8], [112, -2.4],
-  [119, -4], [127, -2.2], [134, 1.2], [142, 2.8], [151, 0.6], [farEdge.east, -1.5]], 32);
-
 const manhattanRing = closeRing(stitchPaths(
   manhattanStGermain,
   reversePath(manhattanBeverly),
@@ -286,23 +274,12 @@ const monacoRing = closeRing(stitchPaths(
   reversePath(easternBorder),
   reversePath(coastline),
 ));
-const ottomanRing = closeRing(stitchPaths(
-  northernBorder,
-  neighbourBorder,
-  [neighbourBorder.at(-1)!, [farEdge.east, farEdge.north], ottomanWestCoast.at(-1)!],
-  reversePath(ottomanWestCoast),
-));
-const eastRegionRing = closeRing(stitchPaths(
-  eastRegionSouthCoast,
-  [eastRegionSouthCoast.at(-1)!, neighbourBorder.at(-1)!],
-  reversePath(neighbourBorder),
-  reversePath(easternBorder),
-));
+/** Everything beyond the territory: neighbours, far countries and the two cities still to be drawn. */
+const world = buildWorld({ northWest: borderNorthWest, northEast: borderNorthEast, southEast: borderSouthEast, northernBorder, easternBorder });
 
 export const land: readonly LandDefinition[] = [
   { kind: "monaco", ring: monacoRing },
-  { kind: "ottoman", id: "ottoman", name: "奥斯曼", ring: ottomanRing },
-  { kind: "east-region", id: "east-region", name: "东邻自治区", ring: eastRegionRing },
+  ...world.land,
 ];
 
 const batteryParkRing = closeRing([
@@ -595,6 +572,7 @@ export const generatedBoundaries: readonly BoundaryDefinition[] = [
   { id: "reserve-city-brooklyn", kind: "reserve-city", coordinates: brooklynReserve },
   { id: "reserve-city-richmond", kind: "reserve-city", coordinates: richmondReserve },
   { id: "reserve-city-east", kind: "reserve-city", coordinates: reserveEastBoundary },
+  ...world.borders.map((line) => ({ ...line, kind: "country-border" as const })),
 ];
 
 export const districtLabelPositions: Readonly<Record<string, readonly XY[]>> = {
@@ -646,14 +624,6 @@ export const beverlyHills = [
   { center: [26.7, 5.7] as XY, peak: 245, sigmaX: 2.1, sigmaY: 2.05 },
 ] as const;
 
-
-const allLandPoints = land.flatMap(({ ring }) => ring);
-export const metropolitanBounds = {
-  west: Math.min(...allLandPoints.map(([x]) => x)),
-  south: Math.min(...allLandPoints.map(([, y]) => y)),
-  east: Math.max(...allLandPoints.map(([x]) => x)),
-  north: Math.max(...allLandPoints.map(([, y]) => y)),
-} as const;
 
 export const internalBoundaries = [
   { id: "manhattan-st-germain", coordinates: manhattanStGermain },

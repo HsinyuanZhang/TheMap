@@ -226,8 +226,9 @@ validatePhase4Data(datasets);
 const featureById = (collection: Collection, id: string) => collection.features.find((feature) => feature.properties?.id === id);
 for (const feature of landCollection.features) {
   const kind = requireString(feature.properties!, 'kind', 'land');
-  assert.ok(['monaco', 'ottoman', 'east-region'].includes(kind), `land: unsupported kind ${kind}`);
-  if (kind !== 'monaco') {
+  assert.ok(['monaco', 'ottoman', 'east-region', 'marseille', 'hollywood', 'foreign'].includes(kind), `land: unsupported kind ${kind}`);
+  // Countries that are only outlined so far may go without a name; everything else can be looked up.
+  if (kind !== 'monaco' && (kind !== 'foreign' || feature.properties!.id || feature.properties!.name)) {
     requireString(feature.properties!, 'id', 'neighbor land');
     requireString(feature.properties!, 'name', 'neighbor land');
   }
@@ -571,9 +572,9 @@ for (const feature of districtCollection.features) {
   }
 }
 assertAreaCoverage(districtArea, area(monaco));
-const expectedLabelIds = [...districtIds, ...landCollection.features.filter((item) => item.properties?.kind !== 'monaco').map((item) => String(item.properties?.id)), 'reserve'];
+const expectedLabelIds = [...districtIds, ...landCollection.features.filter((item) => ['ottoman', 'east-region'].includes(String(item.properties?.kind))).map((item) => String(item.properties?.id)), 'reserve'];
 const labelCollection = datasets.get('labels')!;
-assert.equal(labelCollection.features.length, 14, 'two reserve labels plus one label for each other region are required');
+assert.equal(labelCollection.features.length, 14, 'two reserve labels plus one label for each other district and for both neighbours on the land border are required');
 assertLabelCoverage(expectedLabelIds, labelCollection.features.map((item) => String(item.properties?.id)));
 assert.equal(labelCollection.features.filter((item) => item.properties?.id === 'reserve').length, 2);
 for (const label of labelCollection.features) {
@@ -1099,7 +1100,8 @@ assert.equal(stationIds.size, sourceStations.length, 'station ids are generated 
 assert.ok([...stationIds].every((id) => !contentIds.has(id)), 'metro stations must use their own panel data');
 
 assert.equal(sourceDistricts.length, 11);
-assert.equal(sourceLand.filter((feature) => feature.kind !== 'monaco').length, 2);
+assert.equal(sourceLand.length, 14, 'Monaco, the twelve named places around it and the countries that are only outlined');
+assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['belgium', 'congo', 'east-region', 'ethiopia', 'genoa', 'germany', 'hollywood', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'serbia']);
 assert.equal(new Set(sourcePoints.map((point) => point.id)).size, sourcePoints.length, 'source POI ids must be unique');
 assert.equal(new Set(sourceStations.map((station) => station.id)).size, sourceStations.length);
 assert.equal(sourceRoads.filter((road) => road.roadClass === 'motorway').length, 3);

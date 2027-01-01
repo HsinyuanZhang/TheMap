@@ -86,7 +86,7 @@ test('style includes local sky, light, generated borders, and all dataset source
   const painted = style.sources['painted-terrain'];
   assert.ok(painted?.type === 'raster');
   assert.equal(painted.tileSize, 512);
-  assert.equal(painted.minzoom, 7);
+  assert.equal(painted.minzoom, 5);
   assert.equal(painted.maxzoom, 15);
   assert.ok(painted.tiles?.every(url => url.startsWith('paint://')));
 });
@@ -94,7 +94,7 @@ test('style includes local sky, light, generated borders, and all dataset source
 test('rendering layers use the requested LOD and building-height expressions', () => {
   const style = createMapStyle('/', emptyMapDatasets());
   const byId = new Map(style.layers.map((layer) => [layer.id, layer]));
-  assert.equal(byId.get('highways')?.minzoom, 7.2);
+  assert.equal(byId.get('highways')?.minzoom, 8.2);
   assert.equal(byId.get('terrain-contours')?.minzoom, 13);
   assert.equal(byId.get('parks-hit')?.minzoom, undefined);
   assert.equal(byId.get('blocks-fill')?.minzoom, 13.5);

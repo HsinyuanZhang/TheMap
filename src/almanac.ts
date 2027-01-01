@@ -149,7 +149,7 @@ export class AlmanacModal {
 
   private renderDistricts(): void {
     const title = document.createElement('h2');
-    title.textContent = '行政区划与周边邻区';
+    title.textContent = '行政区划与周边地区';
     this.body.append(title);
 
     const { districts, neighbors } = almanacGroups(this.places, this.datasets);
@@ -191,7 +191,7 @@ export class AlmanacModal {
     };
 
     appendGroup('摩纳哥十一个城区', districts);
-    if (neighbors.length) appendGroup('周边邻区', neighbors);
+    if (neighbors.length) appendGroup('海峡对岸与周边地区', neighbors);
   }
 
   private renderPlaces(): void {

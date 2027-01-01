@@ -4,7 +4,7 @@ import { smooth } from './terrain-elevation';
 import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from './world-model';
 
 /** `close` is the zoom at which Manhattan's surveyed blocks take over from the painted ground, fading in over `fade`. */
-export const PAINT = { tileSize: 512, bleed: 4, minzoom: 7, maxzoom: 15, close: 13.5, fade: 0.3, cacheBytes: 32 * 1024 * 1024 } as const;
+export const PAINT = { tileSize: 512, bleed: 4, minzoom: 5, maxzoom: 15, close: 13.5, fade: 0.3, cacheBytes: 32 * 1024 * 1024 } as const;
 /**
  * A light, daytime palette in the manner of a consumer map: pale warm ground, soft greens, clear blue water.
  * Every colour the painter uses is named here, so the whole look can be changed in one place.
@@ -17,7 +17,7 @@ export const SURFACE_COLORS: Record<Surface, readonly [number, number, number]> 
 /** Field tones stay close to the farm colour: from a distance farmland is one mottled surface, not a quilt. */
 const FIELDS = [[227, 240, 205], [220, 236, 198], [230, 241, 209], [216, 233, 194], [229, 238, 204], [223, 239, 201], [219, 234, 197]];
 const GROUND = {
-  shallows: [184, 221, 248], shore: [246, 241, 224], hedge: [198, 220, 178], pasture: [224, 236, 203], arid: [245, 235, 211],
+  shallows: [184, 221, 248], shore: [246, 241, 224], hedge: [198, 220, 178], pasture: [224, 236, 203], arid: [243, 229, 196], rock: [228, 220, 205],
   canopy: [[176, 215, 158], [198, 229, 180]], street: [255, 255, 255], yard: [236, 233, 224], yardLane: [250, 249, 245],
   runway: [203, 200, 220], apron: [221, 219, 235], taxiway: [213, 210, 228], terminal: [200, 196, 221], aircraft: [255, 255, 255], terminalShadow: [150, 146, 176],
 } as const;
@@ -137,9 +137,14 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
       } else if (sample.surface === 'foreign') {
         // The same country as inside the border, a shade paler: woods on the hills, pasture below, dry ground to the north.
         color = world.wildAt(x, y) ? blend([...GROUND.canopy[0]], GROUND.canopy[1], noise(x * 2.5, y * 2.5) * 0.45 + noise(x * 9, y * 9) * 0.55 * canopy) : blend([...GROUND.pasture], GROUND.arid, relief.arid);
-        color = blend(color, SURFACE_COLORS.foreign, 0.38 * smooth(relief.border / 2.5));
+        color = blend(color, SURFACE_COLORS.foreign, 0.38 * smooth(relief.border / 2.5) * (1 - 0.7 * relief.arid));
+        // Bare rock takes over from the woods towards the crests of the mountains.
+        if (relief.range) color = blend(color, GROUND.rock, 0.75 * relief.range * smooth(((east + west + up + down) / 4 - 380) / 520));
+        if (sample.district === 'marseille') color = blend(color, SURFACE_COLORS.midrise, 0.95 * world.marseilleAt(x, y));
         texture += (noise(x * 0.7 + 9, y * 0.7) - 0.5) * 2.5;
         shade = lerp(shade, Math.max(0.82, Math.min(1.05, 1 + (illumination - lightUp) * 0.46)), relief.far);
+        // Mountain flanks are far steeper: their shading levels off gently instead of running into a flat dark tone.
+        if (relief.range) shade = lerp(shade, illumination < lightUp ? 1 - 0.24 * Math.tanh((lightUp - illumination) * 1.15) : 1 + 0.06 * Math.tanh((illumination - lightUp) * 2), relief.range);
       } else if (sample.surface === 'military') {
         color = blend([...SURFACE_COLORS.military], GROUND.yard, noise(x * 0.8, y * 0.8) * 0.7 + noise(x * 3.2, y * 3.2) * 0.3);
         const yard = world.streetAt(x, y, 0.3, 0.5);

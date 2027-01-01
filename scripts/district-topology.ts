@@ -248,11 +248,13 @@ export function validateDistrictTopology(): DistrictTopologyReport {
     return { id, district: station.district, position: station.position };
   });
 
+  const allIds = [...districts.map((district) => district.id), ...land.flatMap((region) => region.id ?? [])];
+  assert.equal(new Set(allIds).size, allIds.length, 'mapped region IDs must be unique');
+  // Only the two neighbours on the land border are labelled from the data; the rest of the world has its names on the world map.
   const regionIds = [
     ...districts.map((district) => district.id),
-    ...land.filter((region) => region.kind !== 'monaco' && region.id).map((region) => region.id!),
+    ...land.filter((region) => region.kind === 'ottoman' || region.kind === 'east-region').map((region) => region.id!),
   ];
-  assert.equal(new Set(regionIds).size, regionIds.length, 'mapped region IDs must be unique');
   const labelCounts = Object.fromEntries(regionIds.map((id) => [id, districtLabelPositions[id]?.length ?? 1]));
   assert.equal(labelCounts.reserve, 2, 'reserve must have exactly two labels');
   for (const id of regionIds.filter((id) => id !== 'reserve')) assert.equal(labelCounts[id], 1, `${id} must have one label`);

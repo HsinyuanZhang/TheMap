@@ -1947,7 +1947,7 @@ function generateTrees(): Feature<Polygon, Properties>[] {
 function generateLabels(): Feature<Point, Properties>[] {
   const areas = [
     ...districts.map((district) => ({ id: district.id, name: district.name, kind: "district", priority: 10, ring: district.ring, note: district.note })),
-    ...land.filter((region) => region.kind !== "monaco").map((region) => ({
+    ...land.filter((region) => region.kind === "ottoman" || region.kind === "east-region").map((region) => ({
       id: region.id!, name: region.name!, kind: "neighbor", priority: 5, ring: region.ring, note: undefined,
     })),
   ];

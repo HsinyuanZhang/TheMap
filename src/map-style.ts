@@ -25,7 +25,7 @@ export const MAP_PALETTE = {
   woods: surfaceColor('wood'), parks: surfaceColor('park'),
   farmTones: ['#e3f0cd', '#dcecc6', '#e6f1d1', '#d8e9c2', '#e5eecc', '#dfefc9', '#dbeac5'],
   roads: '#ffffff', roadCasing: '#d4cfc4', highways: '#fbd971', highwayCasing: '#e6a93c',
-  boundary: '#9f98ac', districtBoundary: '#8f889e', military: surfaceColor('military'),
+  boundary: '#9f98ac', districtBoundary: '#8f889e', countryBorder: '#8d8598', home: '#f0906a', homeOutline: '#c05a3c', military: surfaceColor('military'),
   metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7' },
   blockTypes: {
     highrise: surfaceColor('highrise'), midrise: surfaceColor('midrise'), lowrise: surfaceColor('lowrise'), lowdensity: surfaceColor('lowdensity'),
@@ -195,6 +195,24 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
           '#9b937a'],
         'fill-opacity': 0,
       },
+    },
+    // On the world map both halves of Monaco, one on either side of the strait, carry the same tint.
+    {
+      id: 'home-tint', type: 'fill', source: 'land', maxzoom: 9.2,
+      filter: ['in', ['get', 'kind'], ['literal', ['monaco', 'hollywood']]],
+      paint: { 'fill-color': MAP_PALETTE.home, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0.34, 9.2, 0] },
+    },
+    {
+      id: 'home-outline', type: 'line', source: 'land', maxzoom: 9.2,
+      filter: ['in', ['get', 'kind'], ['literal', ['monaco', 'hollywood']]],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': MAP_PALETTE.homeOutline, 'line-width': 1.3, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0.85, 9.2, 0] },
+    },
+    {
+      id: 'country-borders', type: 'line', source: 'boundaries',
+      filter: ['==', ['get', 'kind'], 'country-border'],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': MAP_PALETTE.countryBorder, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 9, 1.6], 'line-opacity': 0.85, 'line-dasharray': [4, 3] },
     },
     // Watercourses are drawn to scale: a width in metres becomes pixels, with a floor so they survive zooming out.
     {

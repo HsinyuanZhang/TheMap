@@ -21,8 +21,8 @@ test('URL hash parses and formats place and camera state with zoom and pitch cla
     place: 'continental-tower',
     camera: { zoom: 15.5, lat: 40.02, lng: -149.91, pitch: 75, bearing: -18 },
   });
-  assert.deepEqual(parseCameraParam('5/40.1/-149.8'), {
-    zoom: 8.4, lat: 40.1, lng: -149.8, pitch: 0, bearing: 0,
+  assert.deepEqual(parseCameraParam('4/40.1/-149.8'), {
+    zoom: 5.8, lat: 40.1, lng: -149.8, pitch: 0, bearing: 0,
   });
   assert.equal(parseCameraParam('not-a-camera'), undefined);
   assert.equal(parseCameraParam('12/99/-149.8'), undefined);

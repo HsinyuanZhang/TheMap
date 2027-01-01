@@ -58,6 +58,7 @@ const almanacButton = element<HTMLButtonElement>('open-almanac');
 const shareButton = element<HTMLButtonElement>('open-share');
 const helpButton = element<HTMLButtonElement>('open-help');
 const resetOverviewButton = element<HTMLButtonElement>('reset-overview');
+const worldViewButton = element<HTMLButtonElement>('world-view');
 const brandHome = element<HTMLAnchorElement>('brand-home');
 const allBuildings3d = element<HTMLInputElement>('all-buildings-3d');
 const layersToggle = element<HTMLButtonElement>('layers-toggle');
@@ -124,6 +125,7 @@ function hydrateStaticIcons(): void {
   shareButton.innerHTML = `${UI_ICONS.share}<span class="btn-lbl">分享</span>`;
   helpButton.innerHTML = UI_ICONS.help;
   resetOverviewButton.innerHTML = UI_ICONS.home;
+  worldViewButton.innerHTML = UI_ICONS.globe;
   shareCopyUrl.innerHTML = `${UI_ICONS.link}<span>复制当前链接</span>`;
   shareDownloadPng.innerHTML = `${UI_ICONS.download}<span>导出视图海报</span><span class="sub">1600×900 PNG</span>`;
   updateLayersToggleLabel();
@@ -471,7 +473,7 @@ function handleHover(hover: MapHoverInfo | undefined): void {
       return;
     }
     name = place.metadata.name;
-    sub = place.metadata.type === '城区' || place.metadata.type === '邻区'
+    sub = place.metadata.type === '城区' || place.metadata.type === '邻区' || place.metadata.district === '待定'
       ? place.metadata.type
       : `${place.metadata.type} · ${place.metadata.district}`;
   }
@@ -707,6 +709,10 @@ async function start(): Promise<void> {
       mapController?.resetOverview();
       replaceCameraHash(undefined);
     });
+    worldViewButton.addEventListener('click', () => {
+      closePanel(true);
+      mapController?.showWorld();
+    });
     brandHome.addEventListener('click', (event) => {
       event.preventDefault();
       closePanel(true);
@@ -871,6 +877,10 @@ window.addEventListener('keydown', (event) => {
     closePanel(true);
     mapController?.resetOverview();
     replaceCameraHash(undefined);
+  } else if (event.key === 'g' || event.key === 'G') {
+    event.preventDefault();
+    closePanel(true);
+    mapController?.showWorld();
   } else if (event.key === '+' || event.key === '=') {
     event.preventDefault();
     mapController?.zoomBy(0.8);

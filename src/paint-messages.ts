@@ -3,8 +3,8 @@ import { emptyDataset } from './dataset-loader';
 import type { PaintView } from './terrain-painter';
 import { toLngLat } from './world-model';
 
-/** A coarse picture of the whole region, shown at once and left under the tiles so that no view, however tilted, runs off the painted ground. */
-export const FIRST_VIEW: PaintView = { west: -120, south: -60, east: 170, north: 160, width: 512, height: 388 };
+/** A coarse picture of the whole world, shown at once and left under the tiles so that no view, however tilted, runs off the painted ground. */
+export const FIRST_VIEW: PaintView = { west: -125, south: -125, east: 175, north: 140, width: 512, height: 452 };
 export const FIRST_COORDINATES: [[number, number], [number, number], [number, number], [number, number]] = [
   toLngLat([FIRST_VIEW.west, FIRST_VIEW.north]), toLngLat([FIRST_VIEW.east, FIRST_VIEW.north]),
   toLngLat([FIRST_VIEW.east, FIRST_VIEW.south]), toLngLat([FIRST_VIEW.west, FIRST_VIEW.south]),

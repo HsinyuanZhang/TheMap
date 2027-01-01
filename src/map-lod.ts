@@ -6,7 +6,8 @@ export const MAP_LOD = {
 } as const;
 
 export const MAP_ZOOM = {
-  metro: 7, region: 7.2, woods: 8.5, parks: 9.5, blocks: MAP_LOD.mid.min,
+  // Below `region` the map shows the world, and Monaco is one country among others; above it the city is drawn.
+  metro: 7, region: 8.2, woods: 8.5, parks: 9.5, blocks: MAP_LOD.mid.min,
   farms: 11, texture: 11.5, extrusion: MAP_LOD.near.min, contours: 13,
   districtLabelEnd: 13.2, flat: 13.5, detailLabels: 13.5, flatFull: 13.8,
   duplicateLabels: MAP_LOD.close.min,

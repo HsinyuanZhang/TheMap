@@ -3,6 +3,7 @@ import type { Feature, LineString, Position } from 'geojson';
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { Dataset, MapDatasets } from './dataset-loader';
+import { MAP_ZOOM } from './map-lod';
 import { inRing, toKm, toLngLat } from './world-model';
 
 const expr = (value: unknown[]): ExpressionSpecification => value as ExpressionSpecification;
@@ -35,7 +36,22 @@ const districtAnchors: Record<string, { far: readonly [number, number]; near: re
   richmond: { far: [27.2, 23.4], near: [26.8, 22.7] },
   'fleet-port': { far: [7, 29.1], near: [6.2, 29.1] },
 };
-const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], 'east-region': [43, 17.5] };
+const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], 'east-region': [56, 21] };
+
+interface NamedPoint { name: string; at: readonly [number, number]; kind: 'country' | 'home' | 'part' | 'city' | 'sea'; near?: boolean; }
+/** The names of the world map, in km. Those marked `near` also show from close up; the others have a label of their own there. */
+const WORLD_NAMES: readonly NamedPoint[] = [
+  { name: '摩纳哥', at: [17, 11], kind: 'home' }, { name: '好莱坞区', at: [-19, 12.6], kind: 'part', near: true },
+  { name: '奥斯曼', at: [40, 62], kind: 'country' }, { name: '埃塞俄比亚', at: [105, 70], kind: 'country', near: true },
+  { name: '尼日利亚', at: [60, 102], kind: 'country', near: true }, { name: '刚果', at: [102, 106], kind: 'country', near: true }, { name: '东邻自治区', at: [55, 27], kind: 'country' }, { name: '德意志', at: [104, -18], kind: 'country', near: true },
+  { name: '塞尔维亚', at: [115, 35], kind: 'country', near: true }, { name: '热那亚', at: [127, 12], kind: 'country', near: true }, { name: '比利时', at: [87, -54], kind: 'country', near: true },
+  { name: '马扎尔岛', at: [142, 42.5], kind: 'country', near: true }, { name: '马赛', at: [52.4, -0.6], kind: 'city', near: true },
+  { name: '太平洋', at: [12, -52], kind: 'sea' },
+];
+const SEA_NAMES: readonly NamedPoint[] = [{ name: '太平洋', at: [19, -4.5], kind: 'sea' }, { name: '海峡', at: [-5.4, 9], kind: 'sea' }];
+function namedPoints(names: readonly NamedPoint[]): Dataset {
+  return collection(names.map(({ name, at, kind, near }) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: toLngLat(at) }, properties: { name, kind, near: near ? 1 : 0 } })));
+}
 
 export function tagManhattanGeometry(data: Dataset, districts: Dataset): Dataset {
   const geometry = districts.features.find(f => f.properties.id === 'manhattan')?.geometry;
@@ -124,7 +140,8 @@ export function overlaySources(data: MapDatasets): StyleSpecification['sources']
     'road-shields': { type: 'geojson', data: createHighwayShields(data.roads) },
     'metro-display': { type: 'geojson', data: createMetroDisplay(data.metro_lines) },
     'metro-ends': { type: 'geojson', data: createMetroEnds(data.metro_lines) },
-    'sea-labels': { type: 'geojson', data: collection([['太平洋', -7, 15], ['海峡', 19, -3]].map(([name, x, y]) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: toLngLat([Number(x), Number(y)]) }, properties: { name } }))) },
+    'sea-labels': { type: 'geojson', data: namedPoints(SEA_NAMES) },
+    'world-labels': { type: 'geojson', data: namedPoints(WORLD_NAMES) },
   };
 }
 
@@ -143,7 +160,7 @@ export function roadLayers(): LayerSpecification[] {
     { id: 'local-roads', kind: ['local', 'hillroad'], zoom: 10.2, casing: 1.3, width: 0.65, color: '#ffffff' },
     { id: 'rural-roads', kind: ['rural'], zoom: 10.2, casing: 1.15, width: 0.55, color: '#ffffff' },
     { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 1.6, width: 0.85, color: '#ffffff' },
-    { id: 'highways', kind: ['motorway'], zoom: 7.2, casing: 2.8, width: 1.7, color: '#fbd971' },
+    { id: 'highways', kind: ['motorway'], zoom: MAP_ZOOM.region, casing: 2.8, width: 1.7, color: '#fbd971' },
   ];
   const layers: LayerSpecification[] = [];
   for (const casing of [true, false]) for (const road of classes) {
@@ -154,7 +171,7 @@ export function roadLayers(): LayerSpecification[] {
         // From far out only the motorways carry the eye; the arterials come up to full strength as the city fills the view.
         'line-opacity': road.id === 'arterials' ? expr(['interpolate', ['linear'], ['zoom'], 9.5, casing ? 0.55 : 0.8, 11.5, 1]) : 1 } });
   }
-  layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: 7.2, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.25, 13, 0.5, 20, 1] } });
+  layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.25, 13, 0.5, 20, 1] } });
   return layers;
 }
 
@@ -162,15 +179,15 @@ export function metroLayers(): LayerSpecification[] {
   const offset = expr(['interpolate', ['linear'], ['zoom'], 7.2, metroOffset(1), 12, metroOffset(1.4)]);
   const stationColor = expr(['match', ['get', 'lines'], ...Object.entries(METRO_COLORS).flat(), '#6e6e73']);
   return [
-    { id: 'metro-casing', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 3.8, 12, 4.8], 'line-offset': offset, 'line-opacity': metroOpacity } },
-    { id: 'metro-lines', type: 'line', source: 'metro-display', minzoom: 7.2, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': lineColor, 'line-width': metroWidth, 'line-offset': offset, 'line-opacity': metroOpacity } },
-    ...[false, true].map(transfer => ({ id: transfer ? 'transfer-stations' : 'normal-stations', type: 'circle' as const, source: 'metro_stations', minzoom: 7.2,
+    { id: 'metro-casing', type: 'line', source: 'metro-display', minzoom: MAP_ZOOM.region, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 3.8, 12, 4.8], 'line-offset': offset, 'line-opacity': metroOpacity } },
+    { id: 'metro-lines', type: 'line', source: 'metro-display', minzoom: MAP_ZOOM.region, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': lineColor, 'line-width': metroWidth, 'line-offset': offset, 'line-opacity': metroOpacity } },
+    ...[false, true].map(transfer => ({ id: transfer ? 'transfer-stations' : 'normal-stations', type: 'circle' as const, source: 'metro_stations', minzoom: MAP_ZOOM.region,
       filter: expr(['==', ['get', 'transfer'], transfer ? 1 : 0]), paint: { 'circle-radius': expr(['interpolate', ['linear'], ['zoom'], 7.2, transfer ? 2.8 : 1.7, 14, transfer ? 4.4 : 2.7]), 'circle-color': '#ffffff', 'circle-stroke-color': transfer ? '#2c2c2e' : stationColor, 'circle-stroke-width': transfer ? 1.4 : 1.1, 'circle-opacity': metroOpacity, 'circle-stroke-opacity': metroOpacity } })),
   ];
 }
 
 function badge(id: string, source: string, image: string | ExpressionSpecification, text: string | ExpressionSpecification): LayerSpecification {
-  return { id, type: 'symbol', source, minzoom: 7.2, layout: { 'icon-image': image, 'icon-text-fit': 'both', 'icon-text-fit-padding': [2, 5, 2, 5], 'text-field': text, 'text-font': ['DejaVu Sans'], 'text-size': 10.5, 'symbol-spacing': 160, 'text-allow-overlap': false, 'icon-allow-overlap': false, 'text-padding': 5, 'icon-padding': 5 }, paint: { 'text-color': '#ffffff' } };
+  return { id, type: 'symbol', source, minzoom: MAP_ZOOM.region, layout: { 'icon-image': image, 'icon-text-fit': 'both', 'icon-text-fit-padding': [2, 5, 2, 5], 'text-field': text, 'text-font': ['DejaVu Sans'], 'text-size': 10.5, 'symbol-spacing': 160, 'text-allow-overlap': false, 'icon-allow-overlap': false, 'text-padding': 5, 'icon-padding': 5 }, paint: { 'text-color': '#ffffff' } };
 }
 
 function plate(id: string, filter: ExpressionSpecification, minzoom: number, overview = false): LayerSpecification {
@@ -186,8 +203,18 @@ function plate(id: string, filter: ExpressionSpecification, minzoom: number, ove
 const districtText = expr(['step', ['zoom'], ['get', 'name'], 10.2,
   ['case', ['has', 'note'], ['format', ['get', 'name'], {}, '\n', {}, ['get', 'note'], { 'font-scale': 0.52 }], ['get', 'name']]]);
 
+function worldLabels(id: string, filter: ExpressionSpecification, range: { minzoom?: number; maxzoom: number }): LayerSpecification {
+  const byKind = (home: unknown, part: unknown, city: unknown, sea: unknown, country: unknown): ExpressionSpecification => expr(['match', ['get', 'kind'], 'home', home, 'part', part, 'city', city, 'sea', sea, country]);
+  return { id, type: 'symbol', source: 'world-labels', ...range, filter,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-letter-spacing': byKind(0.06, 0.02, 0.04, 0.4, 0.14),
+      'text-size': ['interpolate', ['linear'], ['zoom'], 6, byKind(13, 10.5, 11, 14, 11.5), 8.2, byKind(20, 15, 15, 20, 17), 12, byKind(26, 24, 20, 24, 24)],
+      'text-rotate': byKind(0, 0, 0, -10, 0), 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.5, 'text-allow-overlap': false, 'text-padding': 1,
+      'symbol-sort-key': byKind(0, 1, 2, 4, 3) },
+    paint: { 'text-color': byKind('#8a3b2a', '#8a3b2a', '#4a4550', '#4f8fc4', '#6b6570'), 'text-halo-color': byKind('#ffffff', '#ffffff', '#ffffff', '#c4e2f8', '#ffffff'), 'text-halo-width': 1.6, 'text-halo-blur': 0.4 } };
+}
+
 export function labelLayers(): LayerSpecification[] {
-  const district = (id: string, filter: ExpressionSpecification, vertical = false, neighbor = false, minzoom = 7.2): LayerSpecification => ({
+  const district = (id: string, filter: ExpressionSpecification, vertical = false, neighbor = false, minzoom: number = MAP_ZOOM.region): LayerSpecification => ({
     id, type: 'symbol', source: 'labels', minzoom, maxzoom: 13.2, filter,
     layout: { 'text-field': vertical || neighbor ? ['get', 'name'] : districtText, 'text-writing-mode': vertical ? ['vertical'] : ['horizontal'], 'text-font': ['DejaVu Sans'], 'text-letter-spacing': vertical ? 0 : neighbor ? 0.22 : ['interpolate', ['linear'], ['zoom'], FAR_LABEL_ZOOM, 0.1, 11.5, 0.22], 'text-line-height': 1.28,
       'text-size': ['interpolate', ['linear'], ['zoom'], 9.2, neighbor ? 12 : 13, 12.9, neighbor ? 24 : 32], 'text-variable-anchor': vertical ? ['center'] : ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.6, 'text-allow-overlap': false, 'text-padding': 2, 'symbol-sort-key': ['get', 'priority'] },
@@ -195,7 +222,7 @@ export function labelLayers(): LayerSpecification[] {
   });
   // From far out the names come before the road shields and line badges, which repeat and can give way.
   const farDistricts: LayerSpecification = {
-    id: 'district-labels-far', type: 'symbol', source: 'labels', minzoom: 7.2, maxzoom: FAR_LABEL_ZOOM, filter: expr(['==', ['get', 'view'], 'far']),
+    id: 'district-labels-far', type: 'symbol', source: 'labels', minzoom: MAP_ZOOM.region, maxzoom: FAR_LABEL_ZOOM, filter: expr(['==', ['get', 'view'], 'far']),
     layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-letter-spacing': 0.04, 'text-size': ['interpolate', ['linear'], ['zoom'], 8.4, 11, FAR_LABEL_ZOOM, 13],
       'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.4, 'text-allow-overlap': false, 'text-padding': 1 },
     paint: { 'text-color': '#4a4550', 'text-halo-color': '#ffffff', 'text-halo-width': 2.4, 'text-halo-blur': 0.4 },
@@ -208,8 +235,10 @@ export function labelLayers(): LayerSpecification[] {
   const metroBadges = badge('metro-badges', 'metro-ends', expr(['concat', 'metro-badge-', ['get', 'id']]), expr(['get', 'id']));
   if (metroBadges.type === 'symbol') { metroBadges.layout = { ...metroBadges.layout, 'text-offset': ['match', ['get', 'id'], 'U1', ['literal', [-1.7, 1.8]], 'U2', ['literal', [1.7, 1.8]], ['literal', [0, 1.8]]] }; metroBadges.paint = { ...metroBadges.paint, 'text-opacity': metroOpacity, 'icon-opacity': metroOpacity }; }
   return [
+    worldLabels('outer-labels', expr(['==', ['get', 'near'], 1]), { minzoom: MAP_ZOOM.region, maxzoom: 13.2 }),
+    worldLabels('world-labels', expr(['!=', ['get', 'name'], '']), { maxzoom: MAP_ZOOM.region }),
     district('reserve-east-label', expr(east), true), district('neighbor-labels', expr(['==', ['get', 'kind'], 'neighbor']), false, true),
-    { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: 7.2, maxzoom: 13.2, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 18, 'text-letter-spacing': 0.36, 'text-rotate': -10 }, paint: { 'text-color': '#4f8fc4', 'text-opacity': 0.85, 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.2 } },
+    { id: 'sea-labels', type: 'symbol', source: 'sea-labels', minzoom: MAP_ZOOM.region, maxzoom: 13.2, layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 18, 'text-letter-spacing': 0.36, 'text-rotate': -10 }, paint: { 'text-color': '#4f8fc4', 'text-opacity': 0.85, 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.2 } },
     { id: 'road-labels', type: 'symbol', source: 'roads', minzoom: 12.2, filter: ['all', ['==', ['get', 'class'], 'arterial'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 10 }, paint: { 'text-color': '#6e6e73', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
     badge('highway-shields', 'road-shields', 'highway-shield', expr(['get', 'id'])),
     // Later layers are placed first: a district's name goes before the shields along the motorways, which repeat.
@@ -222,7 +251,7 @@ export function labelLayers(): LayerSpecification[] {
     station(false), station(true), metroBadges,
     plate('landmark-labels', placeFilter(['all', ['==', ['get', 'category'], '地标'], ['!', important]]), 11),
     farDistricts,
-    plate('overview-place-labels', placeFilter(important), 7.2, true),
+    plate('overview-place-labels', placeFilter(important), MAP_ZOOM.region, true),
   ];
 }
 

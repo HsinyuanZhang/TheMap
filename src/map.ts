@@ -36,7 +36,7 @@ import { layerIds, type LayerGroup } from './map-layer-groups';
 import { createRegionalBlockPattern } from './block-patterns';
 import { deferRegionalPatternLayers, registerRegionalPatternsBeforeLayers } from './regional-pattern-layers';
 import { PaintProtocol } from './paint-protocol';
-import { toKm, toLngLat } from './world-model';
+import { MAP_ZOOM } from './map-lod';
 import { LOCAL_IDEOGRAPH_FONT, overlaySources, displayLabels, tagManhattanGeometry, metroOpacity } from './map-overlays';
 import { createLabelImage, labelImageIds, labelImageOptions } from './map-label-images';
 import {
@@ -76,17 +76,15 @@ const toGeographic = (x: number, y: number): [number, number] => [
   -150 + x / longitudeScale,
   40 + y / latitudeScale,
 ];
-const centerSouthwest = toGeographic(-4, -4);
-const centerNortheast = toGeographic(48, 46);
+// The middle of the view may lie anywhere between the two continents' outer coasts.
+const centerSouthwest = toGeographic(-100, -109);
+const centerNortheast = toGeographic(157, 125);
 const centerBounds: CenterBounds = {
   west: centerSouthwest[0],
   south: centerSouthwest[1],
   east: centerNortheast[0],
   north: centerNortheast[1],
 };
-
-/** The part of a neighbouring country, in km, that is brought into view when it is selected. */
-const NEIGHBOUR_FRAME = { west: -30, south: -5, east: 80, north: 90 } as const;
 
 function positions(geometry: Geometry | null): Position[] {
   if (!geometry) return [];
@@ -323,6 +321,8 @@ export class MapController {
     this.map.on('click', (event) => {
       const selection = findClickable(event.point);
       if (selection) this.onSelection(selection);
+      // On the world map Monaco is a single shape; touching it goes down to the city.
+      else if (this.isWorldView() && this.map.queryRenderedFeatures(event.point, { layers: ['land-fill'] }).some((feature) => feature.properties?.kind === 'monaco')) this.resetOverview();
     });
     let frame: number | undefined;
     let pending: MapMouseEvent | undefined;
@@ -541,6 +541,19 @@ export class MapController {
     this.map.easeTo({ bearing: 0, duration: 350 });
   }
 
+  /** Shows both continents at once. */
+  showWorld(): void {
+    const bounds = overviewBounds(this.datasets.land);
+    if (!bounds) return;
+    this.isOverview = false;
+    this.map.fitBounds(bounds, { padding: this.getCameraPadding(), absolutePadding: true, pitch: 0, bearing: 0, duration: 900, essential: true });
+  }
+
+  /** Whether the map is far enough out to show the world instead of the city. */
+  isWorldView(): boolean {
+    return this.map.getZoom() < MAP_ZOOM.region;
+  }
+
   resetOverview(): void {
     const bounds = overviewBounds(this.datasets.districts);
     if (!bounds) return;
@@ -603,12 +616,7 @@ export class MapController {
     const district = findById(this.datasets.districts, id), neighbour = findById(this.datasets.land, id);
     if (district.length > 0 || neighbour.length > 0) {
       this.isOverview = false;
-      // A neighbour runs on far past the territory, so only the part beside it is framed.
-      const points = district.length > 0 ? district.flatMap((feature) => positions(feature.geometry))
-        : neighbour.flatMap((feature) => positions(feature.geometry)).map((position) => {
-          const [x, y] = toKm(position);
-          return toLngLat([Math.max(NEIGHBOUR_FRAME.west, Math.min(NEIGHBOUR_FRAME.east, x)), Math.max(NEIGHBOUR_FRAME.south, Math.min(NEIGHBOUR_FRAME.north, y))]);
-        });
+      const points = (district.length > 0 ? district : neighbour).flatMap((feature) => positions(feature.geometry));
       this.map.fitBounds(boundsFromPositions(points), { padding, absolutePadding: true, duration, essential: true });
       return;
     }

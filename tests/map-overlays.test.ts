@@ -21,7 +21,7 @@ test('Phase 4 style validates with real data; all road casings precede fills, hi
   assert.ok(ids.indexOf('metro-casing') > ids.indexOf('highway-centerline'));
   assert.ok(ids.indexOf('metro-lines') > ids.indexOf('metro-casing'));
   assert.ok(ids.indexOf('district-labels') > ids.indexOf('metro-lines'));
-  for (const [id, width, color, zoom] of [['highways', 1.7, '#fbd971', 7.2], ['arterials', 0.85, '#ffffff', 9.5], ['local-roads', 0.65, '#ffffff', 10.2], ['rural-roads', 0.55, '#ffffff', 10.2]] as const) {
+  for (const [id, width, color, zoom] of [['highways', 1.7, '#fbd971', 8.2], ['arterials', 0.85, '#ffffff', 9.5], ['local-roads', 0.65, '#ffffff', 10.2], ['rural-roads', 0.55, '#ffffff', 10.2]] as const) {
     const layer = layers.find(l => l.id === id); assert.ok(layer?.type === 'line');
     assert.equal(layer.minzoom, zoom); assert.equal(layer.paint?.['line-color'], color);
     const stops = layer.paint?.['line-width'] as unknown[];
@@ -68,7 +68,7 @@ test('only common U1/U2 segments have opposite offsets; all metro parts toggle t
 test('priority plates, serif districts, vertical Reserve label and airport key buildings follow Phase 4', () => {
   const style = createMapStyle('/', data), labels = style.layers.filter(l => l.type === 'symbol');
   const overview = labels.find(l => l.id === 'overview-place-labels'); assert.ok(overview?.type === 'symbol');
-  assert.equal(overview.minzoom, 7.2); assert.equal(overview.layout?.['icon-text-fit'], 'both'); assert.equal(overview.paint?.['text-color'], '#1c1c1e');
+  assert.equal(overview.minzoom, 8.2); assert.equal(overview.layout?.['icon-text-fit'], 'both'); assert.equal(overview.paint?.['text-color'], '#1c1c1e');
   const annotations = createPointAnnotations(data);
   assert.equal(annotations.features.filter(f => f.properties.annotationType === 'place' && (OVERVIEW_PLACES as readonly unknown[]).includes(f.properties.id)).length, 6);
   for (const id of OVERVIEW_PLACES) assert.ok(data.pois.features.some(f => f.properties.id === id));
@@ -110,7 +110,7 @@ test('flat geometry uses polygon metadata instead of unsupported polygon within 
 
 test('neighbor annotations stay near the country and sea names use a valid italic font family', () => {
   const labels = displayLabels(data.labels);
-  for (const [id, x, y] of [['ottoman', 18, 36], ['east-region', 43, 17.5]] as const) {
+  for (const [id, x, y] of [['ottoman', 18, 36], ['east-region', 56, 21]] as const) {
     const f = labels.features.find(f => f.properties.id === id)!; assert.ok(f.geometry.type === 'Point');
     const p = toKm(f.geometry.coordinates); assert.ok(Math.hypot(p[0] - x, p[1] - y) < 1e-8);
     assert.notDeepEqual(f.geometry, data.labels.features.find(f => f.properties.id === id)!.geometry);

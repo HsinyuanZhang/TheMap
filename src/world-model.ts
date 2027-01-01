@@ -39,6 +39,8 @@ export class SpatialIndex<T> {
   at(x: number, y: number): readonly T[] { return this.cells.get(cellKey(Math.floor(x / this.size), Math.floor(y / this.size))) ?? NONE; }
 }
 const NONE: readonly never[] = [];
+/** Land outside the eleven districts that have been drawn: open country, painted from climate and relief alone. */
+const OUTER_LAND: ReadonlySet<string> = new Set(['ottoman', 'east-region', 'marseille', 'hollywood', 'foreign']);
 /** Numbers on a grid without edges, stored in blocks of 32 by 32 so that a filled-in grid costs a few bytes a point instead of a map entry. */
 class Lattice<T extends Float64Array | Uint8Array> {
   private readonly chunks = new Map<number, T>();
@@ -174,7 +176,7 @@ const URBAN_BASE: Readonly<Record<string, number>> = {
 export const DENSITY = { highrise: 0.74, midrise: 0.47, lowrise: 0.22, lowdensity: 0.09 } as const;
 interface UrbanBlock { use: BlockUse; seed: number; }
 interface Core { x: number; y: number; peak: number; spread: number; }
-export interface ReliefContext { kind: 'sea' | 'city' | 'reserve' | 'foreign'; shore: number; border: number; far: number; arid: number; rise: number; }
+export interface ReliefContext { kind: 'sea' | 'city' | 'reserve' | 'foreign'; shore: number; border: number; far: number; arid: number; rise: number; range: number; }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export class WorldModel {
   readonly bounds: readonly [number, number, number, number];
@@ -200,13 +202,10 @@ export class WorldModel {
   readonly stadium: XY | undefined;
   private readonly urbanBlocks = new Map<string, UrbanBlock>();
   private readonly airfield: XY | undefined;
-  private readonly landExtent: readonly [number, number] | undefined;
   constructor(data: MapDatasets) {
     const vertices = shapes(data.districts).flatMap(s => s.rings[0]);
     this.bounds = vertices.length ? [Math.min(...vertices.map(p => p[0])), Math.min(...vertices.map(p => p[1])), Math.max(...vertices.map(p => p[0])), Math.max(...vertices.map(p => p[1]))] : [0, 0, 0, 0];
     this.land = indexShapes(data.land, 4); this.districts = indexShapes(data.districts, 2);
-    const neighbors = shapes(data.land).filter(s => ['ottoman', 'east-region'].includes(String(s.properties.kind))).flatMap(s => s.rings[0]);
-    this.landExtent = neighbors.length ? [Math.max(...neighbors.map(p => p[0])), Math.max(...neighbors.map(p => p[1]))] : undefined;
     // Farm plots are the reserve's default ground, so only the other surfaces need looking up per pixel.
     this.surfaces = indexShapes({ ...data.surface, features: data.surface.features.filter(f => f.properties.kind !== 'farm') }, 0.5); this.parks = indexShapes(data.parks, 1);
     for (const shape of [...shapes(data.districts), ...shapes(data.land)]) for (const ring of shape.rings) for (let i = 1; i < ring.length; i++) {
@@ -286,7 +285,6 @@ export class WorldModel {
   }
   /** District, neighbouring land or sea at a point. Quarter-kilometre cells that no outline crosses are answered from a cache. */
   districtAt(x: number, y: number): string {
-    if (this.landExtent && (x >= this.landExtent[0] || y >= this.landExtent[1])) { x = Math.min(x, this.landExtent[0] - 0.001); y = Math.min(y, this.landExtent[1] - 0.001); }
     const i = Math.floor(x * 4), j = Math.floor(y * 4), key = cellKey(i, j);
     if (this.mixed.has(key)) return this.lookupDistrict(x, y);
     const known = this.uniform.chunk(i, j), at = Lattice.index(i, j);
@@ -298,7 +296,6 @@ export class WorldModel {
     return district;
   }
   coastDistance(x: number, y: number): number {
-    if (this.landExtent) { x = Math.min(x, this.landExtent[0] - 0.001); y = Math.min(y, this.landExtent[1] - 0.001); }
     return this.coast.at(x, y);
   }
   urbanEdgeDistance(x: number, y: number): number {
@@ -411,10 +408,23 @@ export class WorldModel {
   }
   /** 0 in the green south, 1 in the dry north: the border follows the climate rather than the other way round. */
   aridityAt(x: number, y: number): number {
-    if (y < 33) return 0;
-    // Dry country begins some way north of the border and some way in from the ocean, never along a straight line.
+    // The dry north ends at the eastern sea: the island beyond it is green. Further east the climate line lies a little higher.
+    if (y < 33 || x > 133.5) return 0;
+    y -= 0.17 * Math.max(0, x - 40);
+    // Dry country begins just north of the border and a little way in from the ocean, never along a straight line.
     const inland = (x - 0.4) * 0.72 + (y - 34) * 0.695;
-    return smooth((y - 33 - 14 * noise(x * 0.021 + 3, y * 0.021 + 7.7) - 5 * noise(x * 0.07, y * 0.07 + 2)) / 9) * smooth((inland - 5 - 12 * noise(x * 0.03 + 9, y * 0.03)) / 12);
+    return smooth((y - 32.4 - 4 * noise(x * 0.021 + 3, y * 0.021 + 7.7) - 4 * noise(x * 0.07, y * 0.07 + 2)) / 8) * smooth((inland - 1 - 6 * noise(x * 0.03 + 9, y * 0.03)) / 7);
+  }
+  /** The mountains between Monaco and Marseille: 0 off them, 1 along the crest line. They never reach the border itself. */
+  rangeAt(x: number, y: number): number {
+    if (x < 37.3 || x > 54 || y > 45) return 0;
+    const sway = (noise(y * 0.13 + 3, 7.5) - 0.5) * 6 + (noise(y * 0.4, x * 0.2) - 0.5) * 3;
+    return smooth((x - 37.4) / 4.5) * smooth((50.8 - 3.2 * smooth((15 - y) / 7) + sway - x) / 5) * smooth((45 - y) / 9);
+  }
+  /** How built-up the ground round Marseille's harbour is. The city itself is not drawn yet, only where it lies. */
+  marseilleAt(x: number, y: number): number {
+    const reach = Math.hypot((x - 52.2) / 5.4, (y + 1) / 5.6) + (noise(x * 0.5 + 3, y * 0.5 + 9) - 0.5) * 0.55 + (noise(x * 1.7, y * 1.7) - 0.5) * 0.2;
+    return smooth((1 - reach) / 0.1);
   }
   /** How rugged the country beyond the border is: ranges in some places, plains in others. */
   ruggedAt(x: number, y: number): number {
@@ -437,7 +447,7 @@ export class WorldModel {
       return 1 - Math.abs((a * 0.6 + b * 0.4) * 2 - 1);
     };
     if (district === 'ottoman') return 40 + 560 * (ridge(0.23) * 0.5 + ridge(0.6) * 0.3 + ridge(1.5) * 0.14 + ridge(3.1) * 0.06);
-    if (district === 'east-region') return 40 + 330 * (noise(x * 0.19, y * 0.19) * 0.5 + ridge(0.4) * 0.3 + ridge(1.1) * 0.15 + ridge(2.5) * 0.05);
+    if (OUTER_LAND.has(district)) return 40 + 330 * (noise(x * 0.19, y * 0.19) * 0.5 + ridge(0.4) * 0.3 + ridge(1.1) * 0.15 + ridge(2.5) * 0.05);
     if (district === 'sea') return 0;
     let level = 4;
     if (this.hilly(x, y)) for (const band of this.terrain.at(x, y)) if (contains(band, x, y)) level = Math.max(level, Number(band.properties.level));
@@ -449,10 +459,10 @@ export class WorldModel {
    * The context holds everything that changes slowly, so the slope around a pixel costs four cheap evaluations.
    */
   reliefContext(x: number, y: number, district: string, coast = this.coastDistance(x, y)): ReliefContext {
-    const border = this.borderDistance(x, y), foreign = district === 'ottoman' || district === 'east-region';
+    const border = this.borderDistance(x, y), foreign = OUTER_LAND.has(district);
     return {
       kind: district === 'sea' ? 'sea' : foreign ? 'foreign' : district === 'reserve' || district === 'fleet-port' ? 'reserve' : 'city',
-      shore: 0.3 + 0.7 * smooth(coast / 1.6), border, far: smooth(border / 9) * (foreign ? this.ruggedAt(x, y) : 1), arid: this.aridityAt(x, y),
+      shore: 0.3 + 0.7 * smooth(coast / 1.6), border, far: smooth(border / 9) * (foreign ? this.ruggedAt(x, y) : 1), arid: this.aridityAt(x, y), range: foreign ? this.rangeAt(x, y) : 0,
       rise: 0.2 + 0.8 * smooth((district === 'fleet-port' ? this.baseEdges.at(x, y) : this.cityEdgeDistance(x, y)) / 2.5),
     };
   }
@@ -472,7 +482,8 @@ export class WorldModel {
     };
     const north = context.arid > 0 ? 40 + 560 * (ridge(0.23) * 0.5 + ridge(0.6) * 0.3 + ridge(1.5) * 0.14 + ridge(3.1) * 0.06) : 0;
     const east = context.arid < 1 ? 40 + 330 * (noise(x * 0.19, y * 0.19) * 0.5 + ridge(0.4) * 0.3 + ridge(1.1) * 0.15 + ridge(2.5) * 0.05) : 0;
-    return (lerp(rolling, lerp(east, north, context.arid), context.far) + beverly) * context.shore;
+    const mountains = context.range > 0 ? context.range * (120 + 1050 * Math.pow(ridge(0.15) * 0.62 + ridge(0.42) * 0.3 + ridge(1.1) * 0.08, 1.6)) : 0;
+    return (lerp(rolling, lerp(east, north, context.arid), context.far) + mountains + beverly) * context.shore;
   }
   shadingElevationAt(x: number, y: number, district: string): number {
     return this.reliefAt(x, y, this.reliefContext(x, y, district));
@@ -486,7 +497,7 @@ export class WorldModel {
     const nearby = this.blocks.at(x, y), block = nearby.length ? nearby.find(s => contains(s, x, y)) : undefined;
     let surface: Surface = 'lowrise', density = 0;
     if (district === 'sea') surface = kinds.includes('pier') ? 'pier' : 'sea';
-    else if (['ottoman', 'east-region'].includes(district)) surface = 'foreign';
+    else if (OUTER_LAND.has(district)) surface = 'foreign';
     else if (kinds.includes('airport')) surface = 'airport';
     else if (kinds.includes('lake')) surface = 'lake';
     else if (this.parks.at(x, y).some(s => contains(s, x, y))) surface = 'park';
