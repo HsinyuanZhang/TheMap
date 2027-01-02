@@ -47,6 +47,8 @@ npm run build
 - 地形和地表在陆地边界两侧是连续的，边界只是画在上面的一条线。
 - 好莱坞区在海峡对岸，单独手工布置：商业区、迪士尼乐园、影视工业区和巴尔的摩岛（港）的位置在 `data/hollywood-sites.ts`，岛的海岸、道路、铁路、跨海隧道和地名在 `data/hollywood.ts`；规则由 `scripts/hollywood-validation.ts` 检查，城区原有的规则不套用到它。
 - 摩纳哥以外的世界按作者手绘示意图布局，单位同为公里。`scripts/survey-world.ts` 里写着两块大陆的轮廓、山脉走向和国界的交点；运行 `npm run survey:world`（约十秒）会用水流侵蚀模拟算出海岸、山脉、河流和湖泊，并让国界沿山脊与河流走，结果存入 `data/world-survey.json`。改动布局后要重新运行并提交这个文件。`data/world.ts` 再把它拼成各国，接到摩纳哥的海岸和边界上。摩纳哥、好莱坞区和马赛按实际大小画，其余按示意图放大一倍。干旱的北方由 `src/world-model.ts` 的 `aridityAt` 决定，国名位置在 `src/map-overlays.ts` 的 `WORLD_NAMES`，各国颜色在 `src/map-style.ts` 的 `COUNTRY_COLORS`。
+- 世界位于所在星球的南半球：北热南冷，纬度线画在世界地图上（摩纳哥约在南纬 38 度，见 `src/map-overlays.ts` 的 `southernLatitude`）。摩纳哥以外按十分之一绘制，所以世界视图的比例尺按十倍计算（`WORLD_SCALE`），放大到城市后恢复实际长度。气候写在 `src/world-model.ts` 的 `aridityAt`、`savannaAt`、`rainforestAt`、`coldAt`，降水写在 `scripts/survey-world.ts` 的 `dryness`，两处应保持一致。
+- `ottomanMonaco` 和 `monacoMarseille` 两条边界不随重新测绘变化，因为城市已经按它们建好（`SETTLED`）。
 - 两条未命名的河流定义在 `data/source.ts` 的 `rivers` 中，随 `terrain` 数据输出，由样式里的 `rivers` 图层绘制。
 - 中央公园是中央区里一条纵向的长公园，南端到海岸，范围由 `data/source.ts` 的 `centralPark` 给出；园内的湖定义在 `data/generate.ts` 的 `parkLakes` 中。
 - 街区的用途和楼房轮廓在 `src/city-fabric.ts`：曼哈顿区和中央区以写字楼为主、夹一些高层公寓；上城区和圣日尔曼区是围合式老住宅与花园广场；比弗利区的山坡上是带泳池的别墅；哈林区和布鲁克林区是密集民居，夹着成片的工业街区；Richmond 是低密度住宅、少量工业和待开发的空地。约 13 级以上才显出轮廓，再远只剩底色。地名下的一行说明来自 `data/source.ts` 里城区的 `note`。

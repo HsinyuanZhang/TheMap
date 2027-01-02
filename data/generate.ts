@@ -5,6 +5,7 @@ import {
 import { fromSite } from "./hollywood-sites";
 import { crescentGap, stadiumPoint, stadiums } from "./stadiums";
 import { marseilleStation, railways } from "./railways";
+import { worldPlaces } from "./world";
 import { monacoStation } from "./stations-main";
 import { hollywoodPlaces, hollywoodRoads, hollywoodSurfaces, portShips } from "./hollywood";
 import survey from "./world-survey.json";
@@ -2097,6 +2098,7 @@ export function generateData(): Record<string, Collection> {
     pointGeometry(position), { id, name, category, district },
   ));
   poiFeatures.push(feature(pointGeometry([marseilleStation[0], marseilleStation[1]]), { id: "marseille-station", name: "马赛车站", category: "交通", district: "马赛", region: "railway" }));
+  for (const { id, name, category, position } of worldPlaces) poiFeatures.push(feature(pointGeometry(position), { id, name, category, district: "奥斯曼", region: "world" }));
   for (const { id, name, category, position } of hollywoodPlaces) poiFeatures.push(feature(pointGeometry(position), { id, name, category, district: "好莱坞区", region: "hollywood" }));
   const boundaryFeatures = generatedBoundaries.map(({ id, kind, coordinates, sides }) => feature(
     lineGeometry(coordinates), { id, kind, ...(sides ? { left: sides[0], right: sides[1] } : {}) },
@@ -2118,7 +2120,7 @@ export function generateData(): Record<string, Collection> {
   });
   const relief = survey.relief, reliefCorners: XY[] = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([x, y]) => [relief.west + x! * (relief.columns - 1) * relief.step, relief.south + y! * (relief.rows - 1) * relief.step]);
   const worldFeatures = [
-    ...world.rivers.map(({ id, flow, great, coordinates }) => feature(lineGeometry(coordinates), { kind: "world-river", river: id, flow, ...(great ? { great: 1 } : {}) })),
+    ...world.rivers.map(({ id, flow, great, nile, coordinates }) => feature(lineGeometry(coordinates), { kind: "world-river", river: id, flow, ...(great ? { great: 1 } : {}), ...(nile ? { nile: 1 } : {}) })),
     ...world.lakes.map((ring) => feature(polygonGeometry([ring]), { kind: "world-lake" })),
     feature(polygonGeometry([reliefCorners]), { kind: "world-relief", ...relief }),
   ];

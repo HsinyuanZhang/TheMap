@@ -19,7 +19,7 @@ const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => hex(SURFACE_
 /** The colours of the countries on the world map, chosen so that no two neighbours look alike. */
 export const COUNTRY_COLORS = {
   monaco: '#d9482e', hollywood: '#d9482e', ottoman: '#d97a1e', nigeria: '#6f9e3a', congo: '#c8527c', ethiopia: '#8763bf', germany: '#4583cf',
-  marseille: '#2f9c86', genoa: '#d3a01c', serbia: '#cf5f50', belgium: '#9058b4', svea: '#4f7fb5', kalmar: '#b3564a', holland: '#e08a2c', copenhagen: '#8a5bb0',
+  marseille: '#2f9c86', genoa: '#d3a01c', serbia: '#cf5f50', belgium: '#9058b4', svea: '#4f7fb5', kalmar: '#b3564a', karelia: '#3f8f8a', holland: '#e08a2c', copenhagen: '#8a5bb0',
 } as const;
 export const MAP_PALETTE = {
   water: surfaceColor('sea'), ocean: hex(GROUND.deep), river: '#8fc3ee', terrain: '#d9e3c6',
@@ -158,7 +158,7 @@ const home = expression(['in', ['get', 'kind'], ['literal', ['monaco', 'hollywoo
 const ownBorder = expression(['any', ['==', ['get', 'kind'], 'north-border'], ['==', ['get', 'id'], 'country-east']]) as FilterSpecification;
 const abroad = expression(['all', ['==', ['get', 'kind'], 'country-border'], ['!', ['in', ['get', 'id'], ['literal', ['country-north', 'country-east']]]]]) as FilterSpecification;
 /** Width of a river by the water it carries, between two widths in pixels. */
-const riverWidth = (narrow: number, wide: number): StyleExpression => expression(['interpolate', ['linear'], ['get', 'flow'], 190, narrow, 1500, (narrow + wide) / 2, 9000, wide]);
+const riverWidth = (narrow: number, wide: number): StyleExpression => expression(['interpolate', ['linear'], ['*', ['get', 'flow'], ['case', ['has', 'nile'], 2, 1]], 190, narrow, 1500, (narrow + wide) / 2, 9000, wide]);
 function borderRibbon(side: 'left' | 'right'): LayerSpecification {
   const way = side === 'left' ? -1 : 1;
   return {

@@ -21,7 +21,7 @@ export const SURFACE_COLORS: Record<Surface, readonly [number, number, number]> 
 /** Field tones stay close to the farm colour: from a distance farmland is one mottled surface, not a quilt. */
 const FIELDS = [[227, 240, 205], [220, 236, 198], [230, 241, 209], [216, 233, 194], [229, 238, 204], [223, 239, 201], [219, 234, 197]];
 export const GROUND = {
-  shallows: [184, 221, 248], deep: [131, 187, 234], shore: [246, 241, 224], hedge: [198, 220, 178], pasture: [224, 236, 203], arid: [243, 229, 196], dune: [238, 217, 175], ochre: [226, 201, 163], oasis: [209, 226, 176], rock: [219, 212, 201], snow: [250, 251, 253],
+  shallows: [184, 221, 248], deep: [131, 187, 234], shore: [246, 241, 224], hedge: [198, 220, 178], pasture: [224, 236, 203], savanna: [226, 223, 168], jungle: [[139, 192, 124], [162, 207, 142]], conifer: [[150, 188, 158], [174, 204, 176]], moor: [214, 222, 202], tundra: [217, 216, 201], steppe: [233, 223, 190], arid: [243, 229, 196], dune: [238, 217, 175], ochre: [226, 201, 163], oasis: [209, 226, 176], nile: [182, 214, 142], rock: [219, 212, 201], snow: [250, 251, 253],
   canopy: [[176, 215, 158], [198, 229, 180]], street: [255, 255, 255], yard: [236, 233, 224], yardLane: [250, 249, 245],
   runway: [203, 200, 220], apron: [221, 219, 235], taxiway: [213, 210, 228], terminal: [200, 196, 221], aircraft: [255, 255, 255], terminalShadow: [150, 146, 176],
 } as const;
@@ -164,16 +164,28 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         // pasture, steppe and sand in the north, rock above the trees and snow on the highest crests.
         clear = coast; grain = soft;
         const away = smooth((relief.border - 1.5) / 9), dry = relief.arid, patch = noise(x * 0.23 + 3, y * 0.23 + 8), fine = noise(x * 0.33 + 1, y * 0.33 + 6);
-        const canopyTone = blend([...GROUND.canopy[0]], GROUND.canopy[1], noise(x * 2.5, y * 2.5) * 0.45 + noise(x * 9, y * 9) * 0.55 * canopy);
-        color = blend([...GROUND.pasture], blend([...GROUND.arid], GROUND.dune, 0.9 * smooth((noise(x * 0.05 + 7, y * 0.05) * 0.7 + patch * 0.3 - 0.35) / 0.35)), dry);
+        const leaves = noise(x * 2.5, y * 2.5) * 0.45 + noise(x * 9, y * 9) * 0.55 * canopy;
+        let canopyTone = blend(GROUND.canopy[0], GROUND.canopy[1], leaves);
+        // Dry on the western continent means steppe; real desert lies only behind Monaco. From there it gets wetter towards the equator, and from the temperate middle colder towards the pole.
+        const west = x < -12, savanna = world.savannaAt(x, y), rainforest = world.rainforestAt(x, y), cold = world.coldAt(x, y);
+        color = blend([...GROUND.pasture], GROUND.moor, cold);
+        color = blend(color, blend([...(west ? GROUND.steppe : GROUND.arid)], GROUND.dune, (west ? 0.5 : 0.9) * smooth((noise(x * 0.05 + 7, y * 0.05) * 0.7 + patch * 0.3 - 0.35) / 0.35)), dry);
+        if (savanna) color = blend(color, GROUND.savanna, savanna * (0.72 + 0.28 * patch));
         if (dry) color = blend(color, GROUND.oasis, dry * 0.75 * smooth(1.1 - world.riverDistance(x, y) / 2));
+        if (dry && !west) { const valley = world.nileDistance(x, y) + 1.6 * (fine - 0.5), wide = 1.5 + 2.6 * smooth((34 - x) / 22); color = blend(color, GROUND.nile, 0.92 * (1 - savanna) * smooth((wide + 0.9 - valley) / 1.4)); }
         const slopes = smooth((height - 260) / 500) * (1 - smooth((height - 900) / 420));
-        const woods = clamp(world.woodedAt(x, y) * 0.85 + slopes * 0.5 + (fine - 0.5) * 0.5) * (1 - 0.92 * dry);
+        // Broadleaved woods in the middle, conifers in the cold, up to a tree line that comes down towards the pole; single trees on the savanna and closed forest beyond it.
+        if (cold) canopyTone = blend(canopyTone, blend([...GROUND.conifer[0]], GROUND.conifer[1], leaves), smooth(cold / 0.4));
+        if (savanna) canopyTone = blend(canopyTone, blend([...GROUND.jungle[0]], GROUND.jungle[1], leaves), savanna);
+        const bare = smooth((height - 1150 + 900 * cold - 300 * (patch - 0.5)) / 380) * smooth(cold / 0.25);
+        const open = clamp(world.woodedAt(x, y) * 0.85 + slopes * 0.5 + (fine - 0.5) * 0.5 + 0.3 * smooth(cold / 0.35) * (1 - smooth((cold - 0.7) / 0.3))) * (1 - 0.92 * dry * (1 - 0.35 * savanna)) * (1 - bare);
+        const woods = lerp(open, 0.82 + 0.18 * fine, rainforest * (1 - 0.6 * smooth((height - 1100) / 700)));
         color = blend(color, canopyTone, lerp(away < 1 && world.wildAt(x, y, dry) ? 1 : 0, woods, away));
         color = blend(color, SURFACE_COLORS.foreign, 0.3 * smooth(relief.border / 2.5) * (1 - away));
-        color = blend(color, dry > 0.5 ? GROUND.ochre : GROUND.rock, 0.9 * away * smooth((height - 780 - 420 * (patch - 0.5)) / 620));
-        color = blend(color, GROUND.snow, 0.95 * away * (1 - 0.75 * dry) * smooth((height - 1560 - 520 * (patch - 0.5)) / 420));
-        if (sample.district === 'marseille') color = blend(color, SURFACE_COLORS.midrise, 0.95 * world.marseilleAt(x, y));
+        if (bare || cold > 0.7) color = blend(color, GROUND.tundra, 0.85 * away * Math.max(bare, smooth((cold - 0.72) / 0.28) * (0.35 + 0.5 * patch)));
+        color = blend(color, dry > (west ? 0.2 : 0.5) ? GROUND.ochre : GROUND.rock, (west && dry ? 0.75 : 0.9) * (1 - 0.5 * savanna) * away * smooth((height - 780 - 420 * (patch - 0.5)) / 620));
+        color = blend(color, GROUND.snow, 0.95 * away * (1 - (west ? 1.3 : 0.75) * dry) * (1 - savanna) * smooth((height - 1560 + 1180 * cold - (520 - 220 * cold) * (patch - 0.5)) / 420));
+        if (sample.district === 'marseille' || sample.district === 'ottoman') color = blend(color, SURFACE_COLORS.midrise, 0.95 * world.harbourCityAt(x, y));
         texture += (noise(x * 0.7 + 9, y * 0.7) - 0.5) * 2.5;
         // Out here the relief is real height, so slopes are drawn steeper than they are, but never run into a flat dark tone.
         const sun = illumination - lightUp;

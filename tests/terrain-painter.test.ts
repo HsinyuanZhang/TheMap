@@ -177,7 +177,12 @@ test('relief and ground cover run on across the land border instead of changing 
   assert.ok(colour < 45, `ground colour jumps by ${colour} levels somewhere on the border`);
   assert.equal(world.aridityAt(20, 20), 0);
   assert.ok(world.aridityAt(120, 160) > 0.9, 'the far north-east interior is dry');
-  assert.ok(world.aridityAt(300, 100) === 0 && world.aridityAt(-90, 45) === 0, 'the eastern island and the western continent are green');
+  assert.ok(world.aridityAt(300, 100) === 0 && world.aridityAt(-90, -60) === 0, 'the eastern island and the south of the western continent are green');
+  assert.ok(world.aridityAt(-60, 25) > 0.6, 'the tablelands behind Hollywood are dry');
+  // The world lies on the southern half of its planet: hot towards the north, cold towards the south, and mild in between.
+  assert.ok(world.rainforestAt(235, 200) > 0.9 && world.savannaAt(120, 195) > 0.7 && world.coldAt(120, 195) === 0, 'the far north is tropical');
+  assert.ok(world.coldAt(-105, -200) > 0.85 && world.coldAt(160, -130) > 0.25 && world.coldAt(190, -20) === 0, 'the far south is cold and the middle is not');
+  assert.ok(world.nileDistance(97, 96) < 4 && world.riverDistance(97, 96) < 4, 'the Nile crosses the desert');
 });
 
 test('the outer world is finite, illuminated land: dry in the north, mountains before Marseille, sea all round', () => {

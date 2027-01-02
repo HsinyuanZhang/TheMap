@@ -1,3 +1,6 @@
+import { scaleBar } from '../src/scale-control';
+import { southernLatitude, WORLD_SCALE } from '../src/map-overlays';
+import { worldPlaces } from '../data/world';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -152,4 +155,13 @@ test('every district has a name of its own at each zoom, inside or beside it and
   }
   const order = createMapStyle('/', data).layers.map(l => l.id);
   assert.ok(order.indexOf('district-labels') > order.indexOf('highway-shields')); assert.ok(order.indexOf('district-labels-far') > order.indexOf('metro-badges'));
+});
+
+test('from afar the scale bar counts ten times, for the world is drawn at a tenth of the size of the city', () => {
+  assert.deepEqual(scaleBar(20, 11), { label: '2 km', width: 100 });
+  assert.deepEqual(scaleBar(20, 8), { label: '20 km', width: 100 });
+  // Alexandria lies some 400 km north of Monaco, and the whole map south of the equator.
+  const [, mouth] = worldPlaces.find((place) => place.id === 'alexandria')!.position;
+  assert.ok(Math.abs((mouth - 15) * WORLD_SCALE - 400) < 40);
+  assert.ok(southernLatitude(240) > 15 && southernLatitude(-230) < 62);
 });

@@ -8,10 +8,15 @@ import survey from "./world-survey.json";
  * rivers and borders; here they are put together into countries and joined to the coast and borders of Monaco itself.
  * Monaco, Hollywood and Marseille keep their true size, and everything else was drawn at twice the size of the sketch.
  */
+/** Places of the wider world that have a page of their own. */
+export const worldPlaces: readonly { id: string; name: string; category: string; position: [number, number] }[] = [
+  { id: "alexandria", name: "亚历山大港", category: "城市", position: [6.2, 56.4] },
+  { id: "nile", name: "尼罗河", category: "河流", position: [96, 95] },
+];
 export interface WorldLand { kind: "foreign" | "ottoman" | "marseille" | "hollywood"; id?: string; name?: string; ring: readonly XY[]; /** Further pieces of the same country, mostly islands. */ islands?: readonly (readonly XY[])[]; }
 /** `left` and `right` are the countries on either side, looking along the line; Monaco is "monaco". */
 export interface WorldBorder { id: string; left: string; right: string; coordinates: readonly XY[]; }
-export interface WorldRiver { id: string; flow: number; /** The great river, which is also the border between Marseille and Germany. */ great?: true; coordinates: readonly XY[]; }
+export interface WorldRiver { id: string; flow: number; /** The great river, which is also the border between Marseille and Germany. */ great?: true; /** The Nile, and the arms of its delta. */ nile?: true; coordinates: readonly XY[]; }
 
 interface Territory { northWest: XY; northEast: XY; southEast: XY; northernBorder: readonly XY[]; easternBorder: readonly XY[]; monaco: readonly XY[]; }
 interface Country { kind: WorldLand["kind"]; id?: string; name?: string; /** Round the country with its land on the left: borders ("-" if walked backwards) and points at sea. */ outline: (string | XY)[]; }
@@ -27,11 +32,12 @@ const COUNTRIES: readonly Country[] = [
   { kind: "foreign", id: "serbia", name: "塞尔维亚", outline: ["-genoaSerbia", "serbiaGerman"] },
   { kind: "foreign", id: "belgium", name: "比利时", outline: ["-belgiumGerman", [100, -200]] },
   { kind: "foreign", id: "magyar-island", name: "马扎儿", outline: [[271, 89], [268, 70], [272, 54], [290, 50], [329, 50], [329, 150], [290, 150], [276, 125], [276.5, 110], [274, 98]] },
-  // The four countries of Scandinavia, the western continent.
-  { kind: "foreign", id: "svea", name: "斯维阿", outline: ["-hollywood", [-25, 30], [-13, 50], [-13, 250], [-204, 250], [-204, -41], "sveaKalmar", "sveaHolland", [-14, -32], [-14, -10]] },
-  { kind: "foreign", id: "kalmar", name: "卡尔玛", outline: ["-sveaKalmar", [-204, -41], [-204, -249], [-60, -249], [-70, -195], "-kalmarCopenhagen", [-46, -112], "-hollandKalmar"] },
+  // The five countries of Scandinavia, the western continent.
+  { kind: "foreign", id: "svea", name: "斯维阿", outline: ["-hollywood", [-25, 30], [-13, 50], [-13, 250], [-204, 250], [-204, -41], "sveaKarelia", "sveaKalmar", "sveaHolland", [-14, -32], [-14, -10]] },
+  { kind: "foreign", id: "kalmar", name: "卡尔玛", outline: ["-sveaKalmar", "kareliaKalmar", "-kalmarCopenhagen", "-hollandKalmar"] },
+  { kind: "foreign", id: "karelia", name: "卡累利亚", outline: ["-sveaKarelia", [-204, -41], [-204, -249], [-116, -249], "-kareliaCopenhagen", "-kareliaKalmar"] },
   { kind: "foreign", id: "holland", name: "荷兰", outline: ["hollandKalmar", [-38, -80], "-sveaHolland"] },
-  { kind: "foreign", id: "copenhagen", name: "哥本哈根", outline: ["kalmarCopenhagen", [-70, -195], [-36, -195], [-36, -117]] },
+  { kind: "foreign", id: "copenhagen", name: "哥本哈根", outline: ["kalmarCopenhagen", "kareliaCopenhagen", [-36, -249], [-36, -148]] },
 ];
 
 const signedArea = (ring: readonly XY[]): number => ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]!; return sum + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0);
@@ -111,7 +117,7 @@ export function buildWorld({ northWest, northEast, southEast, northernBorder, ea
   });
   // Rivers that would run through the surveyed parts are left out: those have watercourses of their own.
   const home = [monaco, land.find((region) => region.kind === "hollywood")!.ring];
-  const rivers = (survey.rivers as unknown as { flow: number; path: XY[]; great?: true }[]).filter(({ path }) => !path.some((point) => home.some((ring) => inside(point, ring))))
-    .map(({ flow, path, great }, index) => ({ id: great ? "great-river" : `world-river-${index + 1}`, flow, ...(great ? { great } : {}), coordinates: great ? ashore(lines.get("marseilleGerman")!, coasts) : path }));
+  const rivers = (survey.rivers as unknown as { flow: number; path: XY[]; great?: true; nile?: true }[]).filter(({ path }) => !path.some((point) => home.some((ring) => inside(point, ring))))
+    .map(({ flow, path, great, nile }, index) => ({ id: great ? "great-river" : `world-river-${index + 1}`, flow, ...(great ? { great } : {}), ...(nile ? { nile } : {}), coordinates: great ? ashore(lines.get("marseilleGerman")!, coasts) : nile ? ashore(path, coasts) : path }));
   return { land, borders, rivers, lakes: (survey.lakes as unknown as XY[][]).map((ring) => closeRing(ring)) };
 }

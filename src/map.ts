@@ -1,6 +1,5 @@
 import {
   Map as MapLibreMap,
-  ScaleControl,
   addProtocol,
   setWorkerUrl,
   type GeoJSONSource,
@@ -35,6 +34,7 @@ import { applyMapRenderState, mapRenderState } from './map-render-state';
 import { layerIds, type LayerGroup } from './map-layer-groups';
 import { createRegionalBlockPattern } from './block-patterns';
 import { deferRegionalPatternLayers, registerRegionalPatternsBeforeLayers } from './regional-pattern-layers';
+import { WorldScaleControl } from './scale-control';
 import { groundTileSize } from './ground-tiles';
 import { PaintProtocol, preparedGround } from './paint-protocol';
 import { MAP_ZOOM } from './map-lod';
@@ -218,7 +218,7 @@ export class MapController {
       this.onHover?.(undefined);
     });
     this.map.on('pitch', () => this.applyRenderingState());
-    this.map.addControl(new ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left');
+    this.map.addControl(new WorldScaleControl(), 'bottom-left');
     this.ready = new Promise((resolve) => {
       // As soon as the layers are there the map can be used; the ground goes on filling in.
       this.map.once('style.load', () => {
@@ -319,7 +319,8 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
+      'world-labels', 'outer-labels', 'river-names',
+      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'world-place-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
       'transfer-stations', 'normal-stations',
       'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'tunnels', 'district-fill', 'land-fill',
     ];
@@ -675,7 +676,8 @@ export class MapController {
       this.isOverview = false;
       this.map.easeTo({
         center,
-        zoom: pointFocusZoom(this.map.getZoom(), 15),
+        // Out in the world there is nothing to see from close by.
+        zoom: point[0]?.properties?.region === 'world' ? id === 'nile' ? 7.6 : 9.8 : pointFocusZoom(this.map.getZoom(), 15),
         padding,
         duration,
         essential: true,

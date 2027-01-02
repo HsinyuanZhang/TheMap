@@ -293,6 +293,7 @@ export class WorldModel {
   private readonly airfield: XY | undefined;
   private readonly relief: WorldRelief | undefined;
   private readonly rivers = new DistanceField(5, 0.5, 0.3);
+  private readonly nile = new DistanceField(5, 0.5, 0.3);
   constructor(data: MapDatasets) {
     // The reserve's uplands lie within its outline but are open country, so they are looked up before it.
     const uplands = data.surface.features.filter(f => f.properties.kind === 'upland').map(f => ({ ...f, properties: { ...f.properties, id: 'upland' } }));
@@ -311,7 +312,7 @@ export class WorldModel {
     this.blocks = indexShapes(data.blocks, 0.5); this.terrain = indexShapes({ ...data.terrain, features: data.terrain.features.filter(f => f.properties.kind === 'band') }, 1);
     const relief = data.terrain.features.find(f => f.properties.kind === 'world-relief');
     this.relief = relief && new WorldRelief(relief.properties);
-    for (const f of data.terrain.features.filter(f => f.properties.kind === 'world-river')) for (const path of paths(f.geometry)) for (let i = 1; i < path.length; i++) this.rivers.add(path[i - 1], path[i]);
+    for (const f of data.terrain.features.filter(f => f.properties.kind === 'world-river')) for (const path of paths(f.geometry)) for (let i = 1; i < path.length; i++) { this.rivers.add(path[i - 1], path[i]); if (f.properties.nile) this.nile.add(path[i - 1], path[i]); }
     for (const district of shapes(data.districts).filter(s => s.properties.id === 'beverly')) for (const ring of district.rings) for (let i = 1; i < ring.length; i++) {
       const a = ring[i - 1], b = ring[i], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (!length) continue;
@@ -538,20 +539,30 @@ export class WorldModel {
   }
   /** 0 in the green south, 1 in the dry north: the border follows the climate rather than the other way round. */
   aridityAt(x: number, y: number): number {
-    // Only the north of the eastern continent is dry: neither the western continent nor the island off the east coast.
+    // On the western continent the tablelands between the main range and Hollywood lie in its lee: steppe rather than sand. Southwards they turn green.
+    if (x < -27) return 0.9 * smooth((y + 30 + 16 * (noise(x * 0.04 + 2, y * 0.04 + 6) - 0.5) + 7 * (noise(x * 0.13, y * 0.13 + 5) - 0.5)) / 24) * smooth((x + 132 + 24 * (noise(x * 0.03, y * 0.03 + 4) - 0.5)) / 26) * smooth((-26.5 - x) / 5);
     if (y < 33 || x < -12 || x > 268 && y < 135) return 0;
     const line = y - 0.16 * Math.max(0, x - 50);
     // Dry country begins just north of the border and a little way in from the ocean, never along a straight line.
     const inland = (x - 0.4) * 0.72 + (y - 34) * 0.695;
     return smooth((line - 32.4 - (4 + 14 * smooth((x - 45) / 60)) * noise(x * 0.021 + 3, y * 0.021 + 7.7) - 4 * noise(x * 0.07, y * 0.07 + 2)) / 15) * smooth((inland - 1 - 6 * noise(x * 0.03 + 9, y * 0.03)) / 9);
   }
+  /**
+   * The world lies on the southern half of its planet: the equator is north of the map, the pole south of it. Beyond the desert the north
+   * therefore has summer rain again, first savanna and by the north-eastern ocean rainforest, and the far south is as cold as Scandinavia or Lapland.
+   */
+  savannaAt(x: number, y: number): number { return y < 90 || x < -12 ? 0 : smooth((y - 136 - 0.12 * (x - 100) + 26 * (noise(x * 0.035 + 8, y * 0.035 + 1) - 0.5) + 10 * (noise(x * 0.12, y * 0.12 + 3) - 0.5)) / 46); }
+  rainforestAt(x: number, y: number): number { return y < 120 || x < 120 ? 0 : smooth((x + 0.9 * (y - 190) - 178 + 34 * (noise(x * 0.04 + 4, y * 0.04 + 9) - 0.5) + 14 * (noise(x * 0.15, y * 0.15 + 7) - 0.5)) / 30) * smooth((y - 138 - 0.12 * (x - 200)) / 26); }
+  coldAt(x: number, y: number): number { return y > -20 ? 0 : smooth((-54 - y + 22 * (noise(x * 0.03 + 5, y * 0.03 + 2) - 0.5)) / 155); }
+  /** Distance in km to the Nile or an arm of its delta, capped at 7. */
+  nileDistance(x: number, y: number): number { return this.nile.at(x, y); }
   /** Height in metres of the land outside Monaco, and at sea, as a negative number, a measure of the distance from the coast. */
   worldHeightAt(x: number, y: number): number { return this.relief ? this.relief.at(x, y) : 0; }
   /** Distance in km to the nearest of the world's larger rivers, capped at 5. */
   riverDistance(x: number, y: number): number { return this.rivers.at(x, y); }
-  /** How built-up the ground round Marseille's harbour is. The city itself is not drawn yet, only where it lies. */
-  marseilleAt(x: number, y: number): number {
-    const reach = Math.hypot((x - 108) / 6.4, (y + 21) / 7.4) + (noise(x * 0.5 + 3, y * 0.5 + 9) - 0.5) * 0.55 + (noise(x * 1.7, y * 1.7) - 0.5) * 0.2;
+  /** How built-up the ground round the harbours of Marseille and Alexandria is. The cities themselves are not drawn yet, only where they lie. */
+  harbourCityAt(x: number, y: number): number {
+    const reach = Math.min(Math.hypot((x - 108) / 6.4, (y + 21) / 7.4), Math.hypot((x - 6.6) / 5, (y - 56) / 5.6)) + (noise(x * 0.5 + 3, y * 0.5 + 9) - 0.5) * 0.55 + (noise(x * 1.7, y * 1.7) - 0.5) * 0.2;
     return smooth((1 - reach) / 0.1);
   }
   /** How densely the country is wooded, 0 to 1: a soft version of `wildAt` for country seen from far away. */
