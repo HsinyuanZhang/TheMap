@@ -2,7 +2,7 @@ import {
   booleanDisjoint, booleanValid, booleanWithin, buffer, difference, featureCollection, intersect, isobands, isolines,
   lineIntersect, lineString, point, pointOnFeature, simplify, voronoi,
 } from "@turf/turf";
-import { hollywoodPlaces, hollywoodRoads, hollywoodSurfaces } from "./hollywood";
+import { hollywoodPlaces, hollywoodRoads, hollywoodSurfaces, portShips } from "./hollywood";
 import survey from "./world-survey.json";
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from "geojson";
 import {
@@ -2118,6 +2118,7 @@ export function generateData(): Record<string, Collection> {
   const terrainFeatures = [...terrain.bands, ...terrain.contours, ...riverFeatures, ...worldFeatures];
   for (const town of towns) blockFeatures.push(feature(polygonGeometry([town.ring]), { kind: 'town', type: 'town', zone: 'reserve', town_id: town.id }));
   for (const { kind, id, ring } of hollywoodSurfaces(land.find((region) => region.kind === "hollywood")!.ring)) surfaceFeatures.push(feature(polygonGeometry([ring]), { kind, id }));
+  for (const { tone, ring } of portShips) surfaceFeatures.push(feature(polygonGeometry([ring]), { kind: 'ship', tone }));
   surfaceFeatures.push(feature(polygonGeometry([airportRing]), { kind: 'airport', id: 'airport' }));
   for (const [index, endpoints] of airportRunways.entries()) {
     const center: XY = [(endpoints[0][0] + endpoints[1][0]) / 2, (endpoints[0][1] + endpoints[1][1]) / 2];

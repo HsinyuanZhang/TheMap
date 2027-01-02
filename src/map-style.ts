@@ -31,7 +31,7 @@ export const MAP_PALETTE = {
   farmTones: ['#e3f0cd', '#dcecc6', '#e6f1d1', '#d8e9c2', '#e5eecc', '#dfefc9', '#dbeac5'],
   roads: '#ffffff', roadCasing: '#d4cfc4', highways: '#fbd971', highwayCasing: '#e6a93c',
   boundary: '#9f98ac', districtBoundary: '#8f889e', countryBorder: '#6f6480', home: '#f0906a', homeOutline: '#c05a3c', military: surfaceColor('military'),
-  metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7' },
+  metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7', U7: '#D6408F', U8: '#8A6A3A', U9: '#4A5A70' },
   blockTypes: {
     highrise: surfaceColor('highrise'), midrise: surfaceColor('midrise'), lowrise: surfaceColor('lowrise'), lowdensity: surfaceColor('lowdensity'),
     town: surfaceColor('town'), plaza: '#f1eee6', outline: '#f8f6f1', fallback: '#e9e6de',
@@ -79,6 +79,10 @@ export const MAP_LEGEND_ITEMS = [
   { label: '地铁 U4', swatch: MAP_PALETTE.metroLines.U4 },
   { label: '地铁 U5', swatch: MAP_PALETTE.metroLines.U5 },
   { label: '地铁 U6', swatch: MAP_PALETTE.metroLines.U6 },
+  { label: '地铁 U7', swatch: MAP_PALETTE.metroLines.U7 },
+  { label: '地铁 U8', swatch: MAP_PALETTE.metroLines.U8 },
+  { label: '城郊铁路 U9', swatch: MAP_PALETTE.metroLines.U9 },
+  { label: '铁路', swatch: '#6b7080', symbol: 'dashed-line' },
   { label: '城区边界', swatch: MAP_PALETTE.districtBoundary, symbol: 'dashed-line' },
   { label: '保留地虚线边界', swatch: MAP_PALETTE.boundary, symbol: 'dashed-line' },
 ] as const;
@@ -336,7 +340,8 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'fill-outline-color': MAP_PALETTE.blockTypes.outline,
       },
     },
-    { id: 'hollywood-sites-hit', type: 'fill', source: 'surface', filter: ['in', ['get', 'kind'], ['literal', ['themepark', 'studio']]], paint: { 'fill-opacity': 0 } },
+    { id: 'ships', type: 'fill', source: 'surface', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'ship'], paint: { 'fill-color': expression(['match', ['get', 'tone'], 0, '#46566e', 1, '#f4f5f8', 2, '#cd6a5a', 3, '#5484b8', 4, '#e2a454', '#68a280']), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10.5, 0, 11.2, 1] } },
+    { id: 'hollywood-sites-hit', type: 'fill', source: 'surface', filter: ['in', ['get', 'kind'], ['literal', ['themepark', 'studio', 'harbour']]], paint: { 'fill-opacity': 0 } },
     { id: 'airport-hit', type: 'fill', source: 'surface', filter: ['==', ['get', 'kind'], 'airport'], paint: { 'fill-opacity': 0 } },
     ...roadLayers(),
     {

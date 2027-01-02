@@ -188,7 +188,7 @@ test('block and building palettes match the legend and distinguish named landmar
   const metroLayer = byId.get('metro-lines');
   assert.ok(metroLayer?.type === 'line');
   assert.deepEqual(metroLayer.paint?.['line-color'], ['match', ['get', 'id'],
-    'U1', '#D32F2F', 'U2', '#1976D2', 'U3', '#388E3C', 'U4', '#7B1FA2', 'U5', '#F57C00', 'U6', '#0097A7', ['get', 'color']]);
+    'U1', '#D32F2F', 'U2', '#1976D2', 'U3', '#388E3C', 'U4', '#7B1FA2', 'U5', '#F57C00', 'U6', '#0097A7', 'U7', '#D6408F', 'U8', '#8A6A3A', 'U9', '#4A5A70', ['get', 'color']]);
   const districtBoundary = byId.get('district-boundaries');
   assert.ok(districtBoundary?.type === 'line');
   assert.equal(districtBoundary.paint?.['line-color'], MAP_PALETTE.districtBoundary);

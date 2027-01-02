@@ -1,5 +1,5 @@
-import { onSite, studioLots, themePark } from '../data/hollywood-sites';
-import { BLOCK_USES, fabricAt, stadiumAt, studioAt, themeParkAt, villaAt, type Mark } from './city-fabric';
+import { onSite, portSite, studioLots, themePark } from '../data/hollywood-sites';
+import { BLOCK_USES, fabricAt, harbourAt, stadiumAt, studioAt, themeParkAt, villaAt, type Mark } from './city-fabric';
 import { MAP_LIGHT } from './map-light';
 import { smooth } from './terrain-elevation';
 import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from './world-model';
@@ -14,7 +14,7 @@ export const SURFACE_COLORS: Record<Surface, readonly [number, number, number]> 
   sea: [160, 207, 244], wood: [186, 222, 168], farm: [224, 238, 202], meadow: [224, 238, 202], lowdensity: [238, 236, 228],
   lowrise: [235, 232, 225], midrise: [230, 227, 221], highrise: [224, 222, 218], town: [235, 231, 222],
   park: [196, 234, 178], military: [229, 226, 216], airport: [233, 232, 243], foreign: [243, 240, 231], lake: [160, 207, 244], pier: [235, 232, 225],
-  themepark: [214, 236, 204], studio: [236, 234, 241],
+  themepark: [214, 236, 204], studio: [236, 234, 241], harbour: [227, 228, 233],
 };
 /** Field tones stay close to the farm colour: from a distance farmland is one mottled surface, not a quilt. */
 const FIELDS = [[227, 240, 205], [220, 236, 198], [230, 241, 209], [216, 233, 194], [229, 238, 204], [223, 239, 201], [219, 234, 197]];
@@ -201,6 +201,9 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
       } else if (sample.surface === 'themepark') {
         const [a, b] = onSite(themePark, x, y);
         for (const mark of themeParkAt(a, b, themePark.width / 2, themePark.depth / 2, worldHash, footprint)) color = blend(color, mark.color, mark.cover);
+      } else if (sample.surface === 'harbour') {
+        const [a, b] = onSite(portSite, x, y);
+        for (const mark of harbourAt(a, b, worldHash, footprint)) color = blend(color, mark.color, mark.cover);
       } else if (sample.surface === 'studio') {
         for (const [index, lot] of studioLots.entries()) {
           const [a, b] = onSite(lot, x, y);

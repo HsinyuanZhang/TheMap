@@ -436,10 +436,12 @@ const expectedTransfers = sourceStations
   .map((station) => station.id).sort();
 assert.deepEqual(transfers, expectedTransfers);
 assert.ok(['station-strait-exchange', 'station-times-square'].every((id) => transfers.includes(id)), 'the two Manhattan interchanges remain');
-assert.equal(sourceTransitLines.length, 6, 'the network has six lines');
+assert.equal(sourceTransitLines.length, 9, 'the network has nine lines');
 const beverlyDistrict = districtCollection.features.find((feature) => feature.properties?.id === 'beverly') as Feature<Polygon, Properties>;
-assert.ok(stationCollection.features.every((station) => station.properties?.district !== '比弗利区' && !booleanWithin(station, beverlyDistrict)), 'Beverly has no metro station');
-for (const line of lineCollection.features) assert.ok(!booleanIntersects(line, beverlyDistrict), 'no metro line runs through Beverly');
+assert.deepEqual(stationCollection.features.filter((station) => station.properties?.district === '比弗利区' || booleanWithin(station, beverlyDistrict)).map((station) => station.properties?.id), ['station-beverly-north'], 'Beverly has one metro station, at its northern edge');
+for (const line of lineCollection.features) if (line.properties?.id !== 'U8') assert.ok(!booleanIntersects(line, beverlyDistrict), 'only U8 reaches Beverly');
+const servedBy = (id: string): string => String(stationCollection.features.find((station) => station.properties?.id === id)?.properties?.lines);
+assert.equal(servedBy('station-richmond'), 'U8,U9', 'the line from Beverly and the line to the airport meet in Richmond');
 for (const [district, minimum] of [['圣日尔曼区', 12], ['中央区', 12], ['The Market', 12]] as const) {
   assert.ok(stationCollection.features.filter((station) => station.properties?.district === district).length >= minimum, district + ' needs a dense set of stations');
 }

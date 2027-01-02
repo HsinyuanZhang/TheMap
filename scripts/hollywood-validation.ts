@@ -7,15 +7,15 @@ import { maximumTurn } from './phase4-validation';
 export function validateHollywood(data: ReadonlyMap<string, FeatureCollection>): void {
   const of = (name: string): Feature[] => data.get(name)!.features;
   const ring = (feature: Feature): XY[] => (feature.geometry as Polygon).coordinates[0]!.map((p: Position) => toKm(p));
-  const hollywood = ring(of('land').find((item) => item.properties?.kind === 'hollywood')!), monaco = ring(of('land').find((item) => item.properties?.kind === 'monaco')!);
+  const [hollywood, island] = of('land').filter((item) => item.properties?.kind === 'hollywood').map(ring) as [XY[], XY[]], monaco = ring(of('land').find((item) => item.properties?.kind === 'monaco')!);
   const germain = ring(of('districts').find((item) => item.properties?.id === 'st-germain')!);
-  const home = ([x, y]: XY): boolean => inRing(x, y, hollywood);
+  const home = ([x, y]: XY): boolean => inRing(x, y, hollywood), onIsland = ([x, y]: XY): boolean => inRing(x, y, island);
 
   const roads = of('roads').filter((item) => item.properties?.region === 'hollywood').map((item) => ({ id: String(item.properties!.id), type: String(item.properties!.class), path: (item.geometry as LineString).coordinates.map((p) => toKm(p)) }));
   const key = (p: XY): string => `${p[0].toFixed(3)}:${p[1].toFixed(3)}`, near = (p: XY, path: readonly XY[]): boolean => path.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.13);
   for (const road of roads) {
     assert.ok(maximumTurn(road.path) <= 25, `${road.id}: turns too sharply`);
-    if (road.type !== 'tunnel' && road.id !== 'strait-tunnel-east') assert.ok(road.path.every(home), `${road.id}: leaves Hollywood`);
+    if (!['tunnel', 'bridge'].includes(road.type) && road.id !== 'strait-tunnel-east') assert.ok(road.path.every((p) => home(p) || onIsland(p) || roads.some((other) => other.type === 'bridge' && near(p, other.path))), `${road.id}: leaves Hollywood`);
   }
   const tunnel = roads.find((road) => road.type === 'tunnel')!;
   assert.ok(tunnel && home(tunnel.path[0]!) && inRing(...tunnel.path.at(-1)!, germain), 'the tunnel runs from Hollywood to Saint-Germain');
@@ -28,6 +28,17 @@ export function validateHollywood(data: ReadonlyMap<string, FeatureCollection>):
   const reached = new Set(['strait-tunnel']);
   for (let grown = true; grown;) { grown = false; for (const road of roads) if (!reached.has(road.id) && roads.some((other) => reached.has(other.id) && (near(road.path[0]!, other.path) || near(road.path.at(-1)!, other.path) || near(other.path[0]!, road.path) || near(other.path.at(-1)!, road.path)))) { reached.add(road.id); grown = true; } }
   assert.deepEqual(roads.filter((road) => !reached.has(road.id)).map((road) => road.id), [], 'roads cut off from the tunnel');
+
+  // The harbour lies on an island of its own, which a road and a railway reach over bridges.
+  const gap = Math.min(...island.map((p) => Math.min(...hollywood.slice(1).map((end, i) => segmentDistance(...p, hollywood[i]!, end)))));
+  assert.ok(gap > 1, `the harbour island must stand clear of the coast: ${gap.toFixed(2)} km`);
+  for (const id of ['port-road', 'port-rail']) { const { path } = roads.find((road) => road.id === id)!; assert.ok(home(path[0]!) && onIsland(path.at(-1)!), `${id} must run from Hollywood to the harbour`); }
+  for (const id of ['port-road-bridge', 'port-rail-bridge']) { const { path } = roads.find((road) => road.id === id)!; assert.ok(home(path[0]!) && onIsland(path.at(-1)!), `${id} must reach land on both sides`); }
+  const harbour = of('surface').filter((item) => item.properties?.kind === 'harbour');
+  assert.equal(harbour.length, 1);
+  assert.ok(of('pois').some((item) => item.properties?.id === 'hollywood-port' && onIsland(toKm((item.geometry as Point).coordinates))), 'the harbour must be marked on its island');
+  const ships = of('surface').filter((item) => item.properties?.kind === 'ship');
+  assert.ok(ships.length > 20 && ships.every((ship) => ring(ship).every((p) => !onIsland(p) && !home(p))), 'ships lie in the water');
 
   // The metro crosses as well: one line has stations on both sides.
   const stations = of('metro_stations'), crossing = of('metro_lines').filter((line) => {

@@ -4,10 +4,10 @@ import type { Dataset, MapDatasets } from './dataset-loader';
 import { beverlyHeight, smooth } from './terrain-elevation';
 import { centralTerrain } from '../data/phase4-config';
 import { beverlyHills } from '../data/beverly-hills';
-import { commerce } from '../data/hollywood-sites';
+import { commerce, onSite, portSite } from '../data/hollywood-sites';
 
 export type XY = readonly [number, number];
-export type Surface = 'sea' | 'wood' | 'farm' | 'meadow' | 'lowdensity' | 'lowrise' | 'midrise' | 'highrise' | 'town' | 'park' | 'military' | 'airport' | 'foreign' | 'lake' | 'pier' | 'themepark' | 'studio';
+export type Surface = 'sea' | 'wood' | 'farm' | 'meadow' | 'lowdensity' | 'lowrise' | 'midrise' | 'highrise' | 'town' | 'park' | 'military' | 'airport' | 'foreign' | 'lake' | 'pier' | 'themepark' | 'studio' | 'harbour';
 export const KM_X = 111.32 * Math.cos(40 * Math.PI / 180), KM_Y = 110.574;
 export const toKm = (p: Position): XY => [(p[0] + 150) * KM_X, (p[1] - 40) * KM_Y];
 export const toLngLat = (p: XY): [number, number] => [-150 + p[0] / KM_X, 40 + p[1] / KM_Y];
@@ -534,7 +534,11 @@ export class WorldModel {
     if (district === 'sea') surface = kinds.includes('pier') ? 'pier' : 'sea';
     else if (district === 'hollywood') {
       const level = this.hollywoodLevelAt(x, y);
-      if (kinds.includes('themepark')) surface = 'themepark';
+      const [a, b] = onSite(portSite, x, y);
+      if (kinds.includes('harbour')) surface = 'harbour';
+      // The rest of the harbour island is green.
+      else if (Math.abs(a) < 3.5 && Math.abs(b) < 2.2) surface = b > 0.78 && b + noise(x * 1.9, y * 1.9 + 4) * 0.9 + noise(x * 6, y * 6) * 0.3 > 1.5 ? 'wood' : 'park';
+      else if (kinds.includes('themepark')) surface = 'themepark';
       else if (kinds.includes('studio')) surface = 'studio';
       // Villas climb a little way up the foot of the mountains.
       else if (level < 0.5) surface = level > 0.04 ? 'lowdensity' : 'foreign';

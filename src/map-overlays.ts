@@ -10,7 +10,7 @@ const expr = (value: unknown[]): ExpressionSpecification => value as ExpressionS
 const collection = (features: Dataset['features']): Dataset => ({ type: 'FeatureCollection', features });
 export const OVERVIEW_PLACES = ['strait-exchange', 'continental-tower', 'city-hall', 'airport', 'old-governors-house', 'north-checkpoint'] as const;
 export const LOCAL_IDEOGRAPH_FONT = '"Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif';
-export const METRO_COLORS = { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7' } as const;
+export const METRO_COLORS = { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7', U7: '#D6408F', U8: '#8A6A3A', U9: '#4A5A70' } as const;
 export const PLACE_COLORS = { landmark: '#4f8fe8', historic: '#b0875a', transport: '#3aa0d8', border: '#8a78d0', continental: '#f0962e', park: '#3fb568' } as const;
 export const metroOpacity = expr(['step', ['zoom'], 1, 13.5, 0.75]);
 const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 2, 12, 2.8]);
@@ -28,12 +28,12 @@ const districtAnchors: Record<string, { far: readonly [number, number]; near: re
   manhattan: { far: [3.4, 6.7], near: [5.8, 0.7] },
   central: { far: [11, 1.2], near: [9, 4.7] },
   beverly: { far: [21.3, 4.2], near: [22.3, 3.8] },
-  'st-germain': { far: [-0.7, 15.5], near: [2.3, 16.3] },
+  'st-germain': { far: [-1.8, 15.5], near: [5, 16.25] },
   'the-market': { far: [15.2, 16.3], near: [10.6, 16.15] },
-  harlem: { far: [25.9, 12.1], near: [19.7, 14.1] },
-  uptown: { far: [3.6, 18.8], near: [2.8, 22.8] },
+  harlem: { far: [25.9, 12.1], near: [18.5, 10.1] },
+  uptown: { far: [5.3, 18.6], near: [6.3, 23.2] },
   brooklyn: { far: [16.2, 22.9], near: [16.2, 22.4] },
-  richmond: { far: [27.2, 23.4], near: [26.8, 22.7] },
+  richmond: { far: [29.3, 24.2], near: [29.5, 24.3] },
   'fleet-port': { far: [7, 29.1], near: [6.2, 29.1] },
 };
 const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], marseille: [47, 20] };
@@ -172,8 +172,15 @@ export function roadLayers(): LayerSpecification[] {
   }
   // The tunnel under the strait: a dashed casing says that it runs out of sight.
   layers.unshift(
+    { id: 'bridges', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'bridge'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#a9b2c6', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 3.4, 12, 8, 16, 24]) } },
+    { id: 'bridge-decks', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'bridge'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#eef0f5', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 2.2, 12, 6.2, 16, 20]) } },
     { id: 'tunnel-casing', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#7f8fb0', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 2.8, 12, 6, 16, 16]), 'line-dasharray': [1.6, 0.9] } },
     { id: 'tunnels', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#f4ecd0', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 1.5, 12, 3.8, 16, 11.5]), 'line-opacity': 0.92 } },
+  );
+  // A railway: a dark line with light gaps, as on a town plan.
+  layers.push(
+    { id: 'railways', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'rail'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#6b7080', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 1.3, 12, 2.8, 16, 8]) } },
+    { id: 'railway-gaps', type: 'line', source: 'roads', minzoom: 9.4, filter: ['==', ['get', 'class'], 'rail'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 9.4, 0.7, 12, 1.5, 16, 4.6]), 'line-dasharray': [4, 4] } },
   );
   layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.25, 13, 0.5, 20, 1] } });
   return layers;

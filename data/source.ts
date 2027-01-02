@@ -383,6 +383,8 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-midtown-park", name: "中城公园", district: "曼哈顿区", position: [5.908, 7.129] },
   { id: "station-continental-tower", name: "大陆集团大厦", district: "曼哈顿区", position: [4.627522, 1.762421] },
   { id: "station-exchange-square", name: "交易广场", district: "曼哈顿区", position: [7.425816, 1.860139] },
+  { id: "station-queens-road", name: "皇后大道", district: "曼哈顿区", position: [3.2, 3.4555] },
+  { id: "station-manhattan-west", name: "曼哈顿西", district: "曼哈顿区", position: [3.7418, 6.53326] },
   // Saint-Germain
   { id: "station-st-germain-south", name: "圣日尔曼南", district: "圣日尔曼区", position: [6.896692, 9.9] },
   { id: "station-st-germain-southeast", name: "圣日尔曼东南", district: "圣日尔曼区", position: [7.501147, 11.6] },
@@ -402,6 +404,7 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-west-bank-avenue-north", name: "西岸大道北", district: "圣日尔曼区", position: [3.75, 15.1] },
   { id: "station-st-germain-west", name: "圣日尔曼西", district: "圣日尔曼区", position: [3.3, 11.2] },
   { id: "station-st-germain-southwest", name: "圣日尔曼西南", district: "圣日尔曼区", position: [3.45, 9.7] },
+  { id: "station-west-shore-avenue-north", name: "西海滨大道北", district: "圣日尔曼区", position: [1.95, 15.7] },
   // Central
   { id: "station-central-west", name: "中央区西", district: "中央区", position: [9.7, 2.649039] },
   { id: "station-strait-road", name: "海峡中路", district: "中央区", position: [10.9, 3.065311] },
@@ -440,7 +443,21 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-harlem", name: "哈林", district: "哈林区", position: [22, 13] },
   { id: "station-airport", name: "机场", district: "哈林区", position: [23.442382, 11.907757] },
   { id: "station-harlem-north", name: "哈林北", district: "哈林区", position: [21.3, 15.6] },
-  // Uptown, Brooklyn and the Reserve
+  { id: "station-harlem-south-ring", name: "哈林南环路", district: "哈林区", position: [21.15, 10.1] },
+  { id: "station-harlem-northwest", name: "哈林西北", district: "哈林区", position: [18.95, 15.3] },
+  { id: "station-beverly-north", name: "北比弗利", district: "比弗利区", position: [20.58, 8.2] },
+  // Uptown, Fleet Port, Brooklyn, Richmond and the Reserve
+  { id: "station-uptown-west", name: "上城西", district: "上城区", position: [3, 18.95] },
+  { id: "station-west-bank-uptown", name: "西岸大道上城", district: "上城区", position: [3.35, 21.8] },
+  { id: "station-fleet-port-south", name: "舰队港南", district: "舰队港", position: [5.35, 25.4] },
+  { id: "station-fleet-port", name: "舰队港", district: "舰队港", position: [8.2, 27.6] },
+  { id: "station-brooklyn-west", name: "布鲁克林西", district: "布鲁克林区", position: [18.05, 18.25] },
+  { id: "station-richmond-west", name: "Richmond 西", district: "Richmond", position: [22.45, 21.2] },
+  { id: "station-richmond", name: "Richmond", district: "Richmond", position: [25, 21.65] },
+  { id: "station-richmond-north", name: "Richmond 北", district: "Richmond", position: [24.85, 24.2] },
+  { id: "station-richmond-east", name: "Richmond 东", district: "Richmond", position: [26.95, 19.3] },
+  { id: "station-hanover", name: "汉诺威", district: "保留地", position: [24.6, 26.9] },
+  { id: "station-bethlehem", name: "伯利恒", district: "保留地", position: [29.4, 17.8] },
   { id: "station-uptown-south", name: "上城南", district: "上城区", position: [7.613333, 18.3] },
   { id: "station-city-hall", name: "市政府", district: "上城区", position: [7.45, 20.75] },
   { id: "station-hospital", name: "大医院", district: "上城区", position: [10.55, 22.1] },
@@ -452,7 +469,8 @@ export const stations: readonly StationDefinition[] = [
 ];
 
 /**
- * Six lines. Saint-Germain, the Central district and The Market carry a dense grid of them; Beverly has none.
+ * Nine lines. Saint-Germain, the Central district and The Market carry a dense grid of them; Beverly has one station, at its northern edge.
+ * U7 follows the west shore, U8 runs from Beverly to Richmond, and U9 links the towns of the Reserve with the airport.
  * Inside Manhattan every route keeps to a road; outside it lines only meet at stations.
  */
 export const transitLines: readonly TransitLineDefinition[] = [
@@ -527,6 +545,51 @@ export const transitLines: readonly TransitLineDefinition[] = [
       "station-market-northwest>station-market-north-road": [[11.1, 14.5], [10.75, 15.2], [9.75, 15.5]],
       "station-st-germain-northwest>station-west-bank-avenue-north": [[5.9, 15.6], [4.4, 15.5], [3.75, 15.1]],
       "station-west-bank-avenue-north>station-west-bank-avenue": [[3.75, 15.1], [3.62, 14.2], [3.9, 13]],
+    },
+  },
+  {
+    id: "U7", color: "#D6408F",
+    stations: ["station-strait-exchange", "station-queens-road", "station-manhattan-west", "station-st-germain-southwest",
+      "station-west-shore-avenue", "station-west-shore-avenue-north", "station-uptown-west", "station-west-bank-uptown",
+      "station-fleet-port-south", "station-fleet-port"],
+    routes: {
+      "station-strait-exchange>station-queens-road": [[0.473172, 0.149533], [1.5, 0.75], [2.8, 1.6], [3.02, 2.1], [3.12, 2.7], [3.2, 3.4555]],
+      // Up the motorway along the shore.
+      "station-queens-road>station-manhattan-west": [[3.2, 3.4555], [3.7418, 6.53326]],
+      "station-manhattan-west>station-st-germain-southwest": [[3.7418, 6.53326], [3.974, 7.8523], [3.9991, 8.0938], [4, 9.35], [3.82, 9.6], [3.45, 9.7]],
+      "station-st-germain-southwest>station-west-shore-avenue": [[3.45, 9.7], [2.85, 10], [2.35, 11], [2.05, 12], [2, 13.1]],
+      "station-west-shore-avenue>station-west-shore-avenue-north": [[2, 13.1], [1.9, 13.9], [1.85, 14.8], [1.95, 15.7]],
+      "station-west-shore-avenue-north>station-uptown-west": [[1.95, 15.7], [2.15, 16.8], [2.6, 17.9], [3, 18.95]],
+      "station-uptown-west>station-west-bank-uptown": [[3, 18.95], [3.3, 19.8], [3.4, 20.8], [3.35, 21.8]],
+      "station-west-bank-uptown>station-fleet-port-south": [[3.35, 21.8], [3.45, 23], [4.3, 24], [5.35, 25.4]],
+      "station-fleet-port-south>station-fleet-port": [[5.35, 25.4], [6.1, 26.4], [7, 27.15], [8.2, 27.6]],
+    },
+  },
+  {
+    id: "U8", color: "#8A6A3A",
+    stations: ["station-beverly-north", "station-harlem-south-ring", "station-harlem", "station-harlem-northwest",
+      "station-brooklyn-west", "station-brooklyn", "station-richmond-west", "station-richmond"],
+    routes: {
+      "station-beverly-north>station-harlem-south-ring": [[20.58, 8.2], [20.72, 8.8], [20.92, 9.5], [21.15, 10.1]],
+      "station-harlem-south-ring>station-harlem": [[21.15, 10.1], [21.5, 11], [21.95, 12], [22, 13]],
+      "station-harlem>station-harlem-northwest": [[22, 13], [21.9, 14.1], [20.6, 14.6], [18.95, 15.3]],
+      "station-harlem-northwest>station-brooklyn-west": [[18.95, 15.3], [17.9, 15.9], [17.75, 17.1], [18.05, 18.25]],
+      // North through Brooklyn, then right to Richmond.
+      "station-brooklyn-west>station-brooklyn": [[18.05, 18.25], [18.3, 19.4], [18.55, 20.75], [19.6, 21.13]],
+      "station-brooklyn>station-richmond-west": [[19.6, 21.13], [20.5, 21.4], [21.5, 21.1], [22.45, 21.2]],
+      "station-richmond-west>station-richmond": [[22.45, 21.2], [23.3, 21.3], [24.1, 21.65], [25, 21.65]],
+    },
+  },
+  {
+    id: "U9", color: "#4A5A70",
+    stations: ["station-hanover", "station-richmond-north", "station-richmond", "station-richmond-east", "station-bethlehem", "station-airport"],
+    routes: {
+      "station-hanover>station-richmond-north": [[24.6, 26.9], [24.55, 26], [24.75, 25.1], [24.85, 24.2]],
+      "station-richmond-north>station-richmond": [[24.85, 24.2], [24.95, 23.4], [24.75, 22.5], [25, 21.65]],
+      "station-richmond>station-richmond-east": [[25, 21.65], [25.25, 20.8], [26.1, 20], [26.95, 19.3]],
+      "station-richmond-east>station-bethlehem": [[26.95, 19.3], [27.7, 18.7], [28.5, 18.45], [29.4, 17.8]],
+      // Round the north of the airport to the station the line shares with U5.
+      "station-bethlehem>station-airport": [[29.4, 17.8], [29.95, 17.35], [29.7, 16.5], [28.3, 15.9], [25.8, 15.35], [23.9, 15.05], [22.95, 14.5], [22.85, 13.2], [23.15, 12.45], [23.442382, 11.907757]],
     },
   },
 ];

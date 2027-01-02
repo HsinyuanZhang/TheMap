@@ -18,6 +18,12 @@ export const studioLots: readonly Site[] = [
 export const commerce: readonly { at: XY; peak: number; spread: number }[] = [
   { at: [-12.5, 12.1], peak: 0.9, spread: 1.05 }, { at: [-14.4, 13.2], peak: 0.72, spread: 0.8 }, { at: [-18.3, 11.6], peak: 0.58, spread: 0.6 },
 ];
+/** The harbour: an island of its own south of Hollywood, with straight quays and two docks on the seaward side and a green shore behind. */
+export const portSite: Site = { center: [-14.4, 3.1], width: 5.4, depth: 2.2, angle: 0.08 };
+/** The docks cut into the south quay, in the site's own directions: west, east and north edge. */
+export const portDocks: readonly (readonly [number, number, number])[] = [[-0.6, 0.05, 0.1], [1.2, 1.8, -0.15]];
+/** North of this line, in the site's own directions, the island is left green. */
+export const portYardNorth = 0.68;
 /** Position in a site's own directions, in km from its middle. */
 export function onSite({ center, angle }: Site, x: number, y: number): XY {
   const c = Math.cos(angle), s = Math.sin(angle), dx = x - center[0], dy = y - center[1];

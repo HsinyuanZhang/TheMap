@@ -48,7 +48,7 @@ test('highway shields are deterministic, lie on each route and are spaced at 8 k
 
 test('only common U1/U2 segments have opposite offsets; all metro parts toggle together', () => {
   const display = createMetroDisplay(data.metro_lines), ends = createMetroEnds(data.metro_lines);
-  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 12);
+  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 18);
   for (const [id, offset] of [['U1', -1], ['U2', 1]] as const) assert.ok(display.features.some(f => f.properties.id === id && f.properties.offset === offset));
   assert.ok(display.features.filter(f => f.properties.id === 'U3').every(f => f.properties.offset === 0));
   const layers = createMapStyle('/', data).layers;

@@ -77,6 +77,8 @@
     ]
   },
   "stationsKm": {
+    "station-queens-road": [3.2, 3.4555],
+    "station-manhattan-west": [3.7418, 6.53326],
     "station-battery-park": [
       -0.8,
       -1.25

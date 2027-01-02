@@ -69,7 +69,7 @@ npm run build
 
 ## 修改地铁
 
-全网共六条线（U1–U6）。圣日尔曼区、中央区和 The Market 的站点很密，比弗利区没有车站，也没有线路经过；`npm run validate` 会检查这两点。曼哈顿区内的线路必须沿道路走，区外的线路只在车站相交。新站的站名按所在街道或城区方位暂时命名，待作者确认。
+全网共九条线（U1–U9）。圣日尔曼区、中央区和 The Market 的站点很密，比弗利区只有北缘的北比弗利站；U7 沿西海岸从曼哈顿到舰队港，U8 从北比弗利经哈林、布鲁克林到 Richmond，U9 从汉诺威经 Richmond、伯利恒到机场；`npm run validate` 会检查这两点。曼哈顿区内的线路必须沿道路走，区外的线路只在车站相交。新站的站名按所在街道或城区方位暂时命名，待作者确认。
 
 在 `data/source.ts` 修改 `stations` 中的坐标或 `transitLines` 中的站点顺序和线路颜色。线路几何按站点顺序从 `stations` 坐标自动生成，不要维护重复的线路坐标。站点线路归属、换乘关系及前后站顺序都从这份定义生成。站名、颜色或站点次序有经作者确认的变化时，也更新 `tests/transit.fixture.json`。运行 `npm run build:data`、`npm run validate` 和 `npm test`。
 

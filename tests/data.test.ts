@@ -12,8 +12,8 @@ const transitFixture = JSON.parse(await readFile(new URL('./transit.fixture.json
 }>;
 
 test('the single transit source definition matches Appendix B station order and colors', () => {
-  assert.equal(transitLines.length, 6);
-  assert.equal(stations.length, 66);
+  assert.equal(transitLines.length, 9);
+  assert.equal(stations.length, 83);
   const names = new Map(stations.map((station) => [station.id, station.name]));
   for (const route of transitLines) {
     const expected = transitFixture[route.id];
@@ -22,7 +22,7 @@ test('the single transit source definition matches Appendix B station order and 
     assert.deepEqual(route.stations.map((id) => names.get(id)), expected.stations);
   }
   assert.equal(new Set(transitLines.flatMap((route) => route.stations)).size, stations.length);
-  assert.equal(transitLines.flatMap((route) => route.stations).filter((id) => id === 'station-strait-exchange').length, 2);
+  assert.equal(transitLines.flatMap((route) => route.stations).filter((id) => id === 'station-strait-exchange').length, 3);
   assert.equal(transitLines.flatMap((route) => route.stations).filter((id) => id === 'station-times-square').length, 2);
 });
 
@@ -37,13 +37,13 @@ test('U1 joins Broadway directly while U2 follows the east-edge reclamation road
   assert.deepEqual(u2.routes?.['station-continental-tower>station-exchange-square'], [
     [4.627522, 1.762421], [5.4, 1.79], [6.4, 1.82], [7.425816, 1.860139],
   ]);
-  // East of Exchange Square U2 keeps its old heading until it is clear of Manhattan, and no line calls at Beverly.
+  // East of Exchange Square U2 keeps its old heading until it is clear of Manhattan, and Beverly's only stop is at its northern edge.
   const exchangeSquare = stations.find((station) => station.id === 'station-exchange-square')!.position;
   for (const id of ['station-central-west', 'station-strait-road']) {
     const stop = stations.find((station) => station.id === id)!.position;
     assert.ok(Math.abs((stop[1] - exchangeSquare[1]) * (11 - exchangeSquare[0]) - (stop[0] - exchangeSquare[0]) * (3.1 - exchangeSquare[1])) < 1e-4, id);
   }
-  assert.ok(stations.every((station) => station.district !== '比弗利区'));
+  assert.deepEqual(stations.filter((station) => station.district === '比弗利区').map((station) => station.id), ['station-beverly-north']);
   assert.deepEqual(u1.routes?.['station-st-germain-north>station-uptown-south'], [[7.7975, 15.7], [7.7, 17], [7.613333, 18.3]]);
   assert.deepEqual(u1.routes?.['station-city-hall>station-hospital'], [[7.45, 20.75], [8, 21], [9.4, 22], [10.55, 22.1]]);
   assert.ok(!u1ToTimes.some((waypoint) => waypoint[0] === 4.627522 && waypoint[1] === 1.762421));

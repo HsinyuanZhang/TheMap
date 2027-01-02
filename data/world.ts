@@ -1,5 +1,6 @@
 import { featureCollection, intersect, multiPolygon, polygon } from "@turf/turf";
 import { closeRing, resamplePath, chaikinOpen, reversePath, roughenPath, stitchPaths, type XY } from "./geometry";
+import { portIsland } from "./hollywood";
 import survey from "./world-survey.json";
 
 /**
@@ -92,7 +93,7 @@ export function buildWorld({ northWest, northEast, southEast, northernBorder, ea
     }).filter((piece) => Math.abs(signedArea(piece)) > 0.4).sort((a, b) => Math.abs(signedArea(b)) - Math.abs(signedArea(a)));
     return { ...country, ring: pieces[0]!, ...(pieces.length > 1 ? { islands: pieces.slice(1) } : {}) };
   });
-  land.splice(2, 0, { kind: "hollywood", id: "hollywood", name: "好莱坞区", ring: closeRing(stitchPaths(hollywood, hollywoodShore)) });
+  land.splice(2, 0, { kind: "hollywood", id: "hollywood", name: "好莱坞区", ring: closeRing(stitchPaths(hollywood, hollywoodShore)), islands: [portIsland] });
   Object.assign(sides.get("hollywood")!, { left: "hollywood" }); sides.get("north")!.right = "monaco"; sides.get("east")!.left = "monaco";
 
   const borders = [...lines].map(([id, path]): WorldBorder => {
