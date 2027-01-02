@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { browserDataset, simplified } from '../scripts/map-data-plugin';
 import { segmentDistance, toKm } from '../src/world-model';
 import { isPackedDataset, packDataset, unpackDataset } from '../src/dataset-codec';
-import { DatasetLoader, datasetNames, type Dataset } from '../src/dataset-loader';
+import { DatasetLoader, datasetNames, emptyMapDatasets, type Dataset } from '../src/dataset-loader';
+import { createMapStyle } from '../src/map-style';
+import { featureFilter, type FilterSpecification } from '@maplibre/maplibre-gl-style-spec';
 
 const read = async (name: string): Promise<Dataset> => JSON.parse(await readFile(new URL(`../public/data/${name}.geojson`, import.meta.url), 'utf8')) as Dataset;
 
@@ -18,8 +20,18 @@ test('every collection survives packing without losing a digit', async () => {
 });
 
 test('only what the browser never reads is left out', async () => {
-  const surface = await read('surface'), buildings = await read('buildings');
-  assert.equal(browserDataset('surface', surface).features.length, surface.features.filter((f) => f.properties.kind !== 'farm').length);
+  const { layers } = createMapStyle('/', emptyMapDatasets()), buildings = await read('buildings');
+  for (const name of ['surface', 'terrain', 'boundaries'] as const) {
+    const all = await read(name), kept = new Set(browserDataset(name, all).features), used = new Set<unknown>();
+    for (const layer of layers) {
+      if (!('source' in layer) || layer.source !== name) continue;
+      const { filter } = featureFilter((layer as { filter?: FilterSpecification }).filter, `${layer.id}.filter`);
+      for (const feature of all.features) if ([8, 15].some((zoom) => filter({ zoom } as never, { type: feature.geometry.type.replace('Multi', ''), properties: feature.properties } as never))) used.add(feature);
+    }
+    assert.ok(used.size > 0 && used.size < all.features.length, name);
+    assert.deepEqual([...used].filter((feature) => !kept.has(feature as never)), [], name);
+    assert.equal(kept.size, used.size, `${name}: nothing is sent in vain`);
+  }
   const sent = browserDataset('buildings', buildings);
   assert.equal(sent.features.length, buildings.features.length);
   assert.deepEqual(Object.keys(sent.features[0]!.properties).sort(), Object.keys(buildings.features[0]!.properties).filter((key) => key !== 'bid').sort());

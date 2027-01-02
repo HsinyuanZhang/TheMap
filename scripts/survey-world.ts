@@ -84,6 +84,11 @@ const GREAT_RIVER: XY[] = [NODE.marseille, [70, 37], [69, 27], [71, 16], [77, 6]
 const NILE: XY[] = [[200, 114], [190, 110], [177, 101], [165, 93], [150, 94], [136, 103], [121, 108], [106, 103], [95, 93], [83, 87], [70, 83], [57, 79], [46, 71], [35, 64], [24, 59.5], [15, 57.5], [5, 55.5], [-3, 55]];
 /** The arms of its delta beside the main one. */
 const DELTA: XY[][] = [[[18, 58.2], [12, 60.4], [7, 62.6], [2, 64]], [[17, 57.8], [11, 54.2], [6, 51], [-1, 48.5]]];
+/**
+ * Algeria. How much of the two borders that used to meet at its northern tip it takes over from the Ottomans and from Ethiopia, in km, and how much of the two at its
+ * southern tip; and the corners its western and eastern sides are led by, from north to south.
+ */
+const ALGERIA: Record<'nigeria' | 'germany', [number, number]> & Record<'west' | 'east', XY[]> = { nigeria: [11, 12], germany: [38, 9], west: [[146, 100], [135, 92], [131, 82], [138, 73]], east: [[172, 109], [189, 104], [201, 92], [198, 81]] };
 /** Borders that the city has been built up to. They stay as they were surveyed first, whatever happens to the country around them. */
 const SETTLED = ['ottomanMonaco', 'monacoMarseille'];
 /** Lakes fill the valley upstream of a point, to this many metres above it. */
@@ -416,6 +421,22 @@ const borders: Record<string, XY[]> = Object.fromEntries(Object.entries(BORDERS)
 const before = JSON.parse(readFileSync(resolve('data/world-survey.json'), 'utf8')) as { borders: Record<string, XY[]> };
 for (const id of SETTLED) borders[id] = before.borders[id]!;
 borders.marseilleGerman = [...greatPath, GREAT_RIVER.at(-1)!];
+{ // Algeria, the one country without a coast, lies between the Ottoman lands and Ethiopia from Nigeria down to Germany, so that those two do not touch.
+  const length = (path: readonly XY[]): number => path.slice(1).reduce((sum, p, n) => sum + Math.hypot(p[0] - path[n]![0], p[1] - path[n]![1]), 0);
+  /** Cuts a border at the point nearest to a distance from its end, or from its start. */
+  const cut = (id: string, distance: number, fromStart = false): [XY[], XY[]] => {
+    const path = borders[id]!, goal = fromStart ? distance : length(path) - distance, at = path.reduce((best, _, n) => Math.abs(length(path.slice(0, n + 1)) - goal) < Math.abs(length(path.slice(0, best + 1)) - goal) ? n : best, 1);
+    return [path.slice(0, at + 1), path.slice(at)];
+  };
+  const [nigeriaOttoman, northWest] = cut('nigeriaOttoman', ALGERIA.nigeria[0]), [nigeriaEthiopia, northEast] = cut('nigeriaEthiopia', ALGERIA.nigeria[1]);
+  const [ottomanGerman, southWest] = cut('ottomanGerman', ALGERIA.germany[0]), [southEast, ethiopiaGerman] = cut('ethiopiaGerman', ALGERIA.germany[1], true);
+  const side = (from: XY, corners: XY[], to: XY): XY[] => { const stops = [from, ...corners, to]; return stops.slice(1).flatMap((stop, n) => route({ from: stops[n]!, to: stop, width: 4 }).slice(n ? 1 : 0)).map(([x, y]) => [round(x), round(y)]); };
+  const made: Record<string, XY[]> = { nigeriaOttoman, nigeriaEthiopia, ottomanGerman, ethiopiaGerman, algeriaOttoman: side(northWest[0]!, ALGERIA.west, southWest[0]!) };
+  // The western side takes the place of the border that the two used to share, and the others come last: the order decides on the small bends, see `buildWorld`.
+  const all = Object.entries(borders).map(([id, path]): [string, XY[]] => id === 'ottomanEthiopia' ? ['algeriaOttoman', made.algeriaOttoman!] : [id, made[id] ?? path]);
+  for (const id of Object.keys(borders)) delete borders[id];
+  Object.assign(borders, Object.fromEntries(all), { algeriaEthiopia: side(northEast[0]!, ALGERIA.east, southEast.at(-1)!), nigeriaAlgeria: [...northWest, ...[...northEast].reverse().slice(1)], algeriaGerman: [...southWest, ...southEast.slice(1)] });
+}
 console.log(`${Object.keys(borders).length} borders, ${Object.values(borders).reduce((s, p) => s + p.length, 0)} points`);
 
 // ----------------------------------------------------------------------------------------------------------- relief

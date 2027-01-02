@@ -36,11 +36,11 @@ npm run build
 
 ## 数据的传输格式
 
-正式构建时，`scripts/map-data-plugin.ts` 把 `public/data/` 的 GeoJSON 转成紧凑格式放进 `dist/assets/data/`，文件名带内容哈希，浏览器可以长期缓存。格式和还原方法在 `src/dataset-codec.ts`，还原后的坐标与送出的逐位相同。道路、地铁线和街区在送出前去掉多余的点，偏差不到半米；陆地、城区和边界共用边线，保持原样。页面不读取的内容（保留地的农田地块、楼房的校验编号）不发送。开发服务器和 `npm run build:map` 仍直接读取 GeoJSON。
+正式构建时，`scripts/map-data-plugin.ts` 把 `public/data/` 的 GeoJSON 转成紧凑格式放进 `dist/assets/data/`，文件名带内容哈希，浏览器可以长期缓存。格式和还原方法在 `src/dataset-codec.ts`，还原后的坐标与送出的逐位相同。道路、地铁线和街区在送出前去掉多余的点，偏差不到半米；陆地、城区和边界共用边线，保持原样。页面自己不画的内容（树林、农田、跑道等已经画在地面底图里的形状，`DRAWN_KINDS` 以外的类别，以及楼房的校验编号）不发送；街区、楼房和树木在放大到约 11 级时才加载。开发服务器和 `npm run build:map` 仍直接读取 GeoJSON。
 
 ## 地面底图
 
-地面由 `src/terrain-painter.ts` 在浏览器的 Worker 里按瓦片绘制。每个像素只取那里的地表颜色，再按地形加上明暗，上面不叠任何小图形；颜色先在 8 像素一格的网上计算，只在地面有变化的地方逐级细分到每个像素，中间平滑过渡，所以开阔的海和田野几乎不花时间；街道和田埂按像素面积过滤，缩小以后融成一片色调。地表是什么由 `src/world-model.ts` 决定：
+地面由 `src/terrain-painter.ts` 按瓦片绘制，在本机离线完成（见下面的“瓦片包”）。每个像素只取那里的地表颜色，再按地形加上明暗，上面不叠任何小图形；颜色先在 8 像素一格的网上计算，只在地面有变化的地方逐级细分到每个像素，中间平滑过渡，所以开阔的海和田野几乎不花时间；街道和田埂按像素面积过滤，缩小以后融成一片色调。地表是什么由 `src/world-model.ts` 决定：
 
 - 海岸线、陆地边界、城市与保留地的界线都来自 `data/source.ts`，画成不规则的自然线形。曼哈顿区的岸线保持原样。
 - 城区的建筑密度在商业核心、地标和地铁站附近最高，向保留地的界线变疏。建成区的边缘不与界线重合，最多后退两公里左右。
@@ -48,6 +48,7 @@ npm run build
 - 好莱坞区在海峡对岸，单独手工布置：商业区、迪士尼乐园、影视工业区和巴尔的摩岛（港）的位置在 `data/hollywood-sites.ts`，岛的海岸、道路、铁路、跨海隧道和地名在 `data/hollywood.ts`；规则由 `scripts/hollywood-validation.ts` 检查，城区原有的规则不套用到它。
 - 摩纳哥以外的世界按作者手绘示意图布局，单位同为公里。`scripts/survey-world.ts` 里写着两块大陆的轮廓、山脉走向和国界的交点；运行 `npm run survey:world`（约十秒）会用水流侵蚀模拟算出海岸、山脉、河流和湖泊，并让国界沿山脊与河流走，结果存入 `data/world-survey.json`。改动布局后要重新运行并提交这个文件。`data/world.ts` 再把它拼成各国，接到摩纳哥的海岸和边界上。摩纳哥、好莱坞区和马赛按实际大小画，其余按示意图放大一倍。干旱的北方由 `src/world-model.ts` 的 `aridityAt` 决定，国名位置在 `src/map-overlays.ts` 的 `WORLD_NAMES`，各国颜色在 `src/map-style.ts` 的 `COUNTRY_COLORS`。
 - 世界位于所在星球的南半球：北热南冷，纬度线画在世界地图上（摩纳哥约在南纬 38 度，见 `src/map-overlays.ts` 的 `southernLatitude`）。摩纳哥以外按十分之一绘制，所以世界视图的比例尺按十倍计算（`WORLD_SCALE`），放大到城市后恢复实际长度。气候写在 `src/world-model.ts` 的 `aridityAt`、`savannaAt`、`rainforestAt`、`coldAt`，降水写在 `scripts/survey-world.ts` 的 `dryness`，两处应保持一致。
+- 阿尔及利亚是唯一的内陆国，轮廓由 `scripts/survey-world.ts` 的 `ALGERIA` 给出，位于奥斯曼与埃塞俄比亚之间，北到尼日利亚，南到德意志，把两国完全隔开。德意志的九个大城市只用点表示，位置和连接它们的新世纪高铁都在 `data/germany.ts`；跨境的公路、大桥和航线在 `data/crossings.ts`。
 - `ottomanMonaco` 和 `monacoMarseille` 两条边界不随重新测绘变化，因为城市已经按它们建好（`SETTLED`）。
 - 两条未命名的河流定义在 `data/source.ts` 的 `rivers` 中，随 `terrain` 数据输出，由样式里的 `rivers` 图层绘制。
 - 中央公园是中央区里一条纵向的长公园，南端到海岸，范围由 `data/source.ts` 的 `centralPark` 给出；园内的湖定义在 `data/generate.ts` 的 `parkLakes` 中。
@@ -57,15 +58,22 @@ npm run build
 - 保留地有四个小镇（莱茵贝克、汉诺威、伯利恒、新不伦瑞克），位置在 `reserveTownCenters`，名字在 `points` 里，两处坐标要一致。
 - 四支球队的球场定义在 `data/stadiums.ts`：位置、外形、大小和高度都在那里。俯视图由 `src/city-fabric.ts` 的 `stadiumAt` 画在地面上，倾斜视角里的看台和顶棚由 `data/generate.ts` 按同样的外形生成。
 - 保留地分两部分：平原（`reservePlain`，树林、农田和小镇都布置在这里）和东北的山地（`reserveUplands`，按地形和气候绘制）。东界先沿平原边缘，再沿东河上溯，然后走分水岭和山脊，走向由 `scripts/survey-world.ts` 的 `monacoMarseille` 求出。
-- 配色是浅色的：米白的城区、白色的街道、黄色的高速公路、浅绿的公园和林地、浅蓝的海。地面的颜色在 `src/terrain-painter.ts`，矢量图层和图例的颜色在 `src/map-style.ts` 与 `src/map-overlays.ts`，界面的颜色在 `src/style.css` 开头的变量里。
+- 配色是浅色的：米白的城区、白色的街道、黄色的高速公路、浅绿的公园和林地、浅蓝的海。地面的颜色在 `src/ground-colors.ts`，矢量图层和图例的颜色在 `src/map-style.ts` 与 `src/map-overlays.ts`，界面的颜色在 `src/style.css` 开头的变量里。
 
 `npx tsx scripts/render-terrain.ts [目录]` 可以不开浏览器，直接把几个参考视角画成 PNG，用来在改动地表规则后快速查看效果。
 
-### 预先画好的底图
+### 瓦片包
 
-正式网站不在手机上现场绘制地面，而是直接显示预先画好的图片（`ground/`，约 3000 张 WebP，48 MB，访客只下载看到的那几张）：全世界到 11 级，摩纳哥到 14 级，城区到 15 级。更近处的外国乡野，以及关闭“街区与建筑”时，仍由浏览器的 Worker 现场绘制；Worker 和世界地势数据到那时才加载。
+地面全部离线画好，手机和电脑上不再现场绘制：浏览器只取图片，缩放由 MapLibre 在显卡上完成。
 
-改动地图数据或绘制代码后要运行 `npm run build:ground` 并提交 `ground/`。每张图都记着自己所依据的数据的指纹，只有受影响的图会重画；全部重画约需五十分钟。`npm run build` 会检查有没有过期的图，并抽几张重画核对。文件名随内容变化，浏览器可以长期缓存。开发服务器里地面始终现场绘制。
+- 图片在 `ground/`（约 4500 张 WebP，按 `级/列/行` 存放，`index.json` 记着每张图所依据的数据的指纹）：全世界到 11 级，摩纳哥到 14 级，城区到 15 级，滨海高速、马赛和亚历山大港附近也更细；另有一套不带楼房的近景，关闭“街区与建筑”时使用。没有更细一级的地方，MapLibre 把上一级拉伸开。
+- 构建时 `scripts/tile-pack.ts` 把它们合成一个标准的 [PMTiles](https://github.com/protomaps/PMTiles) v3 文件 `dist/assets/ground-<哈希>.pmtiles`，其他 PMTiles 工具也能打开。不带楼房的那一套放在同一个文件里，列号加半圈（`plainColumn`）。
+- 目录直接写在网页脚本里，省去读文件头的往返。`src/ground-store.ts` 按字节范围（HTTP Range）读取：同一画面的瓦片在文件中大多相邻，会合并成少数几个请求；每张图到齐就先显示；画面移走后不再需要的请求会中断。看过的图片存在浏览器的 Cache Storage 里，键随图片内容变化，所以更新网站后只有重画过的图要重新下载。
+- 一个画面显示完以后，会在后台预取画面中央再近一级的图（浏览器开启省流量模式时不取）。
+
+改动地图数据或绘制代码后要运行 `npm run build:ground` 并提交 `ground/`；只有受影响的图会重画，全部重画约需一小时。`npm run build` 会检查有没有过期的图，并抽几张重画核对。改了代码但画面不变时（例如改名、搬文件），用 `npm run build:ground -- --same` 抽查六十张，相同就只更新指纹。
+
+瓦片包默认与网页放在同一个网站。要改由别处（例如 Cloudflare R2）提供，把同名文件放到那里，再在 `ground/hosts.json` 里列出地址，例如 `["https://tiles.example.com/"]`；对方要允许跨域的 Range 请求。列出的地址先用，失败或五秒没有回应时自动改用本站的同一个文件。
 
 ## 轻量示意图
 

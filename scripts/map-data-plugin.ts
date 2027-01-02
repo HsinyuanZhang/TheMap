@@ -1,14 +1,21 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Position } from 'geojson';
 import type { Plugin } from 'vite';
 import { datasetNames, initialDatasetNames, type Dataset, type DatasetName } from '../src/dataset-loader';
 import { packDataset } from '../src/dataset-codec';
-import { MARK, type GroundTiles } from '../src/ground-tiles';
+import type { PackInfo } from '../src/ground-pack';
 import { litePage } from './lite-page';
+import { packTiles } from './tile-pack';
 import { segmentDistance, toKm, type XY } from '../src/world-model';
 
+/** What the page itself draws or lets one click. Everything else in these files is only in the painted ground, and is not sent. */
+export const DRAWN_KINDS: Partial<Record<DatasetName, readonly string[]>> = {
+  surface: ['ship', 'stadium', 'stadium-stand', 'themepark', 'studio', 'harbour', 'rail-station', 'airport'],
+  terrain: ['contour', 'river', 'world-river', 'world-lake'],
+  boundaries: ['north-border', 'reserve-city', 'country-border'],
+};
 /** Half a metre is less than half a pixel at the closest zoom. */
 const TOLERANCE = 0.0004;
 /** The line without the points that lie within the tolerance of what remains. Its ends stay. */
@@ -36,7 +43,8 @@ function simplifiedRing(ring: readonly Position[]): Position[] {
  * carries for the checks. Both stay in `public/data`.
  */
 export function browserDataset(name: DatasetName, data: Dataset): Dataset {
-  if (name === 'surface') return { ...data, features: data.features.filter((feature) => feature.properties.kind !== 'farm') };
+  const drawn = DRAWN_KINDS[name];
+  if (drawn) return { ...data, features: data.features.filter((feature) => drawn.includes(String(feature.properties.kind))) };
   if (name === 'roads' || name === 'metro_lines' || name === 'blocks') return { ...data, features: data.features.map((feature) => {
     const { geometry } = feature;
     if (geometry.type === 'LineString') return { ...feature, geometry: { ...geometry, coordinates: simplified(geometry.coordinates) } };
@@ -47,23 +55,20 @@ export function browserDataset(name: DatasetName, data: Dataset): Dataset {
   return data;
 }
 
-/** The list of ground tiles that `npm run build:ground` has painted, as the browser reads it. */
-export function groundList(index: Record<string, [string, string]>, relief: string): GroundTiles {
-  const zooms: GroundTiles['zooms'] = {}, tiles = Object.entries(index).filter(([id]) => id !== 'first').map(([id, [, mark]]) => ({ at: id.split('/').map(Number), mark }));
-  for (const z of new Set(tiles.map(({ at }) => at[0]!))) {
-    const here = tiles.filter(({ at }) => at[0] === z), xs = here.map(({ at }) => at[1]!), ys = here.map(({ at }) => at[2]!);
-    const x = Math.min(...xs), y = Math.min(...ys), columns = Math.max(...xs) - x + 1, rows = Math.max(...ys) - y + 1, marks = Array<string>(columns * rows).fill('.'.repeat(MARK));
-    for (const { at, mark } of here) marks[(at[2]! - y) * columns + at[1]! - x] = mark;
-    zooms[z] = { x, y, columns, marks: marks.join('') };
-  }
-  return { base: 'assets/ground/', first: `assets/ground/first-${index.first![1]}.webp`, relief, zooms };
+/** The ground that `npm run build:ground` has painted, packed into one archive, and what the page has to know of it. */
+export function packGround(directory = resolve('ground')): { info: PackInfo; archive: Buffer; first: Buffer } {
+  const read = (id: string): Buffer => readFileSync(resolve(directory, `${id}.webp`)), hosts = resolve(directory, 'hosts.json');
+  const ids = Object.keys(JSON.parse(readFileSync(resolve(directory, 'index.json'), 'utf8')) as object).filter((id) => id !== 'first'), first = read('first');
+  const { archive, hash, ...rest } = packTiles(ids.map((id) => { const [z, x, y] = id.split('/').map(Number); return { z: z!, x: x!, y: y!, bytes: read(id) }; }));
+  return { archive, first, info: {
+    file: `assets/ground-${hash}.pmtiles`, first: `assets/ground-first-${createHash('sha256').update(first).digest('hex').slice(0, 10)}.webp`,
+    hosts: existsSync(hosts) ? JSON.parse(readFileSync(hosts, 'utf8')) as string[] : [], ...rest,
+  } };
 }
 /** In a production build, sends the map data packed, under names that change with the contents, so that browsers can keep it for good. */
 export function mapDataPlugin(): Plugin {
   const files = new Map<DatasetName, { fileName: string; source: string }>();
-  let relief: { fileName: string; source: string } | undefined;
   let outDir = 'dist', lite = '';
-  const list = resolve('ground/index.json'), painted = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) as Record<string, [string, string]> : undefined;
   return {
     name: 'map-data',
     apply: 'build',
@@ -72,26 +77,16 @@ export function mapDataPlugin(): Plugin {
       for (const name of datasetNames) {
         const data = JSON.parse(readFileSync(resolve('public/data', `${name}.geojson`), 'utf8')) as Dataset;
         all[name] = data;
-        let sent = browserDataset(name, data);
-        if (painted && name === 'terrain') {
-          // Only painting on the spot needs the relief of the world.
-          const isRelief = (feature: Dataset['features'][number]): boolean => feature.properties.kind === 'world-relief', source = JSON.stringify(data.features.find(isRelief));
-          relief = { fileName: `assets/data/relief-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.json`, source };
-          sent = { ...sent, features: sent.features.filter((feature) => !isRelief(feature)) };
-        }
+        const sent = browserDataset(name, data);
         const source = JSON.stringify(packDataset(sent));
         const hash = createHash('sha256').update(source).digest('hex').slice(0, 10);
         files.set(name, { fileName: `assets/data/${name}-${hash}.json`, source });
       }
       lite = litePage(all);
-      return { define: {
-        __MAP_DATA_FILES__: JSON.stringify(Object.fromEntries([...files].map(([name, file]) => [name, file.fileName]))),
-        ...(painted && relief ? { __GROUND_TILES__: JSON.stringify(groundList(painted, relief.fileName)) } : {}),
-      } };
+      return { define: { __MAP_DATA_FILES__: JSON.stringify(Object.fromEntries([...files].map(([name, file]) => [name, file.fileName]))) } };
     },
     configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
     generateBundle() {
-      if (relief) this.emitFile({ type: 'asset', ...relief });
       for (const { fileName, source } of files.values()) this.emitFile({ type: 'asset', fileName, source });
       this.emitFile({ type: 'asset', fileName: 'lite.html', source: lite });
     },
@@ -100,20 +95,41 @@ export function mapDataPlugin(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler: (_, { bundle }) => {
-        const workers = Object.keys(bundle ?? {}).filter((file) => /worker-[\w-]+\.m?js$/.test(file) && !(painted && file.includes('paint-worker'))).map((file) => `/${file}`);
+        const workers = Object.keys(bundle ?? {}).filter((file) => /worker-[\w-]+\.m?js$/.test(file)).map((file) => `/${file}`);
         return [
           ...initialDatasetNames.map((name) => ({
             tag: 'link', attrs: { rel: 'preload', as: 'fetch', type: 'application/json', crossorigin: 'anonymous', href: `/${files.get(name)!.fileName}` }, injectTo: 'head' as const,
           })),
-          { tag: 'script', children: `for(const u of ${JSON.stringify(workers)})fetch(u,{priority:'low'}).then(r=>r.blob()).catch(()=>{})`, injectTo: 'head' as const },
+          // In front of the style sheet, because a script behind it waits for it. The glyphs are those of figures and Latin letters; Chinese ones come from the device.
+          { tag: 'script', children: `for(const u of ${JSON.stringify([...workers, '/fonts/DejaVu%20Sans/0-255.pbf'])})fetch(u,{priority:'low'}).then(r=>r.blob()).catch(()=>{})`, injectTo: 'head-prepend' as const },
         ];
       },
     },
-    closeBundle() {
-      rmSync(resolve(outDir, 'data'), { recursive: true, force: true });
-      if (!painted) return;
-      mkdirSync(resolve(outDir, 'assets/ground'), { recursive: true });
-      for (const [id, [, mark]] of Object.entries(painted)) copyFileSync(resolve('ground', `${id}.webp`), resolve(outDir, `assets/ground/${id.replaceAll('/', '-')}-${mark}.webp`));
+    closeBundle() { rmSync(resolve(outDir, 'data'), { recursive: true, force: true }); },
+  };
+}
+
+/** Adds the painted ground to a build, and serves it from memory while developing. */
+export function groundPlugin(): Plugin {
+  let ground: ReturnType<typeof packGround>, base = '/';
+  return {
+    name: 'ground',
+    config() { ground = packGround(); return { define: { __GROUND_PACK__: JSON.stringify(ground.info) } }; },
+    configResolved(config) { base = config.base; },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: ground.info.file, source: ground.archive });
+      this.emitFile({ type: 'asset', fileName: ground.info.first, source: ground.first });
+    },
+    transformIndexHtml: { order: 'post', handler: () => [{ tag: 'link', attrs: { rel: 'preload', as: 'fetch', type: 'image/webp', crossorigin: 'anonymous', href: base + ground.info.first }, injectTo: 'head' }] },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const path = request.url?.split('?')[0]?.slice(1);
+        if (path === ground.info.first) { response.setHeader('Content-Type', 'image/webp'); response.end(ground.first); return; }
+        if (path !== ground.info.file) { next(); return; }
+        const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? ''), from = Number(range?.[1] ?? 0), to = Number(range?.[2] ?? ground.archive.length - 1);
+        if (range) { response.statusCode = 206; response.setHeader('Content-Range', `bytes ${from}-${to}/${ground.archive.length}`); }
+        response.setHeader('Content-Type', 'application/octet-stream'); response.end(ground.archive.subarray(from, to + 1));
+      });
     },
   };
 }

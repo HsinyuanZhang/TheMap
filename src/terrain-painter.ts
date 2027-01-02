@@ -2,45 +2,18 @@ import { onSite, portSite, studioLots, themePark } from '../data/hollywood-sites
 import { stadiums } from '../data/stadiums';
 import { monacoStation } from '../data/stations-main';
 import { BLOCK_USES, fabricAt, harbourAt, railStationAt, stadiumAt, studioAt, themeParkAt, villaAt, type Mark } from './city-fabric';
+import { GROUND, PAINT, SURFACE_COLORS } from './ground-colors';
 import { MAP_LIGHT } from './map-light';
 import { smooth } from './terrain-elevation';
-import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from './world-model';
+import { noise, toKm, worldHash, type WorldModel, type XY } from './world-model';
 
-/** `close` is the zoom at which Manhattan's surveyed blocks take over from the painted ground, fading in over `fade`. */
-export const PAINT = { tileSize: 512, bleed: 4, minzoom: 4, maxzoom: 15, close: 13.5, fade: 0.3, cacheBytes: 16 * 1024 * 1024 } as const;
-/**
- * A light, daytime palette in the manner of a consumer map: pale warm ground, soft greens, clear blue water.
- * Every colour the painter uses is named here, so the whole look can be changed in one place.
- */
-export const SURFACE_COLORS: Record<Surface, readonly [number, number, number]> = {
-  sea: [160, 207, 244], wood: [186, 222, 168], farm: [224, 238, 202], meadow: [224, 238, 202], lowdensity: [238, 236, 228],
-  lowrise: [235, 232, 225], midrise: [230, 227, 221], highrise: [224, 222, 218], town: [235, 231, 222],
-  park: [196, 234, 178], military: [229, 226, 216], airport: [233, 232, 243], foreign: [243, 240, 231], lake: [160, 207, 244], pier: [235, 232, 225],
-  themepark: [214, 236, 204], studio: [236, 234, 241], harbour: [227, 228, 233],
-};
+export { GROUND, PAINT, SURFACE_COLORS };
 /** Field tones stay close to the farm colour: from a distance farmland is one mottled surface, not a quilt. */
 const FIELDS = [[227, 240, 205], [220, 236, 198], [230, 241, 209], [216, 233, 194], [229, 238, 204], [223, 239, 201], [219, 234, 197]];
-export const GROUND = {
-  shallows: [184, 221, 248], deep: [131, 187, 234], shore: [246, 241, 224], hedge: [198, 220, 178], pasture: [224, 236, 203], savanna: [226, 223, 168], jungle: [[139, 192, 124], [162, 207, 142]], conifer: [[150, 188, 158], [174, 204, 176]], moor: [214, 222, 202], tundra: [217, 216, 201], steppe: [233, 223, 190], arid: [243, 229, 196], dune: [238, 217, 175], ochre: [226, 201, 163], oasis: [209, 226, 176], nile: [182, 214, 142], rock: [219, 212, 201], snow: [250, 251, 253],
-  canopy: [[176, 215, 158], [198, 229, 180]], street: [255, 255, 255], yard: [236, 233, 224], yardLane: [250, 249, 245],
-  runway: [203, 200, 220], apron: [221, 219, 235], taxiway: [213, 210, 228], terminal: [200, 196, 221], aircraft: [255, 255, 255], terminalShadow: [150, 146, 176],
-} as const;
 /** The coarsest step, in painted pixels, at which colours are worked out, and how much they may differ across a step before it is halved. */
 const COARSEST = 8, EVENNESS: Readonly<Record<number, number>> = { 2: 16, 4: 5, 8: 3 }, KINDS = Object.keys(SURFACE_COLORS);
 export interface PaintView { west: number; north: number; east: number; south: number; width: number; height: number; buildings?: boolean; pixelRatio?: number; }
 export interface Pixels { width: number; height: number; data: Uint8ClampedArray; }
-/**
- * One painted pixel per device pixel, but never finer than two per map pixel. The ground is a soft surface under
- * sharp lines and labels: at three or four the eye gains nothing, while a tile takes 2 to 4 times the work and memory.
- */
-export function paintPixelRatio(deviceRatio: number): number {
-  if (!Number.isFinite(deviceRatio) || deviceRatio <= 0) throw new Error('Invalid paint pixel ratio.');
-  return Math.min(2, Math.ceil(deviceRatio));
-}
-/** Tiles are painted in parallel: one worker per spare core, up to four. */
-export function paintWorkerCount(cores: number | undefined): number {
-  return Math.max(1, Math.min(4, Math.floor(cores && Number.isFinite(cores) ? cores : 2) - 1));
-}
 export function tileView(z: number, x: number, y: number, pixelRatio = 1): PaintView {
   if (![z, x, y].every(Number.isInteger) || z < PAINT.minzoom || z > PAINT.maxzoom || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) throw new Error('Invalid paint tile coordinates.');
   if (!Number.isInteger(pixelRatio) || pixelRatio < 1 || pixelRatio > 8) throw new Error('Invalid paint pixel ratio.');

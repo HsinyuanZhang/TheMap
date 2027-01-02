@@ -206,3 +206,16 @@ test('new Beverly contour candidates and the moved governor site meet elevation 
     }
   }
 });
+
+test('Algeria is the only country without a coast, and keeps the Ottoman lands and Ethiopia apart', async () => {
+  const features = async (name: string) => (JSON.parse(await readFile(new URL(`../public/data/${name}.geojson`, import.meta.url), 'utf8')) as FeatureCollection).features;
+  const borders = (await features('boundaries')).filter((f) => f.properties!.kind === 'country-border').map((f) => ({ sides: [f.properties!.left, f.properties!.right] as string[], line: (f.geometry as LineString).coordinates }));
+  const neighbours = (id: string): string[] => [...new Set(borders.filter(({ sides }) => sides.includes(id)).flatMap(({ sides }) => sides.filter((side) => side !== id)))].sort();
+  assert.deepEqual(neighbours('algeria'), ['ethiopia', 'germany', 'nigeria', 'ottoman']);
+  assert.ok(!neighbours('ottoman').includes('ethiopia'));
+  const landlocked = (await features('land')).filter((f) => f.properties!.id).filter((f) => {
+    const own = new Set(borders.filter(({ sides }) => sides.includes(String(f.properties!.id))).flatMap(({ line }) => line.map(String)));
+    return (f.geometry as Polygon).coordinates[0]!.every((p) => own.has(String(p)));
+  }).map((f) => f.properties!.id);
+  assert.deepEqual(landlocked, ['algeria']);
+});

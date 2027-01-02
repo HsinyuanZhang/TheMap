@@ -1,6 +1,6 @@
 import type { Position } from 'geojson';
 import type { Dataset, DatasetName } from '../src/dataset-loader';
-import { METRO_COLORS, WORLD_NAMES } from '../src/map-overlays';
+import { FAST_RAIL, METRO_COLORS, WORLD_NAMES } from '../src/map-overlays';
 import { COUNTRY_COLORS } from '../src/map-style';
 import { DISTRICT_LENS_COLORS } from '../src/map-lenses';
 import { segmentDistance, toKm, type XY } from '../src/world-model';
@@ -79,8 +79,14 @@ export function litePage(data: Data): string {
     `<g fill="none" stroke="#7fb8e8" stroke-linejoin="round">`, ...lines('terrain', (p) => p.kind === 'world-river' && (p.great === 1 || Number(p.flow) > 900)).map(({ p, c }) => path(world.line(c), `stroke-width="${p.great ? 5 : 2}"`)), '</g>',
     `<g fill="#9fd0f5">`, ...rings('terrain', (p) => p.kind === 'world-lake').map(({ c }) => path(world.line(c, true), '')), '</g>',
     // The ways across the borders: roads, railways and ferries.
-    ...([['#e39b2d', 'stroke-width="2.4"', ['motorway', 'trunk', 'bridge']], ['#5f6474', 'stroke-width="2"', ['rail']], ['#2f7fc4', 'stroke-width="2" stroke-dasharray="9 7"', ['ferry']]] as const)
+    ...([['#e39b2d', 'stroke-width="2.4"', ['motorway', 'trunk', 'bridge']], ['#5f6474', 'stroke-width="2"', ['rail']], [FAST_RAIL, 'stroke-width="2.6"', ['highspeed']], ['#2f7fc4', 'stroke-width="2" stroke-dasharray="9 7"', ['ferry']]] as const)
       .map(([color, style, classes]) => path(lines('roads', (p) => p.route === 1 && (classes as readonly unknown[]).includes(p.class)).map(({ c }) => world.line(c)).join(''), `fill="none" stroke="${color}" ${style}`)),
+    // Germany's cities: a dot each, the capital's with a ring, and the name to its right.
+    ...data.pois.features.flatMap(({ geometry, properties: p }) => {
+      if (geometry.type !== 'Point' || p.district !== '德意志' || p.category !== '城市') return [];
+      const [x, y] = world.point(toKm(geometry.coordinates)), capital = p.id === 'berlin', dot = (r: number, style: string): string => `<circle cx="${x}" cy="${y}" r="${r}" ${style}/>`;
+      return link(String(p.id), dot(capital ? 11 : 7, 'fill="#fff" stroke="#3d3a44" stroke-width="3.5"') + (capital ? dot(4.5, 'fill="#3d3a44"') : '') + text([x + 16, y + 9], String(p.name), 't', true));
+    }),
     ...WORLD_NAMES.map(({ name, at, kind }) => kind === 'tall' ? `<g>${[...name].map((letter, i) => text([world.point(at)[0], world.point(at)[1] + (i - 2.5) * 54], letter, 'w')).join('')}</g>` : text(world.point(at), name, kind === 'sea' || kind === 'continent' ? 'w' : kind === 'home' ? 'h' : kind === 'river' ? 'r' : 'n')),
   ].join('');
 
@@ -93,7 +99,7 @@ label,header a{padding:5px 12px;border-radius:8px;border:1px solid #0002;backgro
 #c:checked~header [for=c],#w:checked~header [for=w]{background:#0a6fe0;color:#fff}input:focus-visible~header label{outline:2px solid #0a6fe055}
 section{display:none}#c:checked~.city,#w:checked~.world{display:block}svg{display:block;width:100%;height:calc(100vh - 88px)}.world svg{height:calc(100vh - 52px)}
 p{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:6px 12px;background:#fff;font-size:13px}span{white-space:nowrap}i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
-text{text-anchor:middle;paint-order:stroke;stroke:#fffd;stroke-width:3px;stroke-linejoin:round;fill:#333}text[text-anchor]{text-anchor:start}.d{font-size:14px;font-weight:600}.s{font-size:9px}.c{font-size:18px;fill:#8a8676}.w{font-size:22px;fill:#4d83b5;stroke:none;letter-spacing:.3em}.l{font-size:8px;fill:#fff;stroke:none;font-weight:600}.n{font-size:36px;stroke-width:7px}.r{font-size:30px;fill:#2f6ea8;stroke-width:5px}.h{font-size:38px;font-weight:700;fill:#a32c17;stroke-width:7px}.world .w{font-size:46px}a:hover text{fill:#0a6fe0}
+text{text-anchor:middle;paint-order:stroke;stroke:#fffd;stroke-width:3px;stroke-linejoin:round;fill:#333}text[text-anchor]{text-anchor:start}.d{font-size:14px;font-weight:600}.s{font-size:9px}.c{font-size:18px;fill:#8a8676}.w{font-size:22px;fill:#4d83b5;stroke:none;letter-spacing:.3em}.l{font-size:8px;fill:#fff;stroke:none;font-weight:600}.n{font-size:36px;stroke-width:7px}.t{font-size:27px;stroke-width:6px}.r{font-size:30px;fill:#2f6ea8;stroke-width:5px}.h{font-size:38px;font-weight:700;fill:#a32c17;stroke-width:7px}.world .w{font-size:46px}a:hover text{fill:#0a6fe0}
 @media(max-width:700px){.pan{overflow-x:auto}.city svg{width:auto;height:calc(100vh - 150px)}.world svg{width:170vw;height:auto}}
 </style></head><body><input type="radio" name="v" id="c" checked><input type="radio" name="v" id="w"><header><b>摩纳哥示意图</b><label for="c">城市</label><label for="w">世界</label><a href="/">完整地图</a></header>
 <section class="city"><div class="pan" data-at=".475"><svg viewBox="-310 -430 950 490" role="img" aria-label="摩纳哥城市示意图">${plan}</svg></div>${legend}</section>

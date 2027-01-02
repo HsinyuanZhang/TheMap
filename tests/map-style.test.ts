@@ -88,7 +88,7 @@ test('style includes local sky, light, generated borders, and all dataset source
   assert.equal(painted.tileSize, 512);
   assert.equal(painted.minzoom, 4);
   assert.equal(painted.maxzoom, 15);
-  assert.ok(painted.tiles?.every(url => url.startsWith('paint://')));
+  assert.ok(painted.tiles?.every(url => url.startsWith('ground://')));
 });
 
 test('rendering layers use the requested LOD and building-height expressions', () => {

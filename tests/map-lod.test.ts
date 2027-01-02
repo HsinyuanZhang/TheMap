@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { emptyMapDatasets } from '../src/dataset-loader';
+import { emptyMapDatasets, lazyDatasetNames } from '../src/dataset-loader';
 import { MAP_LIGHT, shadowOffset } from '../src/map-light';
 import { MAP_LOD, MAP_ZOOM, needsCloseUpData } from '../src/map-lod';
 import { createMapStyle } from '../src/map-style';
@@ -33,8 +33,8 @@ test('northwest light and the raster painter replace the vector surface fills', 
   assert.ok(layers.has('painted-terrain'));
 });
 
-test('buildings and trees are fetched before any layer that draws them begins', () => {
-  const layers = createMapStyle('/', emptyMapDatasets()).layers.filter((layer) => 'source' in layer && (layer.source === 'buildings' || layer.source === 'trees'));
+test('blocks, buildings and trees are fetched before any layer that draws them begins', () => {
+  const layers = createMapStyle('/', emptyMapDatasets()).layers.filter((layer) => 'source' in layer && (lazyDatasetNames as readonly unknown[]).includes(layer.source));
   assert.ok(layers.length > 0);
   for (const layer of layers) assert.ok(needsCloseUpData((layer.minzoom ?? 0) - 1), layer.id);
   assert.equal(needsCloseUpData(9.5), false);

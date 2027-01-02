@@ -159,8 +159,8 @@ for (const name of names) {
         if (existingName) assert.equal(buildingName, existingName, `${name}: inconsistent name for landmark ${id}`);
         else buildingNames.set(id, buildingName as string);
       } else {
-        // The reserve is labelled twice, a country may have islands besides its mainland, and the film studios stand on several lots.
-        if (!(name === 'labels' && id === 'reserve') && name !== 'land' && feature.properties.kind !== 'studio') assert.ok(!seenIds.has(id), `${name}: duplicate id ${id}`);
+        // The reserve is labelled twice, a country may have islands besides its mainland, the film studios stand on several lots, and the lines of the high-speed railway are one network.
+        if (!(name === 'labels' && id === 'reserve') && name !== 'land' && feature.properties.kind !== 'studio' && feature.properties.class !== 'highspeed') assert.ok(!seenIds.has(id), `${name}: duplicate id ${id}`);
         seenIds.add(id);
       }
     }
@@ -1128,8 +1128,8 @@ assert.equal(sourceDistricts.length, 11);
     assert.ok(course[0]![0] > 50 && within.filter(Boolean).length > course.length * 0.3 && apart(course.at(-1)!, monacoRing) < 0.05, `${id} must cross Monaco to the sea`);
   }
 }
-assert.equal(sourceLand.length, 17, 'Monaco, the sixteen named places around it and the countries that are only outlined');
-assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['belgium', 'congo', 'copenhagen', 'ethiopia', 'genoa', 'germany', 'holland', 'hollywood', 'kalmar', 'karelia', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'serbia', 'svea']);
+assert.equal(sourceLand.length, 18, 'Monaco, the seventeen named places around it and the countries that are only outlined');
+assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['algeria', 'belgium', 'congo', 'copenhagen', 'ethiopia', 'genoa', 'germany', 'holland', 'hollywood', 'kalmar', 'karelia', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'serbia', 'svea']);
 assert.equal(new Set(sourcePoints.map((point) => point.id)).size, sourcePoints.length, 'source POI ids must be unique');
 assert.equal(new Set(sourceStations.map((station) => station.id)).size, sourceStations.length);
 assert.equal(sourceRoads.filter((road) => road.roadClass === 'motorway').length, 3);

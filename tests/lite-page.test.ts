@@ -6,6 +6,7 @@ import { datasetNames, type Dataset, type DatasetName } from '../src/dataset-loa
 import { litePage } from '../scripts/lite-page';
 import { METRO_COLORS, WORLD_NAMES } from '../src/map-overlays';
 import { stadiums } from '../data/stadiums';
+import { germanCities } from '../data/germany';
 
 const data = Object.fromEntries(datasetNames.map((name) => [name, JSON.parse(readFileSync(`public/data/${name}.geojson`, 'utf8')) as Dataset])) as Record<DatasetName, Dataset>;
 const page = litePage(data);
@@ -18,7 +19,10 @@ test('the schematic page is one small file that loads nothing else', () => {
 test('the schematic shows every district, line, station, stadium and country', () => {
   for (const { properties } of data.districts.features) assert.ok(page.includes(`#place=${properties.id}"`), String(properties.name));
   for (const id of Object.keys(METRO_COLORS)) assert.ok(page.includes(`class="l">${id}<`), id);
-  assert.equal(page.match(/<circle/g)!.length, data.metro_stations.features.length);
+  // One for each station and each of Germany's cities, and the ring of its capital.
+  const cities = Object.entries(germanCities);
+  assert.equal(page.match(/<circle/g)!.length, data.metro_stations.features.length + cities.length + 1);
+  for (const [id, { name }] of cities) assert.match(page, new RegExp(`#place=${id}"(?:(?!</a>).)*>${name}</text>`), name);
   for (const { name } of stadiums) assert.ok(page.includes(`>${name}</text>`), name);
   for (const { name, kind } of WORLD_NAMES) if (kind !== 'tall') assert.ok(page.includes(`>${name}</text>`), name);
 });

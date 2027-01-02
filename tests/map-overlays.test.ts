@@ -1,10 +1,11 @@
 import { scaleBar } from '../src/scale-control';
 import { southernLatitude, WORLD_SCALE } from '../src/map-overlays';
 import { worldPlaces } from '../data/world';
+import { germanCities } from '../data/germany';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+import { featureFilter, validateStyleMin, type FilterSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { datasetNames, emptyMapDatasets, type MapDatasets } from '../src/dataset-loader';
 import { createMapStyle, createPointAnnotations } from '../src/map-style';
 import { FAR_LABEL_ZOOM, createHighwayShields, createMetroDisplay, createMetroEnds, displayLabels, tagManhattanGeometry, OVERVIEW_PLACES, METRO_COLORS, LOCAL_IDEOGRAPH_FONT } from '../src/map-overlays';
@@ -164,4 +165,10 @@ test('from afar the scale bar counts ten times, for the world is drawn at a tent
   const [, mouth] = worldPlaces.find((place) => place.id === 'alexandria')!.position;
   assert.ok(Math.abs((mouth - 15) * WORLD_SCALE - 400) < 40);
   assert.ok(southernLatitude(240) > 15 && southernLatitude(-230) < 62);
+});
+test('the cities of Germany are dots with a name, wherever the map is looked at from far off, and only the capital has a ring', () => {
+  const layers = new Map(createMapStyle('/', data).layers.map((layer) => [layer.id, layer])), cities = Object.keys(germanCities).sort();
+  const shown = (id: string): string[] => { const { filter } = featureFilter((layers.get(id) as { filter: FilterSpecification }).filter, id); return createPointAnnotations(data).features.filter((f) => filter({ zoom: 6 } as never, { type: 'Point', properties: f.properties } as never)).map((f) => String(f.properties.id)).sort(); };
+  assert.deepEqual(shown('city-dots'), cities); assert.deepEqual(shown('city-names'), cities); assert.deepEqual(shown('capital-dot'), ['berlin']);
+  assert.ok(!shown('other-place-labels').some((id) => id in germanCities), 'they have no plate as well');
 });

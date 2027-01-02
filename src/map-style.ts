@@ -3,12 +3,12 @@ import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { FilterSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { Dataset, MapDatasets } from './dataset-loader';
 import { BLOCK_USES } from './city-fabric';
-import { BLANK_IMAGE } from './paint-messages';
 import { MAP_ZOOM } from './map-lod';
-import { overlaySources, displayLabels, tagManhattanGeometry, roadLayers, metroLayers, labelLayers, OVERVIEW_PLACES, placeKind } from './map-overlays';
+import { FAST_RAIL, overlaySources, displayLabels, tagManhattanGeometry, roadLayers, metroLayers, labelLayers, OVERVIEW_PLACES, placeKind } from './map-overlays';
 import { MAP_LIGHT, shadowOffset } from './map-light';
-import { FIRST_COORDINATES } from './paint-messages';
-import { GROUND, SURFACE_COLORS, PAINT } from './terrain-painter';
+import { groundPack, groundTiles } from './ground-store';
+import { GROUND, SURFACE_COLORS, PAINT } from './ground-colors';
+import { FIRST_COORDINATES } from './painting-data';
 
 type Properties = Record<string, string | number | boolean>;
 type Annotation = Feature<Geometry, Properties>;
@@ -18,7 +18,7 @@ const hex = (color: readonly number[]): string => '#' + color.map(v => v.toStrin
 const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => hex(SURFACE_COLORS[name]);
 /** The colours of the countries on the world map, chosen so that no two neighbours look alike. */
 export const COUNTRY_COLORS = {
-  monaco: '#d9482e', hollywood: '#d9482e', ottoman: '#d97a1e', nigeria: '#6f9e3a', congo: '#c8527c', ethiopia: '#8763bf', germany: '#4583cf',
+  monaco: '#d9482e', hollywood: '#d9482e', ottoman: '#d97a1e', nigeria: '#6f9e3a', congo: '#c8527c', ethiopia: '#8763bf', algeria: '#2e9a62', germany: '#4583cf',
   marseille: '#2f9c86', genoa: '#d3a01c', serbia: '#cf5f50', belgium: '#9058b4', svea: '#4f7fb5', kalmar: '#b3564a', karelia: '#3f8f8a', holland: '#e08a2c', copenhagen: '#8a5bb0',
 } as const;
 export const MAP_PALETTE = {
@@ -84,6 +84,7 @@ export const MAP_LEGEND_ITEMS = [
   { label: '城郊铁路 U9', swatch: MAP_PALETTE.metroLines.U9 },
   { label: '地铁 U10', swatch: MAP_PALETTE.metroLines.U10 },
   { label: '铁路', swatch: '#6b7080', symbol: 'dashed-line' },
+  { label: '新世纪高铁', swatch: FAST_RAIL, symbol: 'line' },
   { label: '城区边界', swatch: MAP_PALETTE.districtBoundary, symbol: 'dashed-line' },
   { label: '保留地虚线边界', swatch: MAP_PALETTE.boundary, symbol: 'dashed-line' },
 ] as const;
@@ -173,9 +174,9 @@ function borderRibbon(side: 'left' | 'right'): LayerSpecification {
   } as LayerSpecification;
 }
 
-function sourceData(datasets: MapDatasets, paintTiles: string[], paintTileSize: number): StyleSpecification['sources'] {
+function sourceData(baseUrl: string, datasets: MapDatasets, paintTiles: string[], paintTileSize: number): StyleSpecification['sources'] {
   return {
-    'paint-first': { type: 'image', url: BLANK_IMAGE, coordinates: FIRST_COORDINATES },
+    'paint-first': { type: 'image', url: baseUrl + (groundPack?.first ?? 'ground-first.webp'), coordinates: FIRST_COORDINATES },
     'painted-terrain': { type: 'raster', tiles: paintTiles, tileSize: paintTileSize, minzoom: PAINT.minzoom, maxzoom: PAINT.maxzoom },
     land: { type: 'geojson', data: datasets.land },
     districts: { type: 'geojson', data: datasets.districts },
@@ -197,7 +198,7 @@ function sourceData(datasets: MapDatasets, paintTiles: string[], paintTileSize: 
   } as StyleSpecification['sources'];
 }
 
-export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = ['paint://0/{z}/{x}/{y}?revision=1&buildings=1&pixelRatio=1'], paintTileSize: number = PAINT.tileSize): StyleSpecification {
+export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = groundTiles(), paintTileSize: number = PAINT.tileSize): StyleSpecification {
   const blockTypeColor = blockTypeColorExpression();
   const inManhattan = expression(['==', ['get', 'flatManhattan'], 1]);
   const layers: LayerSpecification[] = [
@@ -438,7 +439,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       'fog-ground-blend': 0.55,
       'atmosphere-blend': 0,
     },
-    sources: sourceData(datasets, paintTiles, paintTileSize),
+    sources: sourceData(baseUrl, datasets, paintTiles, paintTileSize),
     layers,
   };
 }

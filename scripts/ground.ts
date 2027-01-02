@@ -6,8 +6,8 @@ import { dirname, resolve } from 'node:path';
 import type { Geometry, Position } from 'geojson';
 import { buildSync } from 'esbuild';
 import { datasetNames, type DatasetName, type MapDatasets } from '../src/dataset-loader';
-import { FIRST_VIEW, paintingData } from '../src/paint-messages';
-import { WORLD_ZOOM } from '../src/ground-tiles';
+import { FIRST_VIEW, paintingData } from '../src/painting-data';
+import { GROUND_ZOOM, PLAIN_ZOOM, plainColumn } from '../src/ground-pack';
 import { paintPixels, tileView, type Pixels } from '../src/terrain-painter';
 import { WorldModel, toKm, toLngLat } from '../src/world-model';
 import * as hollywood from '../data/hollywood-sites';
@@ -20,6 +20,7 @@ import * as stationSites from '../data/stations-main';
  * Painting everything takes the better part of an hour. Each tile is therefore kept together with a fingerprint of all it was painted from: the painter's
  * own code, and the map data near enough to have a say in it. Only tiles whose fingerprint has changed are painted again.
  * `-- --check` paints nothing: it tells whether all tiles are up to date, and paints a few afresh to see that they come out the same.
+ * `-- --same` is for a change to the code that should leave every picture as it is: it paints sixty of the tiles concerned afresh, and if none has changed takes the rest as they are.
  */
 const DIRECTORY = resolve('ground'), INDEX = resolve(DIRECTORY, 'index.json'), RATIO = 2;
 type Id = `${number}/${number}/${number}` | 'first';
@@ -29,26 +30,42 @@ const data = Object.fromEntries(datasetNames.map((name) => [name, JSON.parse(rea
 const world = new WorldModel(paintingData(data));
 const file = (id: string): string => resolve(DIRECTORY, `${id}.webp`);
 const readIndex = (): Index => existsSync(INDEX) ? JSON.parse(readFileSync(INDEX, 'utf8')) as Index : {};
-const view = (id: string) => { if (id === 'first') return FIRST_VIEW; const [z, x, y] = id.split('/').map(Number); return tileView(z!, x!, y!, RATIO); };
+/** What a tile shows. On the far side of the globe lies the ground as it looks without its buildings; see `src/ground-pack.ts`. */
+const view = (id: string) => {
+  if (id === 'first') return { ...FIRST_VIEW, buildings: true };
+  const [z, x, y] = id.split('/').map(Number), half = 2 ** (z! - 1), plain = x! >= half;
+  return { ...tileView(z!, plain ? x! - half : x!, y!, RATIO), buildings: !plain };
+};
 
 // ------------------------------------------------------------------------------------------------------------ which tiles
 const URBAN = new Set(['manhattan', 'central', 'st-germain', 'the-market', 'harlem', 'uptown', 'brooklyn', 'richmond', 'beverly', 'fleet-port', 'hollywood']);
+/** Ground on which buildings are painted. */
+const BUILT = new Set(['lowdensity', 'lowrise', 'midrise', 'highrise', 'town', 'airport']);
+/** Stretches beyond the city where the ways across the borders run and arrive: west, south, east and north in km, and the zoom down to which they are painted. */
+const APPROACHES: readonly (readonly [number, number, number, number, number])[] = [[36, -13, 96, 7, 12], [95, -27, 118, -1, 13], [0, 48, 14, 62, 13]];
 function wanted(): Id[] {
   const ids: Id[] = ['first'], homes = new Set<unknown>([...data.districts.features.map((f) => f.properties.id), 'hollywood']);
   const column = (x: number, z: number): number => Math.floor((toLngLat([x, 0])[0] + 180) / 360 * 2 ** z);
   const row = (y: number, z: number): number => Math.floor((1 - Math.asinh(Math.tan(toLngLat([0, y])[1] * Math.PI / 180)) / Math.PI) / 2 * 2 ** z);
-  for (let z = 4; z <= 15; z++) {
-    const [west, south, east, north] = z <= WORLD_ZOOM ? [FIRST_VIEW.west, FIRST_VIEW.south, FIRST_VIEW.east, FIRST_VIEW.north] : [-45, -25, 62, 60];
+  for (let z: number = GROUND_ZOOM.min; z <= GROUND_ZOOM.max; z++) {
+    const [west, south, east, north] = z <= GROUND_ZOOM.world ? [FIRST_VIEW.west, FIRST_VIEW.south, FIRST_VIEW.east, FIRST_VIEW.north] : [-45, -25, 62, 60];
     for (let x = column(west, z); x <= column(east, z); x++) for (let y = row(north, z); y <= row(south, z); y++) {
       const tile = tileView(z, x, y), steps = z < 9 ? 40 : 16, seen = new Set<string>();
       for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) seen.add(world.districtAt(tile.west + (tile.east - tile.west) * i / steps, tile.south + (tile.north - tile.south) * j / steps));
       // Close to the coast the sea has its shallows; further out a coarser picture will do.
       const shallows = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].some(([u, v]) => world.coastDistance(tile.west + (tile.east - tile.west) * u!, tile.south + (tile.north - tile.south) * v!) < 3);
       const land = [...seen].some((place) => place !== 'sea'), home = [...seen].some((place) => homes.has(place)), strait = tile.west > -14 && tile.east < 2 && tile.south > -6 && tile.north < 30;
-      if (z < 8 || (z <= WORLD_ZOOM ? land || shallows : z <= 14 ? home || (strait && z < 14) : [...seen].some((place) => URBAN.has(place)))) ids.push(`${z}/${x}/${y}`);
+      if (z < 8 || (z <= GROUND_ZOOM.world ? land || shallows : z <= 14 ? home || (strait && z < 14) : [...seen].some((place) => URBAN.has(place)))) {
+        ids.push(`${z}/${x}/${y}`);
+        if (z < PLAIN_ZOOM) continue;
+        let built = false;
+        for (let i = 0; i <= steps && !built; i++) for (let j = 0; j <= steps && !built; j++) built = BUILT.has(world.sample(tile.west + (tile.east - tile.west) * i / steps, tile.south + (tile.north - tile.south) * j / steps).surface);
+        if (built) ids.push(`${z}/${plainColumn(z, x)}/${y}`);
+      }
     }
+    for (const [west, south, east, north, closest] of APPROACHES) if (z > GROUND_ZOOM.world && z <= closest) for (let x = column(west, z); x <= column(east, z); x++) for (let y = row(north, z); y <= row(south, z); y++) ids.push(`${z}/${x}/${y}`);
   }
-  return ids;
+  return [...new Set(ids)];
 }
 
 // ------------------------------------------------------------------------------------------------------------ fingerprints
@@ -57,7 +74,7 @@ const REACH: Partial<Record<DatasetName, number>> = { blocks: 2, parks: 2, surfa
 const number32 = (text: string): number => createHash('sha1').update(text).digest().readUInt32LE(0);
 function fingerprints(ids: readonly Id[]): Map<Id, string> {
   const here = import.meta.dirname, sites = [hollywood, stadiumSites, stationSites] as unknown as Record<string, unknown>[];
-  const { outputFiles } = buildSync({ stdin: { contents: `export * from '../src/terrain-painter'; export { WorldModel } from '../src/world-model'; export { paintingData } from '../src/paint-messages'`, resolveDir: here, loader: 'ts' }, bundle: true, minify: true, write: false, format: 'esm', external: ['../data/hollywood-sites', '../data/stadiums', '../data/stations-main'] });
+  const { outputFiles } = buildSync({ stdin: { contents: `export { paintPixels, tileView } from '../src/terrain-painter'; export { WorldModel } from '../src/world-model'; export { paintingData } from '../src/painting-data'`, resolveDir: here, loader: 'ts' }, bundle: true, minify: true, write: false, format: 'esm', external: ['../data/hollywood-sites', '../data/stadiums', '../data/stations-main'] });
   const rules = JSON.stringify([RATIO, QUALITY, FIRST_VIEW, ...sites.flatMap((site) => Object.values(site).filter((value) => typeof value === 'function').map(String))]);
   const code = createHash('sha256').update(outputFiles[0]!.text).update(rules).digest('hex');
   const plain = (value: unknown): string => JSON.stringify(value, (key, item: unknown) => ['name', 'note', 'en', 'priority', 'heights'].includes(key) ? undefined : item);
@@ -106,7 +123,7 @@ function fingerprints(ids: readonly Id[]): Map<Id, string> {
 const QUALITY = 72;
 async function picture(id: string): Promise<Buffer> {
   const { default: sharp } = await import('sharp');
-  const pixels: Pixels = paintPixels(world, { ...view(id), buildings: true }, id === 'first' ? undefined : 4 * RATIO);
+  const pixels: Pixels = paintPixels(world, view(id), id === 'first' ? undefined : 4 * RATIO);
   return sharp(Buffer.from(pixels.data.buffer), { raw: { width: pixels.width, height: pixels.height, channels: 4 } }).removeAlpha().webp({ quality: QUALITY, effort: 6, smartSubsample: true }).toBuffer();
 }
 const mark = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('base64url').replaceAll('-', 'a').replaceAll('_', 'b').slice(0, 5);
@@ -117,15 +134,21 @@ if (process.argv.includes('--painter')) {
   process.send!('ready');
 } else {
   const ids = wanted(), keys = fingerprints(ids), index = readIndex(), stale = ids.filter((id) => index[id]?.[0] !== keys.get(id) || !existsSync(file(id)));
+  const save = (): void => { mkdirSync(DIRECTORY, { recursive: true }); writeFileSync(INDEX, `{\n${Object.keys(index).sort().map((id) => `${JSON.stringify(id)}:${JSON.stringify(index[id])}`).join(',\n')}\n}\n`); };
   if (process.argv.includes('--check')) {
     if (stale.length) { console.error(`${stale.length} of ${ids.length} ground tiles are out of date. Run: npm run build:ground`); process.exit(1); }
     const sample = ids.filter((_, i) => i % Math.ceil(ids.length / 12) === 5);
     for (const id of sample) if (mark(await picture(id)) !== index[id]![1]) { console.error(`Ground tile ${id} no longer comes out the same, although its fingerprint has not changed.`); process.exit(1); }
     console.log(`All ${ids.length} ground tiles are up to date; ${sample.length} were painted again and came out the same.`);
+  } else if (process.argv.includes('--same')) {
+    const known = stale.filter((id) => index[id] && existsSync(file(id))), sample = known.filter((_, i) => i % Math.ceil(known.length / 60) === 0);
+    for (const id of sample) if (mark(await picture(id)) !== index[id]![1]) { console.error(`Ground tile ${id} has changed. Run: npm run build:ground`); process.exit(1); }
+    for (const id of known) index[id] = [keys.get(id)!, index[id]![1]];
+    save();
+    console.log(`${sample.length} of ${known.length} ground tiles were painted again and came out the same; the others are taken as they are. ${stale.length - known.length} are still to paint.`);
   } else {
     const keep = new Set<string>(ids);
     for (const id of Object.keys(index)) if (!keep.has(id)) { rmSync(file(id), { force: true }); delete index[id]; }
-    const save = (): void => { mkdirSync(DIRECTORY, { recursive: true }); writeFileSync(INDEX, `{\n${Object.keys(index).sort().map((id) => `${JSON.stringify(id)}:${JSON.stringify(index[id])}`).join(',\n')}\n}\n`); };
     console.log(`${stale.length} of ${ids.length} ground tiles to paint.`);
     const todo = [...stale].reverse(), started = Date.now();
     let done = 0;

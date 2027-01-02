@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { groundPlugin } from './scripts/map-data-plugin';
 
 // The map on its own: relative addresses, plain .json data, and none of the atlas's texts in the bundle.
 const outDir = 'dist-map';
@@ -12,7 +13,7 @@ export default defineConfig({
     outDir, sourcemap: false, assetsInlineLimit: 0,
     rolldownOptions: { output: { assetFileNames: asset => asset.names.some(name => name.endsWith('.mjs')) ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]' } },
   },
-  plugins: [{
+  plugins: [groundPlugin(), {
     name: 'drop-atlas-texts', enforce: 'pre',
     async load(id) {
       const [file, query] = id.split('?');

@@ -1,4 +1,5 @@
 import { featureCollection, intersect, multiPolygon, polygon } from "@turf/turf";
+import { germanCities } from "./germany";
 import { closeRing, resamplePath, chaikinOpen, reversePath, roughenPath, stitchPaths, type XY } from "./geometry";
 import { portIslets, portIsland } from "./hollywood";
 import survey from "./world-survey.json";
@@ -14,6 +15,7 @@ export const worldPlaces: readonly { id: string; name: string; category: string;
   { id: "nile", name: "尼罗河", category: "河流", district: "奥斯曼", position: [96, 95] },
   // The passenger quay in Marseille's old harbour, where the ships to Magyar leave.
   { id: "marseille-old-port", name: "马赛老港", category: "交通", district: "马赛", position: [104.2, -18.4] },
+  ...Object.entries(germanCities).map(([id, { name, position }]) => ({ id, name, category: "城市", district: "德意志", position: [position[0], position[1]] as [number, number] })),
 ];
 export interface WorldLand { kind: "foreign" | "ottoman" | "marseille" | "hollywood"; id?: string; name?: string; ring: readonly XY[]; /** Further pieces of the same country, mostly islands. */ islands?: readonly (readonly XY[])[]; }
 /** `left` and `right` are the countries on either side, looking along the line; Monaco is "monaco". */
@@ -24,12 +26,14 @@ interface Territory { northWest: XY; northEast: XY; southEast: XY; northernBorde
 interface Country { kind: WorldLand["kind"]; id?: string; name?: string; /** Round the country with its land on the left: borders ("-" if walked backwards) and points at sea. */ outline: (string | XY)[]; }
 
 const COUNTRIES: readonly Country[] = [
-  { kind: "ottoman", id: "ottoman", name: "奥斯曼", outline: ["north", "ottomanMarseille", "ottomanGerman", "-ottomanEthiopia", "-nigeriaOttoman", [-9, 200], [-11, 60], [-9, 36]] },
+  { kind: "ottoman", id: "ottoman", name: "奥斯曼", outline: ["north", "ottomanMarseille", "ottomanGerman", "-algeriaOttoman", "-nigeriaOttoman", [-9, 200], [-11, 60], [-9, 36]] },
   { kind: "marseille", id: "marseille", name: "马赛", outline: ["-east", [35, -12], [37, -50], [84, -50], [98, -62], "-marseilleGerman", "-ottomanMarseille"] },
-  { kind: "foreign", id: "germany", name: "德意志", outline: ["marseilleGerman", [108, -82], "belgiumGerman", [329, -200], "-serbiaGerman", "-genoaGerman", "-ethiopiaGerman", "-ottomanGerman"] },
-  { kind: "foreign", id: "nigeria", name: "尼日利亚", outline: ["nigeriaOttoman", "-nigeriaEthiopia", "-nigeriaCongo", [40, 262]] },
+  { kind: "foreign", id: "germany", name: "德意志", outline: ["marseilleGerman", [108, -82], "belgiumGerman", [329, -200], "-serbiaGerman", "-genoaGerman", "-ethiopiaGerman", "-algeriaGerman", "-ottomanGerman"] },
+  { kind: "foreign", id: "nigeria", name: "尼日利亚", outline: ["nigeriaOttoman", "nigeriaAlgeria", "-nigeriaEthiopia", "-nigeriaCongo", [40, 262]] },
   { kind: "foreign", id: "congo", name: "刚果", outline: ["nigeriaCongo", "-congoEthiopia", [290, 262]] },
-  { kind: "foreign", id: "ethiopia", name: "埃塞俄比亚", outline: ["congoEthiopia", "nigeriaEthiopia", "ottomanEthiopia", "ethiopiaGerman", "ethiopiaGenoa", [274, 98], [276.5, 110], [276, 125]] },
+  { kind: "foreign", id: "ethiopia", name: "埃塞俄比亚", outline: ["congoEthiopia", "nigeriaEthiopia", "algeriaEthiopia", "ethiopiaGerman", "ethiopiaGenoa", [274, 98], [276.5, 110], [276, 125]] },
+  // The only country in the world without a coast. It keeps the Ottoman lands and Ethiopia apart.
+  { kind: "foreign", id: "algeria", name: "阿尔及利亚", outline: ["algeriaOttoman", "algeriaGerman", "-algeriaEthiopia", "-nigeriaAlgeria"] },
   { kind: "foreign", id: "genoa", name: "热那亚", outline: ["-ethiopiaGenoa", "genoaGerman", "genoaSerbia", [290, 50], [272, 54], [268, 70]] },
   { kind: "foreign", id: "serbia", name: "塞尔维亚", outline: ["-genoaSerbia", "serbiaGerman"] },
   { kind: "foreign", id: "belgium", name: "比利时", outline: ["-belgiumGerman", [100, -200]] },

@@ -337,7 +337,7 @@ async function loadCollections(names: readonly DatasetName[], force = false): Pr
   return result.failed;
 }
 
-/** Buildings and trees are fetched on the way in, before the zoom at which the first of them shows. */
+/** Blocks, buildings and trees are fetched on the way in, before the zoom at which the first of them shows. */
 async function loadLazyCollections(): Promise<void> {
   if (lazyLoadStarted || !mapController || !needsCloseUpData(mapController.map.getZoom())) return;
   lazyLoadStarted = true;

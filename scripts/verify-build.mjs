@@ -24,4 +24,12 @@ assert.ok(
   `Production JavaScript must reference the same-origin worker asset ${workerUrl}.`,
 );
 
+const archives = assetNames.filter((name) => name.endsWith('.pmtiles'));
+assert.equal(archives.length, 1, `Expected one ground archive, found ${archives.length}.`);
+const archive = await readFile(resolve(assetsDirectory, archives[0]));
+assert.equal(archive.subarray(0, 8).toString('latin1'), 'PMTiles\u0003', 'The ground archive must be a PMTiles v3 file.');
+assert.ok(applicationBundles.some((contents) => contents.includes(archives[0])), 'Production JavaScript must know the ground archive.');
+assert.ok(!applicationBundles.some((contents) => contents.includes('paintPixels')), 'The painter must stay out of the page.');
+
+console.log(`Verified ground archive ${archives[0]} (${(archive.length / 1e6).toFixed(1)} MB).`);
 console.log(`Verified MapLibre worker asset ${workerUrl} (${workerSize} bytes) is emitted and referenced by a production bundle.`);

@@ -1,8 +1,10 @@
 import {
   Map as MapLibreMap,
   addProtocol,
+  setMaxParallelImageRequests,
   setWorkerUrl,
   type GeoJSONSource,
+  type RasterTileSource,
   type MapMouseEvent,
   type MapGeoJSONFeature,
 } from 'maplibre-gl';
@@ -35,9 +37,9 @@ import { layerIds, type LayerGroup } from './map-layer-groups';
 import { createRegionalBlockPattern } from './block-patterns';
 import { deferRegionalPatternLayers, registerRegionalPatternsBeforeLayers } from './regional-pattern-layers';
 import { WorldScaleControl } from './scale-control';
-import { groundTileSize } from './ground-tiles';
-import { PaintProtocol, preparedGround } from './paint-protocol';
+import { closerTiles, groundPack, groundTiles, groundTileSize, GroundStore, serveGround } from './ground-store';
 import { MAP_ZOOM } from './map-lod';
+import { Resolution, resolutions } from './resolution';
 import { LOCAL_IDEOGRAPH_FONT, overlaySources, displayLabels, tagManhattanGeometry, metroOpacity } from './map-overlays';
 import { createLabelImage, labelImageIds, labelImageOptions } from './map-label-images';
 import {
@@ -67,6 +69,8 @@ type ErrorHandler = (message: string) => void;
 const longitudeScale = 111.32 * Math.cos((40 * Math.PI) / 180);
 const latitudeScale = 110.574;
 setWorkerUrl(mapLibreWorkerUrl);
+// The ground of a whole view is asked for at once, so that its pictures can be fetched together.
+setMaxParallelImageRequests(64);
 if (MAP_ONLY) addProtocol('glyphs', async (params) => {
   const response = await fetch(siteBase() + 'data/glyphs.json');
   const ranges = await response.json() as Record<string, string>;
@@ -155,7 +159,8 @@ export class MapController {
   private showAllBuildings = false;
   private activeLens: MapLensId = 'standard';
   private activeHeightBand: string | undefined;
-  private readonly painter: PaintProtocol;
+  private readonly ground?: GroundStore;
+  private plainGround = false;
 
   constructor(
     container: HTMLElement,
@@ -174,8 +179,10 @@ export class MapController {
     this.onHover = onHover;
     this.onError = onError;
     this.panel = panel;
-    this.painter = new PaintProtocol(datasets, onError, siteBase());
-    const initialStyle = deferRegionalPatternLayers(createMapStyle(siteBase(), datasets, undefined, this.painter.tiles(), preparedGround ? groundTileSize(window.devicePixelRatio) : undefined));
+    this.ground = groundPack && new GroundStore(groundPack, siteBase());
+    const stopGround = this.ground && serveGround(this.ground);
+    this.askNearestPlace();
+    const initialStyle = deferRegionalPatternLayers(createMapStyle(siteBase(), datasets, undefined, groundTiles(), groundTileSize(window.devicePixelRatio)));
     if (MAP_ONLY) initialStyle.style.glyphs = 'glyphs://{fontstack}/{range}';
     this.map = new MapLibreMap({
       container,
@@ -193,11 +200,11 @@ export class MapController {
       attributionControl: false,
       // On a dense screen the pixels themselves are fine enough: smoothing them again would take four times the graphics memory for nothing.
       canvasContextAttributes: { antialias: window.devicePixelRatio < 2 },
-      pixelRatio: Math.min(window.devicePixelRatio, 2.5),
-      // A ground tile takes up to 9 MB on the graphics card. Fewer are kept out of view; they come back from the painter's own, compressed cache.
+      pixelRatio: resolutions(window.devicePixelRatio)[0]!,
+      // A ground tile takes up to 9 MB on the graphics card. Fewer are kept out of view; they come back from the compressed ones at hand.
       maxTileCacheZoomLevels: 2,
     });
-    // The opening view is set before the first tile is asked for, so that no ground is painted for a view nobody sees.
+    // The opening view is set before the first tile is asked for, so that none is fetched for a view nobody sees.
     if (camera) this.restoreCamera(camera); else this.fitInitialBounds();
     this.map.on('styleimagemissing', ({ id }) => {
       if (this.map.hasImage(id)) return;
@@ -205,14 +212,14 @@ export class MapController {
       if (image) this.map.addImage(id, image, labelImageIds.includes(id) ? labelImageOptions(id) : { pixelRatio: 1 });
     });
     this.map.on('style.load', () => {
-      this.painter.attach(this.map);
       registerRegionalPatternsBeforeLayers(this.map, initialStyle.layers);
       this.applyLayerVisibility();
       this.applyLensVisuals();
     });
-    this.map.on('remove', () => this.painter.dispose());
-    this.map.on('resize', () => this.painter.renderState(this.layerVisibility.buildings));
+    this.map.on('remove', () => stopGround?.());
+    this.map.on('idle', () => this.fetchCloserGround());
     this.installCenterBounds();
+    this.keepSmooth();
     this.map.on('movestart', () => {
       if (!this.applyingLayout) this.isOverview = false;
       this.onHover?.(undefined);
@@ -319,8 +326,8 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'world-labels', 'outer-labels', 'river-names', 'ferries', 'world-routes', 'world-rails', 'railways', 'trunk-roads', 'bridges',
-      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'world-place-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
+      'world-labels', 'outer-labels', 'river-names', 'ferries', 'world-routes', 'fast-rails', 'world-rails', 'railways', 'trunk-roads', 'bridges',
+      'city-names', 'city-dots', 'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'world-place-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
       'transfer-stations', 'normal-stations',
       'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'tunnels', 'district-fill', 'land-fill',
     ];
@@ -329,7 +336,7 @@ export class MapController {
       if (layers.length === 0) return undefined;
       const rendered = this.map.queryRenderedFeatures(point, { layers });
       // Stations and roads are drawn thin, so a click just beside one still counts.
-      const thin = layers.filter((id) => id.includes('station') || ['arterials', 'highways', 'tunnels', 'ferries', 'world-routes', 'world-rails', 'railways', 'trunk-roads', 'bridges'].includes(id));
+      const thin = layers.filter((id) => id.includes('station') || ['arterials', 'highways', 'tunnels', 'ferries', 'world-routes', 'fast-rails', 'world-rails', 'railways', 'trunk-roads', 'bridges', 'city-dots'].includes(id));
       const around = this.map.queryRenderedFeatures([[point.x - 3, point.y - 3], [point.x + 3, point.y + 3]], { layers: thin });
       for (const layerId of layers) {
         const feature = (thin.includes(layerId) ? around : rendered).find((candidate) => {
@@ -389,7 +396,6 @@ export class MapController {
       if (derived.type === 'geojson') (this.map.getSource(id) as GeoJSONSource | undefined)?.setData(derived.data);
     }
     if (name === 'districts') for (const id of ['blocks', 'buildings'] as const) (this.map.getSource(id) as GeoJSONSource | undefined)?.setData(tagManhattanGeometry(this.datasets[id], data));
-    if (['land', 'districts', 'parks', 'roads', 'blocks', 'boundaries', 'surface', 'terrain'].includes(name)) this.painter.update(this.datasets);
     if (name === 'buildings' && this.selectedId) this.setSelectedId(this.selectedId);
     if (name === 'pois' || name === 'metro_stations') {
       (this.map.getSource('annotations') as GeoJSONSource | undefined)?.setData(createPointAnnotations(this.datasets));
@@ -458,8 +464,41 @@ export class MapController {
     this.applyRenderingState();
   }
 
+  /** Where several places offer the ground, the quickest from here is found out once a week, after the first view is complete, and asked first. */
+  private askNearestPlace(): void {
+    const { ground } = this, KEY = 'ground-place', WEEK = 7 * 864e5;
+    if (!ground || ground.places < 2) return;
+    try { const [place, found] = JSON.parse(localStorage.getItem(KEY) ?? '[]') as [string?, number?]; if (place && Date.now() - found! < WEEK) { ground.prefer(place); return; } } catch { /* No storage here, or something else in it. */ }
+    setTimeout(() => void ground.race().then((place) => { try { localStorage.setItem(KEY, JSON.stringify([place, Date.now()])); } catch { /* Found out again next time. */ } }), 6000);
+  }
+  /** Draws the map with fewer pixels on a phone that cannot keep up; see `Resolution`. */
+  private keepSmooth(): void {
+    const resolution = new Resolution(resolutions(window.devicePixelRatio)); let last = 0, intervals: number[] = [];
+    this.map.on('movestart', () => { last = 0; intervals = []; });
+    this.map.on('render', () => { if (!this.map.isMoving()) return; const now = performance.now(); if (last) intervals.push(now - last); last = now; });
+    this.map.on('moveend', () => {
+      const ratio = resolution.judge(intervals); intervals = [];
+      if (ratio === this.map.getPixelRatio()) return;
+      // Changing it counts as a movement to the map library, though the view stays where it is.
+      setTimeout(() => {
+        const wasApplyingLayout = this.applyingLayout; this.applyingLayout = true;
+        try { this.map.setPixelRatio(ratio); this.map.redraw(); } finally { this.applyingLayout = wasApplyingLayout; }
+      });
+    });
+  }
+  /** Once a view is complete, the ground in its middle is fetched one step closer, so that zooming in finds it ready. */
+  private fetchCloserGround(): void {
+    if (!this.ground || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const { clientWidth, clientHeight } = this.map.getContainer(), { lng, lat } = this.map.getCenter(), zoom = this.map.getZoom() + Math.log2(512 / groundTileSize(window.devicePixelRatio));
+    const tiles = closerTiles(zoom, [lng, lat], [clientWidth / 1024, clientHeight / 1024]);
+    this.ground.prefetch(tiles.flatMap(([z, x, y]) => this.ground!.find(z, x, y, !this.plainGround) ?? []));
+  }
   private applyRenderingState(): void {
-    this.painter.renderState(this.layerVisibility.buildings);
+    // With the buildings switched off, the ground is shown without them too.
+    if (this.plainGround === this.layerVisibility.buildings) {
+      this.plainGround = !this.plainGround;
+      (this.map.getSource('painted-terrain') as RasterTileSource | undefined)?.setTiles(groundTiles(!this.plainGround));
+    }
     const state = mapRenderState(
       this.map.getPitch(), this.layerVisibility.buildings, this.showAllBuildings, this.selectedId,
     );

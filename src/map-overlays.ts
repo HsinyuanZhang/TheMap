@@ -17,6 +17,11 @@ const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 2, 12, 2.8]);
 const metroOffset = (half: number): unknown[] => ['*', ['get', 'offset'], half];
 const lineColor = expr(['match', ['get', 'id'], ...Object.entries(METRO_COLORS).flat(), ['get', 'color']]);
 const placeFilter = (extra: unknown[]): ExpressionSpecification => expr(['all', ['==', ['get', 'annotationType'], 'place'], extra]);
+/** The colour of the New Century High-Speed Railway. */
+export const FAST_RAIL = '#b4264f';
+/** The cities of Germany are dots with a name, and the capital's has a ring round it. */
+const germanCity = ['all', ['==', ['get', 'annotationType'], 'place'], ['==', ['get', 'district'], '德意志'], ['==', ['get', 'category'], '城市']];
+const capital = ['==', ['get', 'id'], 'berlin'];
 const outerPlaces = ['in', ['get', 'id'], ['literal', ['monaco-station', 'marseille-station', 'nile', 'marseille-old-port']]];
 const important = ['in', ['get', 'id'], ['literal', OVERVIEW_PLACES]];
 /** Below this zoom the whole territory is about as wide as a phone, and a district's name is set small and close. */
@@ -44,10 +49,10 @@ interface NamedPoint { name: string; at: readonly [number, number]; kind: 'count
 export const WORLD_NAMES: readonly NamedPoint[] = [
   { name: '摩纳哥', at: [17, 15], kind: 'home' }, { name: '好莱坞区', at: [-22, 11.5], kind: 'part', near: true },
   { name: '奥斯曼', at: [84, 130], kind: 'country' }, { name: '尼日利亚', at: [127, 196], kind: 'country', near: true }, { name: '刚果', at: [202, 204], kind: 'country', near: true }, { name: '埃塞俄比亚', at: [226, 134], kind: 'country', near: true },
-  { name: '德意志', at: [186, -14], kind: 'country', near: true }, { name: '热那亚', at: [236, 58], kind: 'country', near: true }, { name: '塞尔维亚', at: [258, 8], kind: 'country', near: true },
+  { name: '阿尔及利亚', at: [166, 90], kind: 'country', near: true }, { name: '德意志', at: [229, -15], kind: 'country', near: true }, { name: '热那亚', at: [236, 58], kind: 'country', near: true }, { name: '塞尔维亚', at: [258, 8], kind: 'country', near: true },
   { name: '比利时', at: [158, -136], kind: 'country', near: true }, { name: '马扎儿', at: [296, 130], kind: 'country', near: true }, { name: '马赛', at: [110, -19], kind: 'city', near: true }, { name: '亚历山大港', at: [-17, 57], kind: 'city', id: 'alexandria' }, { name: '尼罗河', at: [74, 94], kind: 'river', id: 'nile' },
   { name: '斯维阿', at: [-82, -12], kind: 'country', near: true }, { name: '卡尔玛', at: [-90, -126], kind: 'country', near: true }, { name: '卡累利亚', at: [-157, -104], kind: 'country', near: true }, { name: '荷兰', at: [-69, -68], kind: 'country', near: true }, { name: '哥本哈根', at: [-102, -188], kind: 'country', near: true },
-  { name: '欧罗巴', at: [212, -76], kind: 'continent' }, { name: '斯堪的纳维亚', at: [-121, -52], kind: 'tall' }, { name: '太平洋', at: [48, -128], kind: 'sea' },
+  { name: '欧罗巴', at: [264, -114], kind: 'continent' }, { name: '斯堪的纳维亚', at: [-121, -52], kind: 'tall' }, { name: '太平洋', at: [48, -128], kind: 'sea' },
 ];
 const SEA_NAMES: readonly NamedPoint[] = [{ name: '太平洋', at: [19, -4.5], kind: 'sea' }, { name: '海峡', at: [-5.4, 9], kind: 'sea' }];
 /**
@@ -198,6 +203,8 @@ export function roadLayers(): LayerSpecification[] {
   const route = (classes: string[]): ExpressionSpecification => expr(['all', ['==', ['get', 'route'], 1], ['in', ['get', 'class'], ['literal', classes]]]);
   layers.push(
     { id: 'world-routes', type: 'line', source: 'roads', maxzoom: MAP_ZOOM.region, filter: route(['motorway', 'bridge']), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e39b2d', 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 0.9, 8.2, 2.2]) } },
+    { id: 'fast-rails-casing', type: 'line', source: 'roads', filter: ['==', ['get', 'class'], 'highspeed'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-opacity': 0.85, 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 2, 8, 4.4, 12, 7]) } },
+    { id: 'fast-rails', type: 'line', source: 'roads', filter: ['==', ['get', 'class'], 'highspeed'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': FAST_RAIL, 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 0.9, 8, 2, 12, 3.4]) } },
     { id: 'world-rails', type: 'line', source: 'roads', maxzoom: 6.9, filter: route(['rail']), layout: { 'line-join': 'round' }, paint: { 'line-color': '#5f6474', 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 0.8, 6.9, 1.2]) } },
     { id: 'ferries', type: 'line', source: 'roads', filter: ['==', ['get', 'class'], 'ferry'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#2f7fc4', 'line-opacity': 0.8, 'line-dasharray': [3, 2.4], 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 0.9, 10, 1.8, 14, 2.4]) } },
   );
@@ -283,6 +290,9 @@ export function labelLayers(): LayerSpecification[] {
     { id: 'parallel-labels', type: 'symbol', source: 'parallels', maxzoom: MAP_ZOOM.region, layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 10, 'text-letter-spacing': 0.08, 'text-offset': [0, -0.8] }, paint: { 'text-color': '#4f86b8', 'text-opacity': 0.8, 'text-halo-color': '#c9e2f6', 'text-halo-width': 1 } },
     { id: 'river-names', type: 'symbol', source: 'world-labels', minzoom: 5, maxzoom: 9.4, filter: ['==', ['get', 'kind'], 'river'], layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 5, 9, 6.4, 13, 9, 20], 'text-letter-spacing': 0.3, 'text-rotate': -21 }, paint: { 'text-color': '#2f6ea8', 'text-halo-color': '#f6ecd2', 'text-halo-width': 1.3 } },
     continentLabels('continent'), continentLabels('tall'),
+    { id: 'city-dots', type: 'circle', source: 'annotations', filter: expr(germanCity), paint: { 'circle-color': '#ffffff', 'circle-stroke-color': '#3d3a44', 'circle-radius': expr(['interpolate', ['linear'], ['zoom'], 4, ['case', capital, 3, 1.8], 8, ['case', capital, 5.4, 3.6]]), 'circle-stroke-width': expr(['interpolate', ['linear'], ['zoom'], 4, 1.1, 8, 1.8]) } },
+    { id: 'capital-dot', type: 'circle', source: 'annotations', filter: expr(['all', germanCity, capital]), paint: { 'circle-color': '#3d3a44', 'circle-radius': expr(['interpolate', ['linear'], ['zoom'], 4, 1.2, 8, 2.4]) } },
+    { id: 'city-names', type: 'symbol', source: 'annotations', minzoom: 4.4, filter: expr(germanCity), layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': expr(['interpolate', ['linear'], ['zoom'], 4.4, ['case', capital, 11, 10], 8, ['case', capital, 16, 14]]), 'text-letter-spacing': 0.04, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.55, 'text-justify': 'auto', 'text-padding': 1, 'symbol-sort-key': expr(['case', capital, 0, 1]) }, paint: { 'text-color': '#2f2c36', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
     worldLabels('world-labels', expr(['!', ['in', ['get', 'kind'], ['literal', ['continent', 'tall', 'river']]]]), { maxzoom: MAP_ZOOM.region }),
     district('reserve-east-label', expr(east), true), district('neighbor-labels', expr(['all', ['==', ['get', 'kind'], 'neighbor'], ['!=', ['get', 'id'], 'marseille']]), false, true),
     // Marseille's name stands at its harbour, and beside Monaco's border only once the harbour is out of sight.
@@ -293,14 +303,14 @@ export function labelLayers(): LayerSpecification[] {
     // Later layers are placed first: a district's name goes before the shields along the motorways, which repeat.
     district('district-labels', expr(['all', ['==', ['get', 'view'], 'near'], ['!', east]]), false, false, FAR_LABEL_ZOOM),
     { id: 'tunnel-labels', type: 'symbol', source: 'roads', minzoom: 9.8, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9.8, 11, 13, 14], 'text-offset': [0, -1.1], 'text-letter-spacing': 0.1 }, paint: { 'text-color': '#4c5f86', 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.5 } },
-    { id: 'route-labels', type: 'symbol', source: 'roads', minzoom: 5.4, filter: ['all', ['==', ['get', 'page'], 1], ['in', ['get', 'class'], ['literal', ['ferry', 'trunk', 'motorway', 'bridge']]]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 360, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 5.4, 10, 10, 12], 'text-letter-spacing': 0.12, 'text-offset': [0, 0.9] }, paint: { 'text-color': ['match', ['get', 'class'], 'ferry', '#2a6fae', '#8a5a12'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } },
+    { id: 'route-labels', type: 'symbol', source: 'roads', minzoom: 5.4, filter: ['all', ['==', ['get', 'page'], 1], ['in', ['get', 'class'], ['literal', ['ferry', 'trunk', 'motorway', 'bridge', 'highspeed']]]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 360, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 5.4, 10, 10, 12], 'text-letter-spacing': 0.12, 'text-offset': [0, 0.9], 'text-max-angle': 22 }, paint: { 'text-color': ['match', ['get', 'class'], 'ferry', '#2a6fae', 'highspeed', FAST_RAIL, '#8a5a12'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } },
     { id: 'rail-labels', type: 'symbol', source: 'roads', minzoom: 8.6, filter: ['all', ['==', ['get', 'class'], 'rail'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 11, 'text-letter-spacing': 0.1, 'text-offset': [0, 0.9] }, paint: { 'text-color': '#575c6c', 'text-halo-color': '#f4f7f2', 'text-halo-width': 1.5 } },
     plate('hollywood-labels', placeFilter(['==', ['get', 'district'], '好莱坞区']), 10),
     plate('park-labels', placeFilter(['all', ['==', ['get', 'category'], '公园'], ['!', important]]), 11),
     { id: 'town-labels', type: 'symbol', source: 'annotations', minzoom: 9.6, filter: placeFilter(['==', ['get', 'category'], '城镇']),
       layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9.6, 11, 13, 15], 'text-anchor': 'top', 'text-offset': [0, 0.7], 'text-letter-spacing': 0.06, 'text-padding': 3 },
       paint: { 'text-color': '#4a4a4c', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
-    plate('other-place-labels', placeFilter(['all', ['!', outerPlaces], ['!=', ['get', 'id'], 'alexandria'], ['!=', ['get', 'district'], '好莱坞区'], ['!=', ['get', 'category'], '地标'], ['!=', ['get', 'category'], '公园'], ['!=', ['get', 'category'], '街道'], ['!=', ['get', 'category'], '城镇'], ['!', important]]), 12.5),
+    plate('other-place-labels', placeFilter(['all', ['!', outerPlaces], ['!=', ['get', 'id'], 'alexandria'], ['!=', ['get', 'district'], '德意志'], ['!=', ['get', 'district'], '好莱坞区'], ['!=', ['get', 'category'], '地标'], ['!=', ['get', 'category'], '公园'], ['!=', ['get', 'category'], '街道'], ['!=', ['get', 'category'], '城镇'], ['!', important]]), 12.5),
     station(false), station(true), metroBadges,
     plate('landmark-labels', placeFilter(['all', ['==', ['get', 'category'], '地标'], ['!', important]]), 11),
     farDistricts,
