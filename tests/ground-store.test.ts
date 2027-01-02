@@ -7,7 +7,7 @@ import { GROUND_ZOOM, plainColumn, tileId } from '../src/ground-pack';
 import { packTiles, type Pack, type Tile } from '../scripts/tile-pack';
 
 const picture = (size: number, seed: number): Uint8Array => Uint8Array.from({ length: size }, (_, i) => (i * 31 + seed * 97 + (i * i >> 5)) & 255);
-const square = (z: number, x0: number, y0: number, side: number): Tile[] => Array.from({ length: side * side }, (_, i) => ({ z, x: x0 + i % side, y: y0 + Math.floor(i / side), bytes: picture(900 + i * 37, z * 1000 + i) }));
+const square = (z: number, x0: number, y0: number, side: number, size = (i: number): number => 900 + i * 37): Tile[] => Array.from({ length: side * side }, (_, i) => ({ z, x: x0 + i % side, y: y0 + Math.floor(i / side), bytes: picture(size(i), z * 1000 + i) }));
 const info = (pack: Pack, hosts: string[] = []) => ({ file: 'ground.pmtiles', hosts, start: pack.start, directory: pack.directory, marks: pack.marks, first: 'first.webp' });
 const SITE = 'https://site.test/', FAR = 'https://tiles.test/';
 /** A place that offers the archive, and a record of what was asked of it. */
@@ -40,7 +40,7 @@ test('the archive is a PMTiles file that other readers understand', async () => 
   assert.equal(await reader.getZxy(11, 3, 3), undefined);
 });
 test('an archive whose directory does not fit in front is still readable', async () => {
-  const tiles = square(14, 2000, 6000, 110).map((tile, i) => ({ ...tile, bytes: picture(20 + i * 7919 % 300, i) })), { archive } = packTiles(tiles);
+  const tiles = square(14, 2000, 6000, 110, (i) => 20 + i * 7919 % 300), { archive } = packTiles(tiles);
   const reader = new PMTiles({ getKey: () => 'large', getBytes: async (offset, length) => ({ data: archive.buffer.slice(archive.byteOffset + offset, archive.byteOffset + offset + length) as ArrayBuffer }) });
   for (const { z, x, y, bytes } of tiles.filter((_, i) => i % 701 === 0)) same((await reader.getZxy(z, x, y))!.data, bytes);
 });
