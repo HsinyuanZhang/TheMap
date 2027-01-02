@@ -407,6 +407,7 @@ export const points: readonly PointDefinition[] = [
   { id: "bethlehem", name: "伯利恒", category: "城镇", district: "保留地", position: [29.4, 17.8] },
   { id: "new-brunswick", name: "新不伦瑞克", category: "城镇", district: "保留地", position: [31.6, 11.3] },
   { id: "north-checkpoint", name: "北部口岸", category: "口岸", district: "北部边境", position: [13, 34] },
+  { id: "east-checkpoint", name: "东部口岸", category: "口岸", district: "东部边境", position: [35.55, 3.64] },
 ];
 
 export const stations: readonly StationDefinition[] = [

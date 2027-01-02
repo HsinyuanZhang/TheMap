@@ -9,9 +9,11 @@ import survey from "./world-survey.json";
  * Monaco, Hollywood and Marseille keep their true size, and everything else was drawn at twice the size of the sketch.
  */
 /** Places of the wider world that have a page of their own. */
-export const worldPlaces: readonly { id: string; name: string; category: string; position: [number, number] }[] = [
-  { id: "alexandria", name: "亚历山大港", category: "城市", position: [6.2, 56.4] },
-  { id: "nile", name: "尼罗河", category: "河流", position: [96, 95] },
+export const worldPlaces: readonly { id: string; name: string; category: string; district: string; position: [number, number] }[] = [
+  { id: "alexandria", name: "亚历山大港", category: "城市", district: "奥斯曼", position: [6.2, 56.4] },
+  { id: "nile", name: "尼罗河", category: "河流", district: "奥斯曼", position: [96, 95] },
+  // The passenger quay in Marseille's old harbour, where the ships to Magyar leave.
+  { id: "marseille-old-port", name: "马赛老港", category: "交通", district: "马赛", position: [104.2, -18.4] },
 ];
 export interface WorldLand { kind: "foreign" | "ottoman" | "marseille" | "hollywood"; id?: string; name?: string; ring: readonly XY[]; /** Further pieces of the same country, mostly islands. */ islands?: readonly (readonly XY[])[]; }
 /** `left` and `right` are the countries on either side, looking along the line; Monaco is "monaco". */

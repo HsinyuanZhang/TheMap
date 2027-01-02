@@ -78,7 +78,9 @@ export function litePage(data: Data): string {
     ...rings('land', () => true).map(({ p, c }) => { const id = String(p.id ?? 'monaco'); return path(world.line(c, true), `fill="${tint(COUNTRY_COLORS[id as keyof typeof COUNTRY_COLORS] ?? COUNTRY_COLORS.monaco, id === 'monaco' || id === 'hollywood' ? 0.7 : 0.34)}" stroke="#fff" stroke-width="2"`); }),
     `<g fill="none" stroke="#7fb8e8" stroke-linejoin="round">`, ...lines('terrain', (p) => p.kind === 'world-river' && (p.great === 1 || Number(p.flow) > 900)).map(({ p, c }) => path(world.line(c), `stroke-width="${p.great ? 5 : 2}"`)), '</g>',
     `<g fill="#9fd0f5">`, ...rings('terrain', (p) => p.kind === 'world-lake').map(({ c }) => path(world.line(c, true), '')), '</g>',
-    path(world.line(lines('roads', (p) => p.id === 'rail-coast')[0]!.c), 'fill="none" stroke="#666c7c" stroke-width="2"'),
+    // The ways across the borders: roads, railways and ferries.
+    ...([['#e39b2d', 'stroke-width="2.4"', ['motorway', 'trunk', 'bridge']], ['#5f6474', 'stroke-width="2"', ['rail']], ['#2f7fc4', 'stroke-width="2" stroke-dasharray="9 7"', ['ferry']]] as const)
+      .map(([color, style, classes]) => path(lines('roads', (p) => p.route === 1 && (classes as readonly unknown[]).includes(p.class)).map(({ c }) => world.line(c)).join(''), `fill="none" stroke="${color}" ${style}`)),
     ...WORLD_NAMES.map(({ name, at, kind }) => kind === 'tall' ? `<g>${[...name].map((letter, i) => text([world.point(at)[0], world.point(at)[1] + (i - 2.5) * 54], letter, 'w')).join('')}</g>` : text(world.point(at), name, kind === 'sea' || kind === 'continent' ? 'w' : kind === 'home' ? 'h' : kind === 'river' ? 'r' : 'n')),
   ].join('');
 

@@ -6,6 +6,7 @@ import { fromSite } from "./hollywood-sites";
 import { crescentGap, stadiumPoint, stadiums } from "./stadiums";
 import { marseilleStation, railways } from "./railways";
 import { worldPlaces } from "./world";
+import { crossings } from "./crossings";
 import { monacoStation } from "./stations-main";
 import { hollywoodPlaces, hollywoodRoads, hollywoodSurfaces, portShips } from "./hollywood";
 import survey from "./world-survey.json";
@@ -2092,13 +2093,15 @@ export function generateData(): Record<string, Collection> {
     lineGeometry(coordinates), { id, name, class: roadClass, width },
   ));
   // Hollywood is laid out by hand and lies apart from the city: its features carry its name, so that the city's own rules leave them alone.
-  for (const { id, name, roadClass, width, coordinates } of railways) roadFeatures.push(feature(lineGeometry(coordinates), { id, name, class: roadClass, width, region: "railway" }));
+  for (const { id, name, roadClass, width, coordinates, route } of railways) roadFeatures.push(feature(lineGeometry(coordinates), { id, name, class: roadClass, width, region: "railway", ...(route ? { route: 1, page: 1 } : {}) }));
+  // The ways across the borders, and on from Marseille: they lie outside the city and are drawn at every scale.
+  for (const { id, name, roadClass, width, coordinates, page } of crossings) roadFeatures.push(feature(lineGeometry(coordinates), { id, name, class: roadClass, width, region: "world", route: 1, ...(page ? { page: 1 } : {}) }));
   for (const { id, name, roadClass, width, coordinates } of hollywoodRoads) roadFeatures.push(feature(lineGeometry(coordinates), { id, name, class: roadClass, width, region: "hollywood" }));
   const poiFeatures = points.map(({ id, name, category, district, position }) => feature(
     pointGeometry(position), { id, name, category, district },
   ));
   poiFeatures.push(feature(pointGeometry([marseilleStation[0], marseilleStation[1]]), { id: "marseille-station", name: "马赛车站", category: "交通", district: "马赛", region: "railway" }));
-  for (const { id, name, category, position } of worldPlaces) poiFeatures.push(feature(pointGeometry(position), { id, name, category, district: "奥斯曼", region: "world" }));
+  for (const { id, name, category, district, position } of worldPlaces) poiFeatures.push(feature(pointGeometry(position), { id, name, category, district, region: "world" }));
   for (const { id, name, category, position } of hollywoodPlaces) poiFeatures.push(feature(pointGeometry(position), { id, name, category, district: "好莱坞区", region: "hollywood" }));
   const boundaryFeatures = generatedBoundaries.map(({ id, kind, coordinates, sides }) => feature(
     lineGeometry(coordinates), { id, kind, ...(sides ? { left: sides[0], right: sides[1] } : {}) },

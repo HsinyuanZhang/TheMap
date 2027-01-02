@@ -11,7 +11,7 @@ import { pointInRing } from '../data/geometry';
 import { hasGroundFootprintAtBidTop, isNumericBuildingKey } from '../data/phase3-invariants';
 import { validatePhase4Data } from './phase4-validation';
 import { validateHollywood } from './hollywood-validation';
-import { validateRailways } from './railway-validation';
+import { validateCrossings, validateRailways } from './railway-validation';
 import { precisionSliverArea, validateDistrictTopology } from './district-topology';
 import { validatePlaces } from './validate-places';
 import {
@@ -1103,6 +1103,7 @@ for (const building of buildings.filter((item) => ['grid', 'financial', 'reclama
 }
 validateHollywood(datasets as unknown as ReadonlyMap<string, FeatureCollection>);
 validateRailways(datasets as unknown as ReadonlyMap<string, FeatureCollection>);
+validateCrossings(datasets as unknown as ReadonlyMap<string, FeatureCollection>);
 const contentIds = await validatePlaces({
   land: landCollection,
   districts: districtCollection,

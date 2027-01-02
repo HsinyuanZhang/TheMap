@@ -30,7 +30,7 @@ export function collectClickableIds(collections: ClickableCollections, storyRoad
   addIds(collections.parks);
   addIds(collections.pois);
   addIds(collections.buildings, (properties) => typeof properties.name === 'string' && properties.name.length > 0);
-  addIds(collections.roads, (properties) => (
+  addIds(collections.roads, (properties) => properties.page === 1 || (
     properties.class === 'arterial'
     && typeof properties.name === 'string'
     && properties.name.length > 0

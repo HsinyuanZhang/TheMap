@@ -59,6 +59,7 @@ export const hollywoodPlaces: readonly HollywoodPlace[] = [
   { id: "strait-tunnel", name: "跨海隧道", category: "交通", position: [-10.95, 11.9] },
   ...stadiums.filter((stadium) => stadium.district === "好莱坞区").map((stadium) => ({ id: stadium.id, name: stadium.name, category: "地标", position: stadiumPlate(stadium) })),
   { id: "baltimore-island", name: "巴尔的摩岛（港）", category: "交通", position: port(-0.3, 0.95) },
+  { id: "west-checkpoint", name: "西部口岸", category: "口岸", position: [-27.75, 12.55] },
 ];
 /** The ground taken up by the harbour, where it lies on the island. */
 const portYard: readonly XY[] = [[-1.05, -1.5], [-1.12, -0.72], [-1.42, -0.5], [-1.46, 0.02], [-1.92, 0.1], [-1.96, 0.7], [-0.6, 0.72], [0.9, 0.68], [2.16, 0.68], [2.34, 0.34], [2.26, -0.3], [2.2, -0.565], [2, -0.8], [2, -1.5]];

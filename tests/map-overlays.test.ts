@@ -73,7 +73,7 @@ test('priority plates, serif districts, vertical Reserve label and airport key b
   const overview = labels.find(l => l.id === 'overview-place-labels'); assert.ok(overview?.type === 'symbol');
   assert.equal(overview.minzoom, 8.2); assert.equal(overview.layout?.['icon-text-fit'], 'both'); assert.equal(overview.paint?.['text-color'], '#1c1c1e');
   const annotations = createPointAnnotations(data);
-  assert.equal(annotations.features.filter(f => f.properties.annotationType === 'place' && (OVERVIEW_PLACES as readonly unknown[]).includes(f.properties.id)).length, 6);
+  assert.equal(annotations.features.filter(f => f.properties.annotationType === 'place' && (OVERVIEW_PLACES as readonly unknown[]).includes(f.properties.id)).length, 7);
   for (const id of OVERVIEW_PLACES) assert.ok(data.pois.features.some(f => f.properties.id === id));
   const district = labels.find(l => l.id === 'district-labels'); assert.ok(district?.type === 'symbol');
   assert.equal(district.maxzoom, 13.2); assert.equal(district.minzoom, FAR_LABEL_ZOOM); assert.ok(LOCAL_IDEOGRAPH_FONT.includes('sans-serif'));

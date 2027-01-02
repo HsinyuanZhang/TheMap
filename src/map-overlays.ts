@@ -8,7 +8,7 @@ import { inRing, toKm, toLngLat } from './world-model';
 
 const expr = (value: unknown[]): ExpressionSpecification => value as ExpressionSpecification;
 const collection = (features: Dataset['features']): Dataset => ({ type: 'FeatureCollection', features });
-export const OVERVIEW_PLACES = ['strait-exchange', 'continental-tower', 'city-hall', 'airport', 'old-governors-house', 'north-checkpoint'] as const;
+export const OVERVIEW_PLACES = ['strait-exchange', 'continental-tower', 'city-hall', 'airport', 'old-governors-house', 'north-checkpoint', 'east-checkpoint'] as const;
 export const LOCAL_IDEOGRAPH_FONT = '"Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif';
 export const METRO_COLORS = { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7', U7: '#D6408F', U8: '#8A6A3A', U9: '#4A5A70', U10: '#8FA800' } as const;
 export const PLACE_COLORS = { landmark: '#4f8fe8', historic: '#b0875a', transport: '#3aa0d8', border: '#8a78d0', continental: '#f0962e', park: '#3fb568' } as const;
@@ -17,7 +17,7 @@ const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 2, 12, 2.8]);
 const metroOffset = (half: number): unknown[] => ['*', ['get', 'offset'], half];
 const lineColor = expr(['match', ['get', 'id'], ...Object.entries(METRO_COLORS).flat(), ['get', 'color']]);
 const placeFilter = (extra: unknown[]): ExpressionSpecification => expr(['all', ['==', ['get', 'annotationType'], 'place'], extra]);
-const outerPlaces = ['in', ['get', 'id'], ['literal', ['monaco-station', 'marseille-station', 'nile']]];
+const outerPlaces = ['in', ['get', 'id'], ['literal', ['monaco-station', 'marseille-station', 'nile', 'marseille-old-port']]];
 const important = ['in', ['get', 'id'], ['literal', OVERVIEW_PLACES]];
 /** Below this zoom the whole territory is about as wide as a phone, and a district's name is set small and close. */
 export const FAR_LABEL_ZOOM = 9.5;
@@ -174,6 +174,8 @@ export function roadLayers(): LayerSpecification[] {
     { id: 'local-roads', kind: ['local', 'hillroad'], zoom: 10.2, casing: 1.3, width: 0.65, color: '#ffffff' },
     { id: 'rural-roads', kind: ['rural'], zoom: 10.2, casing: 1.15, width: 0.55, color: '#ffffff' },
     { id: 'arterials', kind: ['arterial'], zoom: 9.5, casing: 1.6, width: 0.85, color: '#ffffff' },
+    // Main roads across open country abroad, drawn from far out because they lead across the borders.
+    { id: 'trunk-roads', kind: ['trunk'], zoom: 6.4, casing: 1.5, width: 0.95, color: '#fde6a8' },
     { id: 'highways', kind: ['motorway'], zoom: MAP_ZOOM.region, casing: 2.8, width: 1.7, color: '#fbd971' },
   ];
   const layers: LayerSpecification[] = [];
@@ -181,7 +183,7 @@ export function roadLayers(): LayerSpecification[] {
     const id = casing ? road.id === 'highways' ? 'highway-casing' : road.id === 'arterials' ? 'arterial-casing' : road.id + '-casing' : road.id;
     layers.push({ id, type: 'line', source: 'roads', minzoom: road.zoom,
       filter: ['in', ['get', 'class'], ['literal', road.kind]], layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': casing ? (road.id === 'highways' ? '#e6a93c' : road.id === 'rural-roads' ? '#c9cdb4' : '#d4cfc4') : road.color, 'line-width': roadWidth(casing ? road.casing : road.width, casing),
+      paint: { 'line-color': casing ? (road.id === 'highways' ? '#e6a93c' : road.id === 'trunk-roads' ? '#d9ac58' : road.id === 'rural-roads' ? '#c9cdb4' : '#d4cfc4') : road.color, 'line-width': roadWidth(casing ? road.casing : road.width, casing),
         // From far out only the motorways carry the eye; the arterials come up to full strength as the city fills the view.
         'line-opacity': road.id === 'arterials' ? expr(['interpolate', ['linear'], ['zoom'], 9.5, casing ? 0.55 : 0.8, 11.5, 1]) : 1 } });
   }
@@ -191,6 +193,13 @@ export function roadLayers(): LayerSpecification[] {
     { id: 'bridge-decks', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'bridge'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#eef0f5', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 2.2, 12, 6.2, 16, 20]) } },
     { id: 'tunnel-casing', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#7f8fb0', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 2.8, 12, 6, 16, 16]), 'line-dasharray': [1.6, 0.9] } },
     { id: 'tunnels', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#f4ecd0', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 1.5, 12, 3.8, 16, 11.5]), 'line-opacity': 0.92 } },
+  );
+  // From far out, where the city's roads and railways are not yet drawn, the ways across the borders still are; and the ferries at every scale.
+  const route = (classes: string[]): ExpressionSpecification => expr(['all', ['==', ['get', 'route'], 1], ['in', ['get', 'class'], ['literal', classes]]]);
+  layers.push(
+    { id: 'world-routes', type: 'line', source: 'roads', maxzoom: MAP_ZOOM.region, filter: route(['motorway', 'bridge']), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e39b2d', 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 0.9, 8.2, 2.2]) } },
+    { id: 'world-rails', type: 'line', source: 'roads', maxzoom: 6.9, filter: route(['rail']), layout: { 'line-join': 'round' }, paint: { 'line-color': '#5f6474', 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 0.8, 6.9, 1.2]) } },
+    { id: 'ferries', type: 'line', source: 'roads', filter: ['==', ['get', 'class'], 'ferry'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#2f7fc4', 'line-opacity': 0.8, 'line-dasharray': [3, 2.4], 'line-width': expr(['interpolate', ['linear'], ['zoom'], 4, 0.9, 10, 1.8, 14, 2.4]) } },
   );
   // A railway: a dark line with light gaps, as on a town plan.
   layers.push(
@@ -284,7 +293,8 @@ export function labelLayers(): LayerSpecification[] {
     // Later layers are placed first: a district's name goes before the shields along the motorways, which repeat.
     district('district-labels', expr(['all', ['==', ['get', 'view'], 'near'], ['!', east]]), false, false, FAR_LABEL_ZOOM),
     { id: 'tunnel-labels', type: 'symbol', source: 'roads', minzoom: 9.8, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9.8, 11, 13, 14], 'text-offset': [0, -1.1], 'text-letter-spacing': 0.1 }, paint: { 'text-color': '#4c5f86', 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.5 } },
-    { id: 'rail-labels', type: 'symbol', source: 'roads', minzoom: 8.6, filter: ['==', ['get', 'class'], 'rail'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 11, 'text-letter-spacing': 0.1, 'text-offset': [0, 0.9] }, paint: { 'text-color': '#575c6c', 'text-halo-color': '#f4f7f2', 'text-halo-width': 1.5 } },
+    { id: 'route-labels', type: 'symbol', source: 'roads', minzoom: 5.4, filter: ['all', ['==', ['get', 'page'], 1], ['in', ['get', 'class'], ['literal', ['ferry', 'trunk', 'motorway', 'bridge']]]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 360, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 5.4, 10, 10, 12], 'text-letter-spacing': 0.12, 'text-offset': [0, 0.9] }, paint: { 'text-color': ['match', ['get', 'class'], 'ferry', '#2a6fae', '#8a5a12'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } },
+    { id: 'rail-labels', type: 'symbol', source: 'roads', minzoom: 8.6, filter: ['all', ['==', ['get', 'class'], 'rail'], ['!=', ['get', 'name'], '']], layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 11, 'text-letter-spacing': 0.1, 'text-offset': [0, 0.9] }, paint: { 'text-color': '#575c6c', 'text-halo-color': '#f4f7f2', 'text-halo-width': 1.5 } },
     plate('hollywood-labels', placeFilter(['==', ['get', 'district'], '好莱坞区']), 10),
     plate('park-labels', placeFilter(['all', ['==', ['get', 'category'], '公园'], ['!', important]]), 11),
     { id: 'town-labels', type: 'symbol', source: 'annotations', minzoom: 9.6, filter: placeFilter(['==', ['get', 'category'], '城镇']),

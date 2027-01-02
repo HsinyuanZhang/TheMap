@@ -319,7 +319,7 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'world-labels', 'outer-labels', 'river-names',
+      'world-labels', 'outer-labels', 'river-names', 'ferries', 'world-routes', 'world-rails', 'railways', 'trunk-roads', 'bridges',
       'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'world-place-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
       'transfer-stations', 'normal-stations',
       'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'tunnels', 'district-fill', 'land-fill',
@@ -329,7 +329,7 @@ export class MapController {
       if (layers.length === 0) return undefined;
       const rendered = this.map.queryRenderedFeatures(point, { layers });
       // Stations and roads are drawn thin, so a click just beside one still counts.
-      const thin = layers.filter((id) => id.includes('station') || id === 'arterials' || id === 'highways' || id === 'tunnels');
+      const thin = layers.filter((id) => id.includes('station') || ['arterials', 'highways', 'tunnels', 'ferries', 'world-routes', 'world-rails', 'railways', 'trunk-roads', 'bridges'].includes(id));
       const around = this.map.queryRenderedFeatures([[point.x - 3, point.y - 3], [point.x + 3, point.y + 3]], { layers: thin });
       for (const layerId of layers) {
         const feature = (thin.includes(layerId) ? around : rendered).find((candidate) => {
