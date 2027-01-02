@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>range</title><pre id="o">…</pre><script>
+(async()=>{const f='/assets/ground-ddaa63229b44.pmtiles',o=document.getElementById('o');let t='';
+for(const [a,b] of [[0,126],[1009588,1020079],[1223406,1329653],[30000000,30400000],[60000000,60300000],[1223406,1329653]]){const s=performance.now();try{const r=await fetch(f,{headers:{Range:`bytes=${a}-${b}`},cache:'no-store'});const d=new Uint8Array(await r.arrayBuffer());t+=`${a}-${b}: ${r.status} got ${d.length} of ${b-a+1} in ${Math.round(performance.now()-s)} ms | ${r.headers.get('content-range')} | cache ${r.headers.get('x-vercel-cache')} | enc ${r.headers.get('content-encoding')} | ${[...d.slice(0,12)].map(x=>x>31&&x<127?String.fromCharCode(x):'.').join('')}\n`}catch(e){t+=a+' '+e+'\n'}}
+o.textContent=t+'done'})()</script>
