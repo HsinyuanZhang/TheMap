@@ -48,7 +48,7 @@ test('highway shields are deterministic, lie on each route and are spaced at 8 k
 
 test('only common U1/U2 segments have opposite offsets; all metro parts toggle together', () => {
   const display = createMetroDisplay(data.metro_lines), ends = createMetroEnds(data.metro_lines);
-  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 18);
+  assert.deepEqual(display, createMetroDisplay(data.metro_lines)); assert.equal(ends.features.length, 20);
   for (const [id, offset] of [['U1', -1], ['U2', 1]] as const) assert.ok(display.features.some(f => f.properties.id === id && f.properties.offset === offset));
   assert.ok(display.features.filter(f => f.properties.id === 'U3').every(f => f.properties.offset === 0));
   const layers = createMapStyle('/', data).layers;
@@ -110,7 +110,7 @@ test('flat geometry uses polygon metadata instead of unsupported polygon within 
 
 test('neighbor annotations stay near the country and sea names use a valid italic font family', () => {
   const labels = displayLabels(data.labels);
-  for (const [id, x, y] of [['ottoman', 18, 36], ['marseille', 47, 20]] as const) {
+  for (const [id, x, y] of [['ottoman', 18, 36], ['marseille', 47, 8.5]] as const) {
     const f = labels.features.find(f => f.properties.id === id)!; assert.ok(f.geometry.type === 'Point');
     const p = toKm(f.geometry.coordinates); assert.ok(Math.hypot(p[0] - x, p[1] - y) < 1e-8);
     assert.notDeepEqual(f.geometry, data.labels.features.find(f => f.properties.id === id)!.geometry);

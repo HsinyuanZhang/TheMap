@@ -119,7 +119,10 @@ test('initial overview bounds follow the eleven SAR districts, not the neighbori
   const bounds = overviewBounds(districts)!;
   const foreignBounds = overviewBounds(land)!;
   assert.ok(foreignBounds[1][1] > bounds[1][1] + 0.1);
-  assert.ok(bounds[1][1] - bounds[0][1] < 0.4);
+  assert.ok(bounds[1][1] - bounds[0][1] < 0.45);
+  // Without the reserve, whose uplands run far to the east, the city itself is compact: that is what the home view is measured by.
+  const city = overviewBounds({ ...districts, features: districts.features.filter((item) => item.properties.id !== 'reserve') })!;
+  assert.ok(city[1][1] - city[0][1] < 0.35 && city[1][0] - city[0][0] < 0.45 && bounds[1][0] > city[1][0] + 0.2);
   assert.equal(overviewBounds(emptyMapDatasets().districts), undefined);
   assert.throws(() => overviewBounds({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[NaN, NaN]]] } }] }), /empty/);
 });

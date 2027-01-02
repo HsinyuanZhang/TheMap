@@ -1,4 +1,5 @@
 import { onSite, portSite, studioLots, themePark } from '../data/hollywood-sites';
+import { stadiums } from '../data/stadiums';
 import { BLOCK_USES, fabricAt, harbourAt, stadiumAt, studioAt, themeParkAt, villaAt, type Mark } from './city-fabric';
 import { MAP_LIGHT } from './map-light';
 import { smooth } from './terrain-elevation';
@@ -107,7 +108,6 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
   // The finest variation of open ground: the mottle of a wood once it shows, and before that the one-kilometre relief.
   const soft = canopy ? 0.04 : 0.5;
   const roofs = view.buildings === false ? 0 : smooth((scale - 105) / 65);
-  const stadiumAngle = world.stadium ? world.quarterAt(world.stadium[0], world.stadium[1]).angle : 0;
   // Colours are worked out on a lattice that is refined only where the ground calls for it, and run smoothly in between.
   const columns = Math.ceil((width - 1) / COARSEST) * COARSEST + 1, rows = Math.ceil((height - 1) / COARSEST) * COARSEST + 1;
   const ground = new Float32Array(columns * rows * 3), spans = new Uint8Array(columns * rows), kinds = new Uint8Array(columns * rows);
@@ -239,10 +239,10 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         const paved: Record<string, readonly number[]> = { runway: GROUND.runway, 'airport-apron': GROUND.apron, 'airport-taxiway': GROUND.taxiway, 'airport-pier': GROUND.terminal, 'airport-aircraft': GROUND.aircraft };
         if (paved[sample.part]) color = [...paved[sample.part]];
       }
-      const stadium = world.stadium;
-      if (stadium && Math.abs(x - stadium[0]) < 0.3 && Math.abs(y - stadium[1]) < 0.3) {
-        const c = Math.cos(stadiumAngle), s = Math.sin(stadiumAngle), dx = x - stadium[0], dy = y - stadium[1];
-        for (const mark of stadiumAt(dx * c + dy * s, -dx * s + dy * c, footprint)) color = blend(color, mark.color, mark.cover);
+      for (const stadium of stadiums) {
+        const away = Math.sqrt((x - stadium.center[0]) ** 2 + (y - stadium.center[1]) ** 2) - Math.sqrt(stadium.width ** 2 + stadium.depth ** 2) / 2;
+        clear = Math.min(clear, away);
+        if (away < 0) { const [a, b] = onSite(stadium, x, y); for (const mark of stadiumAt(stadium, a, b, worldHash, footprint)) color = blend(color, mark.color, mark.cover); }
       }
       color = color.map(v => v * shade);
       // The Beverly shore is one long beach.

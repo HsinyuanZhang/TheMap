@@ -21,7 +21,7 @@ export default defineConfig({
       return `export default ${JSON.stringify(/^---\n[\s\S]*?\n---\n/.exec(text)?.[0] ?? '')}`;
     },
     transformIndexHtml: html => html.replace('href="/" aria-label', 'href="#" aria-label').replace(/(<title>[^<]*<\/title>)/,
-      '$1\n    <meta name="claude:search" content="可缩放、可倾斜的摩纳哥城市地图：城区、街区与楼房轮廓、九条轨道线、公路、公园和海岸。可以拖动、放大、切换 3D、搜索地点和车站，也可以只看轨交、建筑或区划。浅色的日间地图风格。" />'),
+      '$1\n    <meta name="claude:search" content="可缩放、可倾斜的摩纳哥城市地图：城区、街区与楼房轮廓、十条轨道线、公路、公园和海岸。可以拖动、放大、切换 3D、搜索地点和车站，也可以只看轨交、建筑或区划。浅色的日间地图风格。" />'),
     async closeBundle() {
       const data = resolve(outDir, 'data'), fonts = resolve(outDir, 'fonts');
       for (const name of await readdir(data)) if (name.endsWith('.geojson')) await rename(resolve(data, name), resolve(data, name.replace('.geojson', '.json')));

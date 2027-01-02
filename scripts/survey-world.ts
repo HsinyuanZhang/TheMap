@@ -12,7 +12,9 @@ import { resolve } from 'node:path';
 type XY = readonly [number, number];
 // ---------------------------------------------------------------------------------------------------------- layout
 // The sketch at twice its first size, in km, so that Monaco and Hollywood, which keep their true size, take up half of it.
-const NORTH_WEST: XY = [0.4, 34], SOUTH_EAST: XY = [36.3, 0.4], NORTH_EAST: XY = [36.4, 35];
+const NORTH_WEST: XY = [0.4, 34], SOUTH_EAST: XY = [36.3, 0.4];
+/** Monaco's land border: where the lowland ends in the north, its corner high in the mountains, and where the border leaves the eastern river for the watershed. */
+const NORTH_FOOT: XY = [36.4, 35], NORTH_EAST: XY = [62.4, 43.4], RIVER_BEND: XY = [45, 15.4];
 const HOLLYWOOD_NORTH: XY = [-28.5, 20], HOLLYWOOD_SOUTH: XY = [-24, 3];
 const EAST: XY[] = [NORTH_WEST, [1.5, 42], [3, 52], [7, 64], [17, 80], [30, 97], [43, 121], [52, 147], [58, 173], [64, 189], [72, 200], [83, 214], [98, 226], [124, 232], [154, 234],
   [186, 229], [214, 223], [234, 209], [246, 191], [252, 176], [256, 160], [262, 145], [263, 128], [254, 108], [247, 92], [249, 67], [260, 45], [270, 30], [277, 14], [281, -4],
@@ -39,8 +41,10 @@ const RANGES: { line: XY[]; width: number; rise: number }[] = [
 const NODE = { marseille: [68, 47], region: [102, 56], ottoman: [184, 70], genoa: [205, 74], north: [153, 104], far: [176, 146], serbia: [232, 27] } satisfies Record<string, XY>;
 interface Course { from?: XY; to?: XY; fromSea?: XY; toSea?: XY; via?: XY[]; /** How far it may stray from the sketch, in km. */ width?: number; /** Drawn with a ruler, as across a desert. */ straight?: true; }
 const BORDERS: Record<string, Course[]> = {
-  // Marseille reaches over the mountains to Monaco, so that Germany proper touches Monaco nowhere.
-  ottomanMarseille: [{ from: NORTH_EAST, to: NODE.marseille, via: [[46, 40]] }],
+  // Monaco's reserve climbs to the crest of the mountains; from there eastwards the land is Marseille's, so that Germany proper touches Monaco nowhere.
+  ottomanMonaco: [{ from: NORTH_FOOT, to: NORTH_EAST, via: [[42, 37.4], [48, 39.8], [55, 41.6]], width: 5 }],
+  ottomanMarseille: [{ from: NORTH_EAST, to: NODE.marseille }],
+  monacoMarseille: [{ from: RIVER_BEND, to: [56, 22.6], via: [[49, 18.6], [52.4, 21]], width: 3 }, { from: [56, 22.6], to: NORTH_EAST, via: [[58, 26], [60, 29], [60.4, 32], [61.8, 36], [61.6, 40]], width: 3.5 }],
   ottomanGerman: [{ from: NODE.marseille, to: NODE.region, via: [[82, 52]] }, { from: NODE.region, to: NODE.ottoman, via: [[128, 64], [156, 66]] }],
   ethiopiaGerman: [{ from: NODE.ottoman, to: NODE.genoa, via: [[195, 73]] }],
   ethiopiaGenoa: [{ from: NODE.genoa, toSea: [271, 89], via: [[225, 80], [248, 82]] }],

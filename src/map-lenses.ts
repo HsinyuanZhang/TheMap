@@ -32,7 +32,7 @@ export const MAP_LENSES: readonly MapLensDefinition[] = [
     id: 'transit',
     label: '轨道交通',
     shortLabel: '轨交',
-    description: '淡化底图，突出九条轨道线的走向与换乘枢纽。',
+    description: '淡化底图，突出十条轨道线的走向与换乘枢纽。',
     ramp: 'linear-gradient(90deg, #D32F2F 0 33%, #1976D2 33% 66%, #388E3C 66% 100%)',
   },
   {

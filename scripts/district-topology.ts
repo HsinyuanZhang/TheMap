@@ -22,7 +22,8 @@ const targetAreasKm2: Record<string, number> = {
   harlem: 96,
   brooklyn: 73,
   richmond: 92,
-  reserve: 383,
+  // 383 km² of plain and the uplands up to the crest.
+  reserve: 874,
   'st-germain': 74,
   'the-market': 58,
   uptown: 86,
@@ -34,7 +35,7 @@ const baselineAreasKm2: Record<string, number> = {
   'fleet-port': 107.19241295347176,
 };
 const baselineGeometryHashes: Record<string, string> = {
-  monaco: 'b27b6896736153b9534392d28b5b6ace910259f12c7a6c36729bf48c1b69f722',
+  monaco: 'bdc66458e2a1b4d5e6c37c695faf9314de4dfe00a15f8f04ebd248ac7eac1a9d',
   manhattan: '847795384c67e0c78a38133a11d20f9d17b9dd6cdc8d07bf03fcf7fb5951e36a',
 };
 const longitudeScale = 111.32 * Math.cos((40 * Math.PI) / 180);

@@ -10,7 +10,7 @@ const expr = (value: unknown[]): ExpressionSpecification => value as ExpressionS
 const collection = (features: Dataset['features']): Dataset => ({ type: 'FeatureCollection', features });
 export const OVERVIEW_PLACES = ['strait-exchange', 'continental-tower', 'city-hall', 'airport', 'old-governors-house', 'north-checkpoint'] as const;
 export const LOCAL_IDEOGRAPH_FONT = '"Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif';
-export const METRO_COLORS = { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7', U7: '#D6408F', U8: '#8A6A3A', U9: '#4A5A70' } as const;
+export const METRO_COLORS = { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7', U7: '#D6408F', U8: '#8A6A3A', U9: '#4A5A70', U10: '#8FA800' } as const;
 export const PLACE_COLORS = { landmark: '#4f8fe8', historic: '#b0875a', transport: '#3aa0d8', border: '#8a78d0', continental: '#f0962e', park: '#3fb568' } as const;
 export const metroOpacity = expr(['step', ['zoom'], 1, 13.5, 0.75]);
 const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 2, 12, 2.8]);
@@ -36,7 +36,7 @@ const districtAnchors: Record<string, { far: readonly [number, number]; near: re
   richmond: { far: [29.3, 24.2], near: [29.5, 24.3] },
   'fleet-port': { far: [7, 29.1], near: [6.2, 29.1] },
 };
-const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], marseille: [47, 20] };
+const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [18, 36], marseille: [47, 8.5] };
 
 interface NamedPoint { name: string; at: readonly [number, number]; kind: 'country' | 'home' | 'part' | 'city' | 'sea' | 'continent' | 'tall'; near?: boolean; }
 /** The names of the world map, in km. Those marked `near` also show from close up; the others have a label of their own there. */

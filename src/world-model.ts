@@ -4,6 +4,7 @@ import type { Dataset, MapDatasets } from './dataset-loader';
 import { beverlyCrest, beverlyHeight, smooth } from './terrain-elevation';
 import { centralTerrain } from '../data/phase4-config';
 import { commerce, onSite, portSite } from '../data/hollywood-sites';
+import { stadiums } from '../data/stadiums';
 
 export type XY = readonly [number, number];
 export type Surface = 'sea' | 'wood' | 'farm' | 'meadow' | 'lowdensity' | 'lowrise' | 'midrise' | 'highrise' | 'town' | 'park' | 'military' | 'airport' | 'foreign' | 'lake' | 'pier' | 'themepark' | 'studio' | 'harbour';
@@ -53,7 +54,7 @@ const NONE: readonly never[] = [];
 /** Streets and fields are laid out quarter by quarter; the sea and the open country have neither. */
 const OPEN_COUNTRY = { angle: 0, id: 0, edge: 0 } as const;
 /** Land outside the eleven districts that have been drawn: open country, painted from climate and relief alone. */
-const OUTER_LAND: ReadonlySet<string> = new Set(['ottoman', 'marseille', 'hollywood', 'foreign']);
+const OUTER_LAND: ReadonlySet<string> = new Set(['ottoman', 'marseille', 'hollywood', 'foreign', 'upland']);
 /** Numbers on a grid without edges, stored in blocks of 32 by 32 so that a filled-in grid costs a few bytes a point instead of a map entry. */
 class Lattice<T extends Float64Array | Uint8Array> {
   private readonly chunks = new Map<number, T>();
@@ -287,19 +288,20 @@ export class WorldModel {
   private readonly cores: Core[] = [];
   private readonly bustles = new Lattice(() => new Float64Array(1024).fill(NaN));
   private readonly towns: XY[] = [];
-  readonly stadium: XY | undefined;
   private readonly urbanBlocks = new Map<string, UrbanBlock>();
   private blockColumn = NaN; private blockRow = NaN; private blockQuarter = NaN; private blockDistrict = ''; private lastBlock: UrbanBlock | undefined;
   private readonly airfield: XY | undefined;
   private readonly relief: WorldRelief | undefined;
   private readonly rivers = new DistanceField(5, 0.5, 0.3);
   constructor(data: MapDatasets) {
+    // The reserve's uplands lie within its outline but are open country, so they are looked up before it.
+    const uplands = data.surface.features.filter(f => f.properties.kind === 'upland').map(f => ({ ...f, properties: { ...f.properties, id: 'upland' } }));
     const vertices = shapes(data.districts).flatMap(s => s.rings[0]);
     this.bounds = vertices.length ? [Math.min(...vertices.map(p => p[0])), Math.min(...vertices.map(p => p[1])), Math.max(...vertices.map(p => p[0])), Math.max(...vertices.map(p => p[1]))] : [0, 0, 0, 0];
-    this.land = indexShapes(data.land, 4); this.districts = indexShapes(data.districts, 2);
+    this.land = indexShapes(data.land, 4); this.districts = indexShapes({ ...data.districts, features: [...uplands, ...data.districts.features] }, 2);
     // Farm plots are the reserve's default ground, so only the other surfaces need looking up per pixel.
-    this.surfaces = indexShapes({ ...data.surface, features: data.surface.features.filter(f => f.properties.kind !== 'farm') }, 0.5); this.parks = indexShapes(data.parks, 1);
-    for (const shape of [...shapes(data.districts), ...shapes(data.land)]) for (const ring of shape.rings) for (let i = 1; i < ring.length; i++) {
+    this.surfaces = indexShapes({ ...data.surface, features: data.surface.features.filter(f => f.properties.kind !== 'farm' && f.properties.kind !== 'upland') }, 0.5); this.parks = indexShapes(data.parks, 1);
+    for (const shape of [...shapes({ ...data.districts, features: uplands }), ...shapes(data.districts), ...shapes(data.land)]) for (const ring of shape.rings) for (let i = 1; i < ring.length; i++) {
       const a = ring[i - 1], b = ring[i], pieces = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12));
       for (let k = 0; k < pieces; k++) {
         const x0 = a[0] + (b[0] - a[0]) * k / pieces, y0 = a[1] + (b[1] - a[1]) * k / pieces, x1 = a[0] + (b[0] - a[0]) * (k + 1) / pieces, y1 = a[1] + (b[1] - a[1]) * (k + 1) / pieces;
@@ -334,10 +336,17 @@ export class WorldModel {
       const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, dx = (b[1] - a[1]) / length * 0.01, dy = (a[0] - b[0]) / length * 0.01;
       if (this.districtAt(x + dx, y + dy) !== 'sea' && this.districtAt(x - dx, y - dy) !== 'sea') {
         // A land border of the territory: relief and ground cover stay continuous across it.
-        if (land.properties.kind === 'monaco') this.border.add(a, b);
+        // In the uplands the country has already changed, at the edge of the plain.
+        if (land.properties.kind === 'monaco' && this.districtAt(x + dx, y + dy) !== 'upland' && this.districtAt(x - dx, y - dy) !== 'upland') this.border.add(a, b);
         continue;
       }
       this.coast.add(a, b);
+    }
+    for (const upland of shapes({ ...data.districts, features: uplands })) for (const ring of upland.rings) for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1], b = ring[i], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (!length) continue;
+      const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, dx = (b[1] - a[1]) / length * 0.01, dy = (a[0] - b[0]) / length * 0.01;
+      if (this.districtAt(x + dx, y + dy) === 'reserve' || this.districtAt(x - dx, y - dy) === 'reserve') this.border.add(a, b);
     }
     for (const f of data.boundaries.features.filter(f => f.properties.kind === 'reserve-city')) for (const path of paths(f.geometry)) {
       for (let i = 1; i < path.length; i++) {
@@ -362,10 +371,9 @@ export class WorldModel {
     const points = (set: Dataset): Array<{ id: string; category: string; at: XY }> => set.features.flatMap(f =>
       f.geometry.type === 'Point' ? [{ id: String(f.properties.id), category: String(f.properties.category ?? ''), at: toKm(f.geometry.coordinates) }] : []);
     this.cores.push({ x: centralTerrain.core[0], y: centralTerrain.core[1], peak: 0.98, spread: 1.9 });
-    this.stadium = points(data.pois).find(place => place.id === 'stadium')?.at;
     for (const place of points(data.pois)) {
       const district = this.districtAt(place.at[0], place.at[1]);
-      if (URBAN_BASE[district] === undefined || place.category !== '地标') continue;
+      if (URBAN_BASE[district] === undefined || place.category !== '地标' || stadiums.some(stadium => stadium.id === place.id && stadium.id !== 'stadium')) continue;
       const core = district === 'the-market' ? { peak: 0.92, spread: 1.6 } : district === 'richmond' ? { peak: 0.36, spread: 1.1 } : { peak: 0.6, spread: 1 };
       this.cores.push({ x: place.at[0], y: place.at[1], ...core });
     }
@@ -623,7 +631,7 @@ export class WorldModel {
     const district = this.districtAt(x, y), q = district === 'sea' || district === 'foreign' || district === 'ottoman' || district === 'marseille' ? OPEN_COUNTRY : this.quarterAt(x, y, district);
     const candidates = this.surfaces.at(x, y);
     const kinds: string[] = candidates.length ? candidates.filter(s => contains(s, x, y)).map(s => String(s.properties.kind)) : NONE as unknown as string[];
-    let field = district === 'reserve' ? this.fieldAt(x, y, q) : { id: 0, tone: 0, edge: 0 };
+    let field = district === 'reserve' || district === 'upland' ? this.fieldAt(x, y, q) : { id: 0, tone: 0, edge: 0 };
     const outside = district === 'sea' || OUTER_LAND.has(district), elevation = outside ? 0 : this.elevationAt(x, y, district);
     const nearby = outside ? NONE : this.blocks.at(x, y), block = nearby.length ? nearby.find(s => contains(s, x, y)) : undefined;
     let surface: Surface = 'lowrise', density = 0;
@@ -644,6 +652,8 @@ export class WorldModel {
         if (surface !== 'highrise' && noise(x * 1.7 + 31, y * 1.7 + 13) * 0.75 + noise(x * 5.1, y * 5.1 + 2) * 0.25 > 0.8) surface = 'park';
       }
     }
+    // The uplands are farmed along the valley floors, as far as the ground stays low.
+    else if (district === 'upland') surface = this.worldHeightAt(x, y) < 230 + 260 * (noise(x * 0.33 + 6, y * 0.33 + 2) - 0.5) + 120 * (noise(x * 1.3, y * 1.3 + 8) - 0.5) ? this.woodedAt(x, y) + 0.5 * (noise(x * 1.9, y * 1.9) - 0.5) + 0.15 * (noise(x * 5.3, y * 5.3) - 0.5) > 0.4 ? 'wood' : 'farm' : 'foreign';
     else if (OUTER_LAND.has(district)) surface = 'foreign';
     else if (kinds.includes('airport')) surface = 'airport';
     else if (kinds.includes('lake')) surface = 'lake';

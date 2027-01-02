@@ -184,7 +184,8 @@ test('Beverly and Reserve data meet terrain, land-use, town, and road-graph cons
   const buildings = buildingCollection.features as PolygonFeature[];
   const roads = roadsCollection.features as DataFeature[];
   const areaKm2 = (feature: DataFeature): number => area(feature) / 1_000_000;
-  const reserveArea = areaKm2(reserve);
+  // The uplands are painted, not laid out in plots.
+  const reserveArea = areaKm2(reserve) - surfaces.filter((feature) => feature.properties?.kind === 'upland').reduce((sum, feature) => sum + areaKm2(feature), 0);
   const beverlyArea = areaKm2(beverly);
   const reserveWoodArea = reserveWoods.reduce((sum, feature) => sum + areaKm2(feature), 0);
   const beverlyWoodArea = beverlyWoods.reduce((sum, feature) => sum + areaKm2(feature), 0);

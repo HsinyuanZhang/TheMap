@@ -1,5 +1,6 @@
 import { featureCollection, intersect, polygon } from "@turf/turf";
 import { chaikinOpen, closeRing, rectangleRing, resamplePath, roughenPath, type XY } from "./geometry";
+import { stadiumPlate, stadiums } from "./stadiums";
 import { fromSite, portQuay, portSite, studioLots, themePark } from "./hollywood-sites";
 
 export interface HollywoodRoad { id: string; name: string; roadClass: "motorway" | "arterial" | "local" | "rural" | "tunnel" | "bridge" | "rail"; width: number; coordinates: readonly XY[]; }
@@ -47,6 +48,7 @@ export const hollywoodRoads: readonly HollywoodRoad[] = [
   { id: "hollywood-south", name: "", roadClass: "arterial", width: 0.024, coordinates: curve([square, [-13.25, 11.3], [-14, 10.75], beside(1.3, 0.2), beside(0, 0.3), beside(-1.3, 0.2), [-18.75, 9.3], [-19, 10.3], [-18.5, 11.7], studioGate]) },
   { id: "hollywood-park-gate", name: "", roadClass: "arterial", width: 0.02, coordinates: curve([beside(0.3, -0.12), beside(0.3, 0.27), [-16.2, 11.4], [-15.9, 12.48]]) },
   { id: "hollywood-studio-south", name: "", roadClass: "local", width: 0.014, coordinates: curve([[-18.9, 9.6], [-19.6, 9.35], [-20.5, 9.1], [-21.9, 8.7]]) },
+  { id: "hollywood-stadium", name: "", roadClass: "local", width: 0.014, coordinates: curve([[-15.45, 12.47], [-15.42, 12.88], [-15.46, 13.235]]) },
   // One road winds over the mountains.
   { id: "hollywood-mountain-road", name: "", roadClass: "rural", width: 0.01, coordinates: curve([[-20.8, 13.3], [-22, 13.1], [-22.5, 14.2], [-23.4, 13.6], [-23.9, 14.9], [-24.9, 14.3], [-25.2, 12.9], [-26.1, 13.5], [-26.7, 12.4], [-27.9, 12.3]], 0.1) },
 ];
@@ -55,6 +57,7 @@ export const hollywoodPlaces: readonly HollywoodPlace[] = [
   { id: "film-studios", name: "影视工业区", category: "地段", position: studioLots[0]!.center },
   { id: "hollywood-commerce", name: "好莱坞商业区", category: "地段", position: [-12.5, 12.35] },
   { id: "strait-tunnel", name: "跨海隧道", category: "交通", position: [-10.95, 11.9] },
+  ...stadiums.filter((stadium) => stadium.district === "好莱坞区").map((stadium) => ({ id: stadium.id, name: stadium.name, category: "地标", position: stadiumPlate(stadium) })),
   { id: "baltimore-island", name: "巴尔的摩岛（港）", category: "交通", position: port(-0.3, 0.95) },
 ];
 /** The ground taken up by the harbour, where it lies on the island. */

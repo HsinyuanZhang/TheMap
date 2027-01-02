@@ -31,6 +31,7 @@ test('render state applies pitch, building visibility, all-building filters, and
       ['visibility', 'building-shadows-high', input.flat],
       ['visibility', 'buildings-flat', input.flat],
       ['visibility', 'buildings-3d', input.extrusions],
+      ['visibility', 'stadiums-3d', input.extrusions],
       ['visibility', 'trees-3d', input.trees],
       ['keyOnly', input.keyOnly],
       ['selected', 'buildings-flat', input.selectedId],

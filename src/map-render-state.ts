@@ -33,6 +33,7 @@ export function applyMapRenderState(target: MapRenderStateTarget, state: MapRend
   target.setVisibility('building-shadows-high', state.flatBuildings);
   target.setVisibility('buildings-flat', state.flatBuildings);
   target.setVisibility('buildings-3d', state.extrusions);
+  target.setVisibility('stadiums-3d', state.extrusions);
   target.setVisibility('trees-3d', state.trees);
   target.setKeyOnly(state.keyOnly);
   target.setSelectedBuildingColor('buildings-flat', state.selectedId);

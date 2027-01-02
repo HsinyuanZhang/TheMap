@@ -1,4 +1,5 @@
 import { portQuay } from '../data/hollywood-sites';
+import { crescentGap, stadiumReach, type Stadium } from '../data/stadiums';
 
 /**
  * What a city block is used for, and the buildings that stand on it seen from above.
@@ -143,16 +144,60 @@ export function fabricAt(use: BlockUse, plot: Plot): Mark[] {
   return marks;
 }
 
-/** The stadium, seen from above: a paved apron, an oval of stands and the pitch. `a` and `b` are kilometres along its axes. */
-export function stadiumAt(a: number, b: number, pixel: number): Mark[] {
-  const marks: Mark[] = [], oval = (rx: number, ry: number): number => (1 - Math.hypot(a / rx, b / ry)) * Math.min(rx, ry);
-  const add = (color: RGB, inside: number): void => { const cover = clamp(inside / pixel + 0.5); if (cover > 0) marks.push({ color, cover }); };
-  add(FABRIC.path, oval(0.235, 0.205));
-  add([150, 163, 186], oval(0.16, 0.128)); add([188, 200, 220], oval(0.157, 0.125)); add([166, 180, 204], oval(0.118, 0.09)); add([205, 214, 228], oval(0.115, 0.087));
-  add([150, 212, 132], oval(0.085, 0.06));
-  const pitch = box(a, b, -0.0525, -0.034, 0.0525, 0.034);
-  add([134, 203, 118], pitch); add([255, 255, 255], Math.min(pitch, 0.0014 - pitch)); add([255, 255, 255], Math.min(pitch, 0.0008 - Math.abs(a)));
+/** The four stadiums seen from above: the grounds, the roof, a strip of seats in the club's colour, and the pitch. `a` and `b` are km along the stadium's own axes. */
+export function stadiumAt(stadium: Stadium, a: number, b: number, random: (i: number, j: number, salt: number) => number, pixel: number): Mark[] {
+  const marks: Mark[] = [], { shape, rx, ry, width, depth, roof, front } = stadium, size = Math.min(rx, ry);
+  const add = (color: RGB, inside: number, strength = 1): void => { const cover = clamp(inside / pixel + 0.5) * strength; if (cover > 0) marks.push({ color, cover }); };
+  const reach = stadiumReach(stadium, a, b), turn = Math.atan2(b / ry, a / rx) / (Math.PI * 2) + 0.5;
+  // Distance to the nearest of `count` spokes, in km, and which sector a point lies in.
+  const spoke = (count: number, shift = 0): number => { const t = turn * count + shift; return Math.abs(t - Math.round(t)) / count * Math.PI * 2 * Math.sqrt(a * a + b * b); };
+  const tree = (spacing: number, size: number, share: number, where: number, salt: number): void => {
+    const i = Math.floor(a / spacing), j = Math.floor(b / spacing);
+    if (random(i, j, salt) < share) { const x = (i + 0.3 + 0.4 * random(i, j, salt + 1)) * spacing, y = (j + 0.3 + 0.4 * random(i, j, salt + 2)) * spacing; add([150, 205, 134], Math.min(where, size - Math.sqrt((a - x) ** 2 + (b - y) ** 2))); }
+  };
+  const field = (x: number, y: number, hx: number, hy: number): void => { const d = box(a, b, x - hx, y - hy, x + hx, y + hy); add([146, 210, 128], d); add([255, 255, 255], Math.min(d, 0.0011 - Math.abs(d - 0.004))); add([255, 255, 255], Math.min(d - 0.004, 0.0008 - Math.abs(a - x))); };
+  const cars = (x0: number, y0: number, x1: number, y1: number): void => {
+    const d = box(a, b, x0, y0, x1, y1), i = Math.floor(a / 0.0062), j = Math.floor(b / 0.021); add([222, 222, 228], d);
+    if (random(i, j, 971) < 0.7) add(([[168, 180, 200], [214, 140, 128], [246, 246, 248], [132, 146, 172]] as const)[Math.floor(random(i, j, 972) * 4)]!, Math.min(d - 0.003, 0.0022 - Math.abs(a - (i + 0.5) * 0.0062), 0.0046 - Math.abs(b - (j + 0.5) * 0.021)));
+  };
+  let seats: RGB, top: RGB, rib: RGB, ribs: number;
+  if (shape === 'crown') {
+    const out = Math.sqrt(a * a + b * b), plaza = width / 2 - out;
+    add([246, 232, 214], plaza); add([240, 206, 178], Math.min(plaza, 0.011 - spoke(12, 0.5))); add([250, 244, 234], Math.min(plaza - 0.012, 0.006 - Math.abs(out - 0.262)));
+    tree(0.034, 0.0095, 0.75, Math.min(plaza - 0.008, out - 0.285, spoke(12, 0.5) - 0.016), 961);
+    seats = [214, 102, 88]; top = Math.floor(turn * 12 + 0.5) % 2 ? [246, 176, 150] : [255, 250, 244]; rib = [226, 196, 150]; ribs = 12;
+  } else if (shape === 'square') {
+    add(FABRIC.path, (1 - Math.hypot(a / (width / 2), b / (depth / 2))) * depth / 2);
+    seats = [206, 92, 150]; top = [238, 240, 246]; rib = [214, 218, 230]; ribs = 28;
+  } else if (shape === 'crescents') {
+    const out = Math.sqrt((a / (width / 2)) ** 2 + (b / (depth / 2)) ** 2), park = (1 - out) * depth / 2;
+    add([196, 232, 176], park);
+    const lake = (1 - Math.hypot((a + 0.43) / 0.1, (b - 0.02) / 0.15)) * 0.1 + 0.012 * Math.sin(5 * Math.atan2(b, a + 0.43)), walk = Math.min(Math.abs(out - 0.84) * depth / 2, Math.abs(b - 0.05 * Math.sin(a * 11)), spoke(4, 0.5));
+    tree(0.04, 0.015, 0.62, Math.min(park - 0.012, walk - 0.014, reach * size - size * 1.28, -lake - 0.008), 965);
+    add([250, 246, 232], Math.min(park, 0.0052 - walk)); add([250, 240, 214], Math.min(park, lake + 0.006)); add([160, 207, 244], Math.min(park, lake));
+    add([246, 240, 226], (1.16 - reach) * size);
+    seats = [196, 78, 84]; top = [250, 250, 252]; rib = [208, 84, 90]; ribs = 24;
+  } else {
+    const grounds = box(a, b, -width / 2, -depth / 2, width / 2, depth / 2);
+    add([212, 234, 196], grounds); add([240, 240, 244], (1.22 - reach) * size); add([240, 240, 244], Math.min(grounds, 0.007 - Math.abs(b)));
+    if (a < -0.22) { field(-0.3, 0.125, 0.05, 0.078); field(-0.42, 0.125, 0.05, 0.078); cars(-0.5, -0.215, -0.245, -0.03); }
+    if (a > 0.22) { field(0.3, -0.125, 0.05, 0.078); field(0.42, -0.125, 0.05, 0.078); const hall = box(a, b, 0.25, 0.05, 0.36, 0.19); add([132, 166, 204], hall); add([204, 222, 242], hall - 0.004); add([176, 200, 228], Math.min(hall - 0.004, 0.0015 - Math.abs((a / 0.0275 - Math.round(a / 0.0275)) * 0.0275))); cars(0.385, 0.05, 0.5, 0.215); }
+    tree(0.03, 0.0095, 0.8, Math.min(grounds - 0.004, 0.02 - grounds), 968);
+    seats = [88, 132, 196]; top = [214, 230, 248]; rib = [255, 255, 255]; ribs = 16;
+  }
+  // Roof, seats and turf. The crescents stop short of the ends.
+  const sides = shape === 'crescents' ? Math.abs(b) - crescentGap * ry : Infinity, wall = Math.min((1 - reach) * size, sides), turf: RGB = [150, 212, 132];
+  add([150, 163, 186], wall); add(top, wall - 0.003); add(rib, Math.min(wall - 0.003, 0.0013 - spoke(ribs, shape === 'crown' ? 0.5 : 0)));
+  if (shape === 'square') { add([226, 96, 166], Math.min(wall - 0.002, 0.0035 - Math.abs(wall - 0.006))); for (const x of [-1, 1]) for (const y of [-1, 1]) add([120, 132, 158], 0.006 - Math.hypot(a - x * rx * 0.99, b - y * ry * 0.99)); }
+  const open = (roof - reach) * size;
+  add([128, 140, 164], Math.min(open + 0.0025, sides)); add(seats, Math.min(open, sides)); add([255, 255, 255], Math.min(open, sides, 0.0008 - Math.abs(reach - (roof + front) / 2) * size));
+  const bowl = (front - reach) * size;
+  if (shape === 'octagon') { const track = (1 - Math.sqrt((Math.max(Math.abs(a) - 0.036, 0) / 0.046) ** 2 + (b / 0.046) ** 2)) * 0.046 * 1; add(turf, bowl); add([222, 142, 112], track + 0.012); add([250, 226, 212], Math.min(track + 0.012, 0.0006 - Math.abs(track + 0.006))); add(turf, track); }
+  else { add([236, 238, 240], bowl); add(turf, bowl - 0.003); }
+  const halfLength = shape === 'octagon' ? 0.045 : 0.0525, halfWidth = shape === 'octagon' ? 0.029 : 0.034, pitch = box(a, b, -halfLength, -halfWidth, halfLength, halfWidth), stripe = Math.floor((a + halfLength) / (halfLength / 5)) & 1;
+  add(stripe ? [128, 199, 112] : [140, 208, 123], pitch); add([255, 255, 255], Math.min(pitch, 0.0014 - pitch)); add([255, 255, 255], Math.min(pitch, 0.0008 - Math.abs(a)));
   add([255, 255, 255], 0.0008 - Math.abs(Math.hypot(a, b) - 0.00915));
+  const area = box(Math.abs(a), b, halfLength - 0.0165, -0.02, halfLength + 1, 0.02); add([255, 255, 255], Math.min(pitch, 0.0007 - Math.abs(area)));
   return marks;
 }
 

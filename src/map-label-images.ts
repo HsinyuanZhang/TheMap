@@ -163,7 +163,7 @@ export function createLabelImage(id: string): ImageData | undefined {
 
   // Highway shields & Metro line badges
   // Motorway shields are the blue of a German Autobahn sign; metro badges take their line's colour.
-  ctx.fillStyle = id === 'highway-shield' ? HIGHWAY_SHIELD : METRO_COLORS[id.slice(-2) as keyof typeof METRO_COLORS];
+  ctx.fillStyle = id === 'highway-shield' ? HIGHWAY_SHIELD : METRO_COLORS[id.slice('metro-badge-'.length) as keyof typeof METRO_COLORS];
   ctx.beginPath();
   ctx.roundRect(1.5, 1.5, canvas.width - 3, 29, 6);
   ctx.fill();

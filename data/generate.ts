@@ -2,6 +2,8 @@ import {
   booleanDisjoint, booleanValid, booleanWithin, buffer, difference, featureCollection, intersect, isobands, isolines,
   lineIntersect, lineString, point, pointOnFeature, simplify, voronoi,
 } from "@turf/turf";
+import { fromSite } from "./hollywood-sites";
+import { crescentGap, stadiumPoint, stadiums } from "./stadiums";
 import { hollywoodPlaces, hollywoodRoads, hollywoodSurfaces, portShips } from "./hollywood";
 import survey from "./world-survey.json";
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from "geojson";
@@ -15,7 +17,7 @@ import { roundHillroadTurns } from "./hillroad-arcs";
 import { beverlyHeight } from "../src/terrain-elevation";
 import {
   coastline, coastlineYAtX, districts, generatedBoundaries, land, parks, points,
-  districtLabelPositions, reserveTownCenters, rivers, roads as sourceRoads, stations, transitLines, urbanGrid, world,
+  districtLabelPositions, reservePlain, reserveTownCenters, reserveUplands, rivers, roads as sourceRoads, stations, transitLines, urbanGrid, world,
   type RoadDefinition, type Ring, type XY,
 } from "./source";
 
@@ -932,7 +934,8 @@ function clipLineToRing(line: readonly XY[], ring: Ring): XY[][] {
 
 
 const beverlyDistrict = districtById.get("beverly")!;
-const reserveDistrict = districtById.get("reserve")!;
+/** Woods, fields and towns are laid out on the plain; the uplands behind it are painted from relief and climate like the country beyond the border. */
+const reserveDistrict = { ...districtById.get("reserve")!, ring: reservePlain };
 
 function elevationAt(x: number, y: number): number {
   return beverlyHeight(x, y);
@@ -1755,7 +1758,7 @@ function generateFarmAndPortSurfaces(
   woodsFeatures: readonly Feature<Polygon, Properties>[],
 ): Feature<Polygon, Properties>[] {
   const surfaces: Feature<Polygon, Properties>[] = [...woodsFeatures];
-  const reserve = districtById.get("reserve")!;
+  const reserve = reserveDistrict;
   const reserveBounds = {
     west: Math.min(...reserve.ring.map(([x]) => x)),
     east: Math.max(...reserve.ring.map(([x]) => x)),
@@ -2118,6 +2121,30 @@ export function generateData(): Record<string, Collection> {
   const terrainFeatures = [...terrain.bands, ...terrain.contours, ...riverFeatures, ...worldFeatures];
   for (const town of towns) blockFeatures.push(feature(polygonGeometry([town.ring]), { kind: 'town', type: 'town', zone: 'reserve', town_id: town.id }));
   for (const { kind, id, ring } of hollywoodSurfaces(land.find((region) => region.kind === "hollywood")!.ring)) surfaceFeatures.push(feature(polygonGeometry([ring]), { kind, id }));
+  surfaceFeatures.push(feature(polygonGeometry([reserveUplands]), { kind: 'upland', id: 'reserve-uplands' }));
+  for (const stadium of stadiums) {
+    const at = (share: number, turn: number): XY => { const [a, b] = stadiumPoint(stadium, turn, share); return fromSite(stadium, a, b); };
+    const part = (from: number, to: number, start: number, end: number): Ring[] => {
+      const steps = Math.max(8, Math.round((end - start) / (Math.PI * 2) * 48)), turns = Array.from({ length: steps + 1 }, (_, i) => start + (end - start) * i / steps);
+      return end - start > 6.28 ? [turns.slice(0, -1).map((turn) => at(to, turn)), turns.slice(0, -1).map((turn) => at(from, turn)).reverse()].map((ring) => closeRing(ring)) : [closeRing([...turns.map((turn) => at(to, turn)), ...turns.map((turn) => at(from, turn)).reverse()])];
+    };
+    const { width, depth, shape, front, roof, height, id } = stadium, round = shape === 'octagon' ? 0 : 1;
+    // The grounds, for touching the stadium; the stands and the roof are only seen when the map is tilted.
+    surfaceFeatures.push(feature(polygonGeometry([closeRing(round ? Array.from({ length: 36 }, (_, i) => fromSite(stadium, width / 2 * Math.cos(i * Math.PI / 18), depth / 2 * Math.sin(i * Math.PI / 18))) : rectangleRing([0, 0], width, depth, 0).slice(0, -1).map(([a, b]) => fromSite(stadium, a, b)))]), { kind: 'stadium', id }));
+    const open = Math.asin(crescentGap), arcs: [number, number][] = shape === 'crescents' ? [[open, Math.PI - open], [Math.PI + open, Math.PI * 2 - open]] : [[0, Math.PI * 2]];
+    for (const [start, end] of arcs) {
+      const tiers = 3;
+      for (let tier = 0; tier < tiers; tier++) surfaceFeatures.push(feature(polygonGeometry(part(front + (roof + 0.12 - front) * tier / tiers, front + (roof + 0.12 - front) * (tier + 1) / tiers, start, end)), { kind: 'stadium-stand', stadium: id, part: 'seats', base: 0, height: Math.round(height * (0.12 + 0.2 * (tier + 1))) }));
+      surfaceFeatures.push(feature(polygonGeometry(part(0.95, 1, start, end)), { kind: 'stadium-stand', stadium: id, part: 'wall', base: 0, height: height - 4 }));
+      // The crown's roof is made of twelve sails in turn.
+      const sails = shape === 'crown' ? 12 : 1, sail = (end - start) / sails;
+      for (let k = 0; k < sails; k++) surfaceFeatures.push(feature(polygonGeometry(part(roof, 1.02, start + (k - (sails > 1 ? 0.5 : 0)) * sail, start + (k + (sails > 1 ? 0.5 : 1)) * sail)), { kind: 'stadium-stand', stadium: id, part: k % 2 ? 'sail' : 'roof', base: height - 4, height: k % 2 ? height : height + 3 }));
+    }
+    if (shape === 'square') {
+      surfaceFeatures.push(feature(polygonGeometry(part(0.975, 1.03, 0, Math.PI * 2)), { kind: 'stadium-stand', stadium: id, part: 'trim', base: height - 6, height: height + 2 }));
+      for (const x of [-1, 1]) for (const y of [-1, 1]) surfaceFeatures.push(feature(polygonGeometry([closeRing([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => fromSite(stadium, x * stadium.rx * 0.99 + a! * 0.0035, y * stadium.ry * 0.99 + b! * 0.0035)))]), { kind: 'stadium-stand', stadium: id, part: 'mast', base: 0, height: height + 30 }));
+    }
+  }
   for (const { tone, ring } of portShips) surfaceFeatures.push(feature(polygonGeometry([ring]), { kind: 'ship', tone }));
   surfaceFeatures.push(feature(polygonGeometry([airportRing]), { kind: 'airport', id: 'airport' }));
   for (const [index, endpoints] of airportRunways.entries()) {

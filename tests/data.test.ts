@@ -12,8 +12,8 @@ const transitFixture = JSON.parse(await readFile(new URL('./transit.fixture.json
 }>;
 
 test('the single transit source definition matches Appendix B station order and colors', () => {
-  assert.equal(transitLines.length, 9);
-  assert.equal(stations.length, 83);
+  assert.equal(transitLines.length, 10);
+  assert.equal(stations.length, 89);
   const names = new Map(stations.map((station) => [station.id, station.name]));
   for (const route of transitLines) {
     const expected = transitFixture[route.id];

@@ -57,6 +57,11 @@ function ashore(path: readonly XY[], coasts: readonly (readonly XY[])[]): XY[] {
   return cuts.sort((a, b) => length(b) - length(a))[0]!;
 }
 
+/** A border as it was surveyed, wandering a little more than the one-kilometre survey tells. */
+export function surveyedBorder(id: "ottomanMonaco" | "monacoMarseille", seed: number): XY[] {
+  return roughenPath(roughenPath(resamplePath((survey.borders as unknown as Record<string, XY[]>)[id]!, 0.5), 0.5, 2.6, seed, 4), 0.14, 0.7, seed + 1, 1);
+}
+
 export function buildWorld({ northWest, northEast, southEast, northernBorder, easternBorder, monaco }: Territory): { land: WorldLand[]; borders: WorldBorder[]; rivers: WorldRiver[]; lakes: readonly (readonly XY[])[] } {
   const coasts = survey.coast as unknown as XY[][];
   // Hollywood: the tip of the western continent, across the strait from Monaco.
@@ -65,7 +70,7 @@ export function buildWorld({ northWest, northEast, southEast, northernBorder, ea
   const hollywoodShore = roughenPath(roughenPath(line([hollywoodSouth, [-21, 5.6], [-17, 7], [-12.5, 8], [-9.6, 11.6], [-12, 15], [-17, 17], [-22, 18.2], hollywoodNorth], 0.15), 1.5, 5.5, 92, 2.5), 0.4, 1.4, 95, 1);
   const hollywood = roughenPath(line([hollywoodNorth, [-28.8, 15.5], [-27, 8.5], hollywoodSouth], 0.3), 0.9, 6, 93, 2);
 
-  const lines = new Map<string, readonly XY[]>(Object.entries(survey.borders as unknown as Record<string, XY[]>).map(([id, path]) => [id, path]));
+  const lines = new Map<string, readonly XY[]>(Object.entries(survey.borders as unknown as Record<string, XY[]>).filter(([id]) => !["ottomanMonaco", "monacoMarseille"].includes(id)));
   // Seen from close by, a border wanders a little more than the one-kilometre survey tells. Those drawn with a ruler do not, and the great river only a little.
   for (const [index, [id, path]] of [...lines].entries()) if (!["nigeriaCongo", "congoEthiopia"].includes(id)) lines.set(id, roughenPath(resamplePath(path, 0.8), id === "marseilleGerman" ? 0.35 : 0.9, 3.4, 200 + index, 9));
   lines.set("north", northernBorder); lines.set("east", easternBorder); lines.set("hollywood", hollywood);

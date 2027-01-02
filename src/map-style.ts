@@ -31,7 +31,7 @@ export const MAP_PALETTE = {
   farmTones: ['#e3f0cd', '#dcecc6', '#e6f1d1', '#d8e9c2', '#e5eecc', '#dfefc9', '#dbeac5'],
   roads: '#ffffff', roadCasing: '#d4cfc4', highways: '#fbd971', highwayCasing: '#e6a93c',
   boundary: '#9f98ac', districtBoundary: '#8f889e', countryBorder: '#6f6480', home: '#f0906a', homeOutline: '#c05a3c', military: surfaceColor('military'),
-  metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7', U7: '#D6408F', U8: '#8A6A3A', U9: '#4A5A70' },
+  metroLines: { U1: '#D32F2F', U2: '#1976D2', U3: '#388E3C', U4: '#7B1FA2', U5: '#F57C00', U6: '#0097A7', U7: '#D6408F', U8: '#8A6A3A', U9: '#4A5A70', U10: '#8FA800' },
   blockTypes: {
     highrise: surfaceColor('highrise'), midrise: surfaceColor('midrise'), lowrise: surfaceColor('lowrise'), lowdensity: surfaceColor('lowdensity'),
     town: surfaceColor('town'), plaza: '#f1eee6', outline: '#f8f6f1', fallback: '#e9e6de',
@@ -82,6 +82,7 @@ export const MAP_LEGEND_ITEMS = [
   { label: '地铁 U7', swatch: MAP_PALETTE.metroLines.U7 },
   { label: '地铁 U8', swatch: MAP_PALETTE.metroLines.U8 },
   { label: '城郊铁路 U9', swatch: MAP_PALETTE.metroLines.U9 },
+  { label: '地铁 U10', swatch: MAP_PALETTE.metroLines.U10 },
   { label: '铁路', swatch: '#6b7080', symbol: 'dashed-line' },
   { label: '城区边界', swatch: MAP_PALETTE.districtBoundary, symbol: 'dashed-line' },
   { label: '保留地虚线边界', swatch: MAP_PALETTE.boundary, symbol: 'dashed-line' },
@@ -154,6 +155,7 @@ export function blockTypeColorExpression(): StyleExpression {
 export const drawnTerrain = (data: Dataset): Dataset => ({ ...data, features: data.features.filter((item) => item.properties.kind !== 'world-relief') });
 const home = expression(['in', ['get', 'kind'], ['literal', ['monaco', 'hollywood']]]) as FilterSpecification;
 /** The borders between other countries. Monaco's own two are outlined on the world map and drawn by `north-border` in the city. */
+const ownBorder = expression(['any', ['==', ['get', 'kind'], 'north-border'], ['==', ['get', 'id'], 'country-east']]) as FilterSpecification;
 const abroad = expression(['all', ['==', ['get', 'kind'], 'country-border'], ['!', ['in', ['get', 'id'], ['literal', ['country-north', 'country-east']]]]]) as FilterSpecification;
 /** Width of a river by the water it carries, between two widths in pixels. */
 const riverWidth = (narrow: number, wide: number): StyleExpression => expression(['interpolate', ['linear'], ['get', 'flow'], 190, narrow, 1500, (narrow + wide) / 2, 9000, wide]);
@@ -327,9 +329,14 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       },
       paint: { 'text-color': '#8a7850', 'text-halo-color': MAP_PALETTE.halo, 'text-halo-width': 1, 'text-opacity': fadeIn(MAP_ZOOM.contours, 0.7) },
     },
+    // A light edge keeps the border readable where it runs over dark mountainsides.
+    {
+      id: 'north-border-casing', type: 'line', source: 'boundaries', minzoom: MAP_ZOOM.region, filter: ownBorder, layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 3.6, 'line-opacity': 0.55 },
+    },
     {
       id: 'north-border', type: 'line', source: 'boundaries', minzoom: MAP_ZOOM.region,
-      filter: ['==', ['get', 'kind'], 'north-border'],
+      filter: ownBorder,
       paint: { 'line-color': MAP_PALETTE.boundary, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [4, 3] },
     },
     {
@@ -346,6 +353,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       },
     },
     { id: 'ships', type: 'fill', source: 'surface', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'ship'], paint: { 'fill-color': expression(['match', ['get', 'tone'], 0, '#46566e', 1, '#f4f5f8', 2, '#cd6a5a', 3, '#5484b8', 4, '#e2a454', '#68a280']), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10.5, 0, 11.2, 1] } },
+    { id: 'stadiums-hit', type: 'fill', source: 'surface', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'stadium'], paint: { 'fill-opacity': 0 } },
     { id: 'hollywood-sites-hit', type: 'fill', source: 'surface', filter: ['in', ['get', 'kind'], ['literal', ['themepark', 'studio', 'harbour']]], paint: { 'fill-opacity': 0 } },
     { id: 'airport-hit', type: 'fill', source: 'surface', filter: ['==', ['get', 'kind'], 'airport'], paint: { 'fill-opacity': 0 } },
     ...roadLayers(),
@@ -386,6 +394,20 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 12, 0, 13, ['get', 'base']],
         'fill-extrusion-opacity': 1,
         'fill-extrusion-vertical-gradient': true,
+      },
+    },
+    // The stadiums lie painted on the ground; when the map is tilted their stands rise from it, each in its club's colours.
+    {
+      id: 'stadiums-3d', type: 'fill-extrusion', source: 'surface', minzoom: MAP_ZOOM.extrusion, layout: { visibility: 'none' }, filter: ['==', ['get', 'kind'], 'stadium-stand'],
+      paint: {
+        'fill-extrusion-color': expression(['match', ['get', 'part'],
+          'seats', ['match', ['get', 'stadium'], 'west-monaco-stadium', '#d6665a', 'stadium', '#ce5c96', 'united-park-stadium', '#c44e54', '#5884c4'],
+          'roof', ['match', ['get', 'stadium'], 'west-monaco-stadium', '#fffaf3', 'stadium', '#eef0f6', 'united-park-stadium', '#fafafc', '#d6e6f8'],
+          'sail', '#f2a68c', 'trim', '#e2609f', 'mast', '#8a96b0',
+          '#e6eaf2']),
+        'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 12, 0, 13, ['get', 'height']],
+        'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 12, 0, 13, ['get', 'base']],
+        'fill-extrusion-vertical-gradient': false,
       },
     },
     {

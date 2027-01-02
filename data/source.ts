@@ -1,3 +1,4 @@
+import { stadiumPlate, stadiums } from "./stadiums";
 import {
   chaikinOpen,
   closeRing,
@@ -11,7 +12,7 @@ import {
   stitchPaths,
   type XY as GeometryXY,
 } from "./geometry";
-import { buildWorld, type WorldLand } from "./world";
+import { buildWorld, surveyedBorder, type WorldLand } from "./world";
 
 export { beverlyHills } from "./beverly-hills";
 
@@ -80,10 +81,10 @@ export interface BoundaryDefinition {
   sides?: readonly [string, string];
 }
 
-/** Where the coast meets the northern and the eastern land border, and where those two borders meet. */
+/** Where the coast meets the northern and the eastern land border, and where the plain ends in the north. Those two borders meet at `mountainCorner`, high up. */
 export const borderNorthWest: XY = [0.4, 34];
 export const borderSouthEast: XY = [36.3, 0.4];
-export const borderNorthEast: XY = [36.4, 35];
+const northFoot: XY = [36.4, 35];
 
 /**
  * The shore from the northern border round the cape to the eastern border. The cape itself, from the foot of
@@ -172,11 +173,37 @@ const manhattanBeverly = curvedBoundary(manhattanSouthEast as GeometryXY, manhat
 // passes through the checkpoint at [13, 34], where the Fleet Port and the reserve meet.
 const naturalBorder = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.12), 0.14, 1.6, seed, 1);
 const fleetPortNorth = naturalBorder([borderNorthWest, [2.4, 34.5], [4.8, 33.6], [7.4, 34.4], [10.2, 33.5], [13, 34]], 21);
-const reserveNorth = naturalBorder([[13, 34], [15.6, 34.6], [18.4, 33.5], [21.5, 34.3], [24.6, 35], [27.8, 33.8], [30.8, 33.2], [33.6, 34.4], borderNorthEast], 22);
-const northernBorder = stitchPaths(fleetPortNorth, reserveNorth);
-/** The eastern land border, from the coast north to the corner. */
-export const easternBorder: readonly XY[] = naturalBorder([borderSouthEast, [35.5, 3.2], [36.6, 6.4], [37, 9.8], [35.8, 13.2], [35.2, 16.8],
-  [36.4, 20.2], [37.1, 23.6], [36, 27], [35.4, 30.4], [36.6, 33], borderNorthEast], 23);
+const reserveNorth = naturalBorder([[13, 34], [15.6, 34.6], [18.4, 33.5], [21.5, 34.3], [24.6, 35], [27.8, 33.8], [30.8, 33.2], [33.6, 34.4], northFoot], 22);
+/** Beyond the plain the northern border climbs on to the crest of the mountains. */
+const uplandNorth = [northFoot, ...surveyedBorder("ottomanMonaco", 61).slice(1)];
+const mountainCorner: XY = uplandNorth.at(-1)!;
+const northernBorder = stitchPaths(fleetPortNorth, reserveNorth, uplandNorth);
+/** The eastern edge of the plain, from the coast north. Only its southern part is the border; the rest is where the reserve's fields give way to the hills. */
+const plainEast: readonly XY[] = naturalBorder([borderSouthEast, [35.5, 3.2], [36.6, 6.4], [37, 9.8], [35.8, 13.2], [35.2, 16.8],
+  [36.4, 20.2], [37.1, 23.6], [36, 27], [35.4, 30.4], [36.6, 33], northFoot], 23);
+const waterway = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.08), 0.11, 0.75, seed, 0.3);
+const nearestTo = (path: readonly XY[], target: XY): number => path.reduce((best, point, index) =>
+  Math.hypot(point[0] - target[0], point[1] - target[1]) < Math.hypot(path[best]![0] - target[0], path[best]![1] - target[1]) ? index : best, 0);
+/** The eastern river from its spring under the crest to the sea. */
+const riverEast = waterway([[56.5, 14.5], [53.5, 15.6], [51, 14.8], [48, 16], [45, 15.4], [42.4, 16.2], [39.8, 15], [37.4, 15.3], [35.4, 14], [34.3, 12.4], [33.4, 10.8], [32.9, 9.2], [32.2, 7], [32.4, 4.8], [33, 2.9],
+  [33.3, 1.5], coastline[nearestTo(coastline, [33.2, 0.5])]!], 52);
+/**
+ * The eastern land border, from the coast to the corner in the mountains: along the edge of the plain, up the river where it
+ * comes out of the hills, and from the river's bend over the watershed to the crest, which it follows north.
+ */
+const watershed = surveyedBorder("monacoMarseille", 63);
+const [plainSouth, plainNorth, riverStretch] = ((): [XY[], XY[], XY[]] => {
+  // The edge of the plain and the river cross once; the two lines are cut there.
+  for (let i = 1; i < plainEast.length; i++) for (let k = 1; k < riverEast.length; k++) {
+    const a = plainEast[i - 1]!, b = plainEast[i]!, c = riverEast[k - 1]!, d = riverEast[k]!, rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1], cross = rx * sy - ry * sx;
+    const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / cross, u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / cross;
+    if (!(t >= 0 && t <= 1 && u >= 0 && u <= 1)) continue;
+    const ford: XY = [a[0] + rx * t, a[1] + ry * t], bend = nearestTo(riverEast, watershed[0]!);
+    return [[...plainEast.slice(0, i), ford], [ford, ...plainEast.slice(i)], [ford, ...riverEast.slice(bend, k).reverse()]];
+  }
+  throw new Error("The eastern river must cross the edge of the plain.");
+})();
+export const easternBorder: readonly XY[] = [...plainSouth, ...riverStretch.slice(1), ...watershed.slice(1)];
 const reserveEastRaw = reserveLine([coast28ToEast[0]!, [28.2, 2.5], [27.6, 5.5], [28.1, 8.5], [29.2, 11.5], [28.3, 14.5], [27.4, 17.5],
   [28.5, 19.3], [31, 20], [32.6, 22.4], richmondNorthEast], 42);
 const [eastCoastTo17, eastUpper] = splitPathAtY(reserveEastRaw, 17);
@@ -256,9 +283,13 @@ const reserveRing = closeRing(stitchPaths(
   reversePath(reserveEastBoundary),
   coast28ToEast,
   easternBorder,
+  reversePath(uplandNorth),
   reversePath(reserveNorth),
   reversePath(fleetPortReserve),
 ));
+/** The reserve has two halves: the plain, with the woods, fields and towns laid out in it, and the uplands that climb from there to the crest. */
+export const reservePlain = closeRing(stitchPaths(uptownReserve, brooklynReserve, richmondReserve, reversePath(reserveEastBoundary), coast28ToEast, plainSouth, plainNorth, reversePath(reserveNorth), reversePath(fleetPortReserve)));
+export const reserveUplands = closeRing(stitchPaths(riverStretch, watershed.slice(1).length ? [riverStretch.at(-1)!, ...watershed.slice(1)] : [], reversePath(uplandNorth), reversePath(plainNorth)));
 
 export const districts: readonly DistrictDefinition[] = [
   { id: "manhattan", name: "曼哈顿区", kind: "urban", note: "商业 · 办公", ring: manhattanRing },
@@ -280,7 +311,7 @@ const monacoRing = closeRing(stitchPaths(
   reversePath(coastline),
 ));
 /** Everything beyond the territory: neighbours, far countries and the two cities still to be drawn. */
-export const world = /* @__PURE__ */ buildWorld({ northWest: borderNorthWest, northEast: borderNorthEast, southEast: borderSouthEast, northernBorder, easternBorder, monaco: monacoRing });
+export const world = /* @__PURE__ */ buildWorld({ northWest: borderNorthWest, northEast: mountainCorner, southEast: borderSouthEast, northernBorder, easternBorder, monaco: monacoRing });
 
 export const land: readonly LandDefinition[] = [
   { kind: "monaco", ring: monacoRing },
@@ -367,7 +398,8 @@ export const points: readonly PointDefinition[] = [
   { id: "library", name: "图书馆", category: "地标", district: "上城区", position: [11.2, 20.4] },
   { id: "grand-market", name: "中心集市广场", category: "地标", district: "The Market", position: [13.2, 12.8] },
   { id: "richmond-gardens", name: "Richmond 花园广场", category: "地标", district: "Richmond", position: [25.2, 21.4] },
-  { id: "stadium", name: "大球场", category: "地标", district: "圣日尔曼区", position: [5.6, 12.7] },
+  // The stadiums. The one in Hollywood is with the other places there.
+  ...stadiums.filter((stadium) => stadium.district !== "好莱坞区").map((stadium) => ({ id: stadium.id, name: stadium.name, category: "地标", district: stadium.district, position: stadiumPlate(stadium) })),
   { id: "rhinebeck", name: "莱茵贝克", category: "城镇", district: "保留地", position: [15.2, 27.6] },
   { id: "hanover", name: "汉诺威", category: "城镇", district: "保留地", position: [24.6, 26.9] },
   { id: "bethlehem", name: "伯利恒", category: "城镇", district: "保留地", position: [29.4, 17.8] },
@@ -452,6 +484,12 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-fleet-port-south", name: "舰队港南", district: "舰队港", position: [5.35, 25.4] },
   { id: "station-fleet-port", name: "舰队港", district: "舰队港", position: [8.2, 27.6] },
   { id: "station-brooklyn-west", name: "布鲁克林西", district: "布鲁克林区", position: [18.05, 18.25] },
+  { id: "station-uptown-avenue", name: "市政大道", district: "上城区", position: [5.3, 19.95] },
+  { id: "station-uptown-northeast", name: "布鲁克林西北", district: "布鲁克林区", position: [13.1, 23.35] },
+  { id: "station-united-health", name: "联合健康球场", district: "布鲁克林区", position: [15.5, 24.5] },
+  { id: "station-brooklyn-north", name: "布鲁克林北", district: "布鲁克林区", position: [17.7, 24.55] },
+  { id: "station-brooklyn-northeast", name: "布鲁克林东北", district: "布鲁克林区", position: [20.75, 24.35] },
+  { id: "station-richmond-northwest", name: "Richmond 西北", district: "Richmond", position: [22.8, 24.1] },
   { id: "station-richmond-west", name: "Richmond 西", district: "Richmond", position: [22.45, 21.2] },
   { id: "station-richmond", name: "Richmond", district: "Richmond", position: [25, 21.65] },
   { id: "station-richmond-north", name: "Richmond 北", district: "Richmond", position: [24.85, 24.2] },
@@ -469,8 +507,9 @@ export const stations: readonly StationDefinition[] = [
 ];
 
 /**
- * Nine lines. Saint-Germain, the Central district and The Market carry a dense grid of them; Beverly has one station, at its northern edge.
- * U7 follows the west shore, U8 runs from Beverly to Richmond, and U9 links the towns of the Reserve with the airport.
+ * Ten lines. Saint-Germain, the Central district and The Market carry a dense grid of them; Beverly has one station, at its northern edge.
+ * U7 follows the west shore, U8 runs from Beverly to Richmond, and U9 links the towns of the Reserve with the airport. U10 crosses the north from
+ * Richmond past the stadium at Rhinebeck's edge to the city hall, and ends on U7.
  * Inside Manhattan every route keeps to a road; outside it lines only meet at stations.
  */
 export const transitLines: readonly TransitLineDefinition[] = [
@@ -592,6 +631,24 @@ export const transitLines: readonly TransitLineDefinition[] = [
       "station-bethlehem>station-airport": [[29.4, 17.8], [29.95, 17.35], [29.7, 16.5], [28.3, 15.9], [25.8, 15.35], [23.9, 15.05], [22.95, 14.5], [22.85, 13.2], [23.15, 12.45], [23.442382, 11.907757]],
     },
   },
+  {
+    id: "U10", color: "#8FA800",
+    stations: ["station-richmond-north", "station-richmond-northwest", "station-brooklyn-northeast", "station-reserve-south", "station-brooklyn-north", "station-united-health",
+      "station-uptown-northeast", "station-hospital", "station-city-hall", "station-uptown-avenue", "station-uptown-west"],
+    routes: {
+      "station-richmond-north>station-richmond-northwest": [[24.85, 24.2], [24.2, 24.35], [23.5, 24.15], [22.8, 24.1]],
+      "station-richmond-northwest>station-brooklyn-northeast": [[22.8, 24.1], [22.1, 24.05], [21.4, 24.2], [20.75, 24.35]],
+      "station-brooklyn-northeast>station-reserve-south": [[20.75, 24.35], [20.3, 24.5], [20, 25.1], [19.7, 25.4]],
+      "station-reserve-south>station-brooklyn-north": [[19.7, 25.4], [19.3, 25.55], [18.5, 24.75], [17.7, 24.55]],
+      "station-brooklyn-north>station-united-health": [[17.7, 24.55], [17, 24.4], [16.2, 24.5], [15.5, 24.5]],
+      // Past the stadium the line turns south-west for the city hall.
+      "station-united-health>station-uptown-northeast": [[15.5, 24.5], [14.7, 24.45], [14, 23.75], [13.1, 23.35]],
+      "station-uptown-northeast>station-hospital": [[13.1, 23.35], [12.3, 23], [11.5, 22.35], [10.55, 22.1]],
+      "station-hospital>station-city-hall": [[10.55, 22.1], [10.52, 21.6], [9.8, 21.1], [8.9, 20.6], [8.1, 20.5], [7.45, 20.75]],
+      "station-city-hall>station-uptown-avenue": [[7.45, 20.75], [6.8, 20.9], [6, 20.35], [5.3, 19.95]],
+      "station-uptown-avenue>station-uptown-west": [[5.3, 19.95], [4.6, 19.6], [3.7, 19.25], [3, 18.95]],
+    },
+  },
 ];
 
 export const urbanGrid = {
@@ -667,7 +724,6 @@ export interface RiverDefinition {
   coordinates: Ring;
 }
 
-const waterway = (controls: readonly XY[], seed: number): XY[] => roughenPath(resamplePath(chaikinOpen(controls, 3), 0.08), 0.11, 0.75, seed, 0.3);
 const nearestShore = (target: XY): XY => coastline.reduce((best, point) =>
   Math.hypot(point[0] - target[0], point[1] - target[1]) < Math.hypot(best[0] - target[0], best[1] - target[1]) ? point : best);
 
@@ -675,14 +731,13 @@ const nearestShore = (target: XY): XY => coastline.reduce((best, point) =>
  * Two rivers of middling size, still unnamed. Both rise in the mountains that Monaco, Marseille, the Ottoman lands and
  * Germany share and come down through Marseille's hills into the reserve. The northern one crosses it from end to end and
  * reaches the sea at the head of the Fleet Port's harbour bay, which is why there is a harbour there. The eastern one
- * turns south past New Brunswick to the ocean. Neither runs through the built-up city.
+ * is the border for a stretch, then turns south past New Brunswick to the ocean. Neither runs through the built-up city.
  */
 export const rivers: readonly RiverDefinition[] = [
-  { id: "river-north", widthStart: 40, widthEnd: 260, coordinates: waterway([[59, 33.5], [55.5, 32.4], [52.5, 33.3], [49, 32.6], [46, 31.2], [43, 31.9], [40, 31], [37.4, 31.6],
+  { id: "river-north", widthStart: 40, widthEnd: 260, coordinates: waterway([[59.2, 33.4], [55.5, 32.4], [52.5, 33.3], [49, 32.6], [46, 31.2], [43, 31.9], [40, 31], [37.4, 31.6],
     [35, 30.6], [32.6, 31.5], [30.2, 31], [28, 32.1], [25.6, 31.9], [23.4, 31.2], [20.8, 30.5], [18.9, 29.6], [17, 29.3], [15.4, 29], [13.9, 28.5], [12.4, 28.9], [10.8, 28.4], [9.2, 28.7], [7.6, 28.1],
     [6.1, 28.4], nearestShore([4.3, 28.3])], 51) },
-  { id: "river-east", widthStart: 40, widthEnd: 220, coordinates: waterway([[56.5, 14.5], [53.5, 15.6], [51, 14.8], [48, 16], [45, 15.4], [42.4, 16.2], [39.8, 15], [37.4, 15.3], [35.4, 14], [34.3, 12.4], [33.4, 10.8], [32.9, 9.2], [32.2, 7], [32.4, 4.8], [33, 2.9],
-    [33.3, 1.5], nearestShore([33.2, 0.5])], 52) },
+  { id: "river-east", widthStart: 40, widthEnd: 220, coordinates: riverEast },
 ];
 
 /** Four small towns, far apart: the reserve is farmland and woods with little else in it. */

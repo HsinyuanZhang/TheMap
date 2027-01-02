@@ -82,7 +82,8 @@ test('dataset-backed world surfaces cover every district and airport without DOM
 });
 
 test('district lookups answered from the cell cache match a direct point-in-polygon test', () => {
-  const regions = [...data.districts.features.map(f => ({ id: String(f.properties.id), f })), ...data.land.features.map(f => ({ id: String(f.properties.kind), f }))];
+  // The reserve's uplands are a part of it with ground of their own.
+  const regions = [...data.surface.features.filter(f => f.properties.kind === 'upland').map(f => ({ id: 'upland', f })), ...data.districts.features.map(f => ({ id: String(f.properties.id), f })), ...data.land.features.map(f => ({ id: String(f.properties.kind), f }))];
   let checked = 0;
   for (let i = 0; i < 4000; i++) {
     const x = -8 + worldHash(i, 1, 901) * 52, y = -6 + worldHash(i, 2, 902) * 48;
@@ -91,6 +92,22 @@ test('district lookups answered from the cell cache match a direct point-in-poly
     checked++;
   }
   assert.equal(checked, 4000);
+});
+
+test('the uplands of the reserve climb from the plain to the crest without a seam at the border', () => {
+  const surfaces = new Set<string>(); let highest = 0;
+  for (let i = 0; i < 3000; i++) {
+    const x = 37 + worldHash(i, 5, 905) * 26, y = 14 + worldHash(i, 6, 906) * 30, sample = world.sample(x, y);
+    if (sample.district !== 'upland') continue;
+    surfaces.add(sample.surface); highest = Math.max(highest, world.worldHeightAt(x, y));
+  }
+  assert.deepEqual([...surfaces].sort(), ['farm', 'foreign', 'wood']);
+  assert.ok(highest > 1200, `the uplands reach ${highest.toFixed(0)} m`);
+  // Across the crest, from Monaco into Marseille, the relief goes on evenly.
+  let crossing = 50; while (world.districtAt(crossing, 32) === 'upland') crossing += 0.01;
+  assert.equal(world.districtAt(crossing + 0.02, 32), 'marseille');
+  const step = Math.abs(world.shadingElevationAt(crossing - 0.02, 32, 'upland') - world.shadingElevationAt(crossing + 0.02, 32, 'marseille'));
+  assert.ok(step < 40, `${step.toFixed(1)} m`);
 });
 
 test('distance fields are exact near their lines and interpolate within tolerance away from them', () => {

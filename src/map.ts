@@ -72,6 +72,8 @@ if (MAP_ONLY) addProtocol('glyphs', async (params) => {
   return { data: range ? Uint8Array.from(atob(range), c => c.charCodeAt(0)).buffer : new ArrayBuffer(0) };
 });
 
+/** How much of the reserve, in degrees, the home view shows east and north of the city. */
+const RESERVE_MARGIN = [4.7 / longitudeScale, 0.7 / latitudeScale] as const;
 const toGeographic = (x: number, y: number): [number, number] => [
   -150 + x / longitudeScale,
   40 + y / latitudeScale,
@@ -238,11 +240,13 @@ export class MapController {
 
   /** What the home view shows: both sides of the strait where the window is wide enough, and the city alone where Hollywood would make it too small to read. */
   private homeBounds(): ReturnType<typeof overviewBounds> {
-    const city = overviewBounds(this.datasets.districts), across = this.datasets.land.features.filter((item) => item.properties.kind === 'hollywood');
+    // The uplands of the reserve run on far beyond the city: they are not worth making it smaller for.
+    const plain = this.datasets.districts.features.filter((item) => item.properties.id !== 'reserve'), edge: Dataset = { ...this.datasets.districts, features: plain };
+    const inner = overviewBounds(edge), city = inner && [inner[0], [inner[1][0] + RESERVE_MARGIN[0], inner[1][1] + RESERVE_MARGIN[1]]] satisfies typeof inner, across = this.datasets.land.features.filter((item) => item.properties.kind === 'hollywood');
     if (!city || !across.length) return city;
-    const both = overviewBounds({ ...this.datasets.districts, features: [...this.datasets.districts.features, ...across] });
+    const west = overviewBounds({ ...edge, features: across })!, both = [[Math.min(west[0][0], city[0][0]), Math.min(west[0][1], city[0][1])], [city[1][0], Math.max(west[1][1], city[1][1])]] satisfies typeof city;
     const zoom = (bounds: typeof city): number => this.map.cameraForBounds(bounds, { padding: this.getCameraPadding() })?.zoom ?? 0;
-    return both && zoom(city) - zoom(both) < 0.4 ? both : city;
+    return zoom(city) - zoom(both) < 0.4 ? both : city;
   }
 
   private fitInitialBounds(): boolean {
@@ -313,7 +317,7 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit',
+      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
       'transfer-stations', 'normal-stations',
       'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'tunnels', 'district-fill', 'land-fill',
     ];

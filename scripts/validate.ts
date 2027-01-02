@@ -436,11 +436,12 @@ const expectedTransfers = sourceStations
   .map((station) => station.id).sort();
 assert.deepEqual(transfers, expectedTransfers);
 assert.ok(['station-strait-exchange', 'station-times-square'].every((id) => transfers.includes(id)), 'the two Manhattan interchanges remain');
-assert.equal(sourceTransitLines.length, 9, 'the network has nine lines');
+assert.equal(sourceTransitLines.length, 10, 'the network has ten lines');
 const beverlyDistrict = districtCollection.features.find((feature) => feature.properties?.id === 'beverly') as Feature<Polygon, Properties>;
 assert.deepEqual(stationCollection.features.filter((station) => station.properties?.district === '比弗利区' || booleanWithin(station, beverlyDistrict)).map((station) => station.properties?.id), ['station-beverly-north'], 'Beverly has one metro station, at its northern edge');
 for (const line of lineCollection.features) if (line.properties?.id !== 'U8') assert.ok(!booleanIntersects(line, beverlyDistrict), 'only U8 reaches Beverly');
 const servedBy = (id: string): string => String(stationCollection.features.find((station) => station.properties?.id === id)?.properties?.lines);
+assert.equal(servedBy('station-uptown-west'), 'U7,U10', 'the line past the stadium and the city hall ends on U7');
 assert.equal(servedBy('station-richmond'), 'U8,U9', 'the line from Beverly and the line to the airport meet in Richmond');
 for (const [district, minimum] of [['圣日尔曼区', 12], ['中央区', 12], ['The Market', 12]] as const) {
   assert.ok(stationCollection.features.filter((station) => station.properties?.district === district).length >= minimum, district + ' needs a dense set of stations');
@@ -690,7 +691,10 @@ const surfaceFeatures = datasets.get('surface')!.features;
 const woods = surfaceFeatures.filter((item) => item.properties?.kind === 'wood') as Feature<Polygon, Properties>[];
 const reserveWoods = woods.filter((item) => item.properties?.sector === 'reserve');
 const beverlyWoods = woods.filter((item) => item.properties?.sector === 'beverly');
-const reserveAreaKm2 = area(reserve) / 1_000_000;
+// Woods, fields and towns are laid out on the plain; the uplands are painted from relief and climate.
+const uplands = surfaces.filter((item) => item.properties?.kind === 'upland');
+assert.equal(uplands.length, 1, 'the reserve has one stretch of uplands');
+const reserveAreaKm2 = (area(reserve) - area(uplands[0]!)) / 1_000_000;
 const reserveWoodsKm2 = reserveWoods.reduce((sum, item) => sum + area(item) / 1_000_000, 0);
 const farmAreaKm2 = farms.reduce((sum, item) => sum + area(item) / 1_000_000, 0);
 assert.ok(reserveWoodsKm2 / reserveAreaKm2 >= 0.3 && reserveWoodsKm2 / reserveAreaKm2 <= 0.4, 'reserve woods must cover 30-40% of the reserve');
@@ -1115,10 +1119,10 @@ assert.equal(sourceDistricts.length, 11);
   const great = path(courses.filter((item) => item.properties?.great === 1)), border = path(datasets.get('boundaries')!.features.filter((item) => item.properties?.id === 'country-marseilleGerman'));
   const apart = (p: [number, number], line: [number, number][]): number => Math.min(...line.slice(1).map((end, i) => distanceToSegment(p, line[i]!, end)));
   assert.ok(great.length > 40 && great.every((p) => apart(p, border) < 0.9), 'the great river must follow the border between Marseille and Germany');
-  // Two rivers come from outside, cross Monaco and end at its coast.
+  // Two rivers rise under the crest in the east, cross Monaco and end at its coast.
   for (const id of ['river-north', 'river-east']) {
     const course = path(courses.filter((item) => item.properties?.river === id)), within = course.map((p) => booleanPointInPolygon(point(p), { type: 'Polygon', coordinates: [monacoRing] }));
-    assert.ok(!within[0] && within.filter(Boolean).length > course.length * 0.3 && apart(course.at(-1)!, monacoRing) < 0.05, `${id} must cross Monaco to the sea`);
+    assert.ok(course[0]![0] > 50 && within.filter(Boolean).length > course.length * 0.3 && apart(course.at(-1)!, monacoRing) < 0.05, `${id} must cross Monaco to the sea`);
   }
 }
 assert.equal(sourceLand.length, 13, 'Monaco, the twelve named places around it and the countries that are only outlined');

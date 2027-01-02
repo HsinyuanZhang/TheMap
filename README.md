@@ -53,7 +53,8 @@ npm run build
 - 区名的位置在 `src/map-overlays.ts` 的 `districtAnchors`：每个城区有远、近两个位置，都避开地铁线和地标牌；调整区划或线路后要一起检查。
 - `npm run build:map` 生成只有地图的版本（`dist-map/`）：相对路径、不含地点文字和图志，可以放在任意目录下。
 - 保留地有四个小镇（莱茵贝克、汉诺威、伯利恒、新不伦瑞克），位置在 `reserveTownCenters`，名字在 `points` 里，两处坐标要一致。
-- 圣日尔曼区的大球场画在地面上，位置是 `points` 里的 `stadium`，画法在 `src/city-fabric.ts` 的 `stadiumAt`。
+- 四支球队的球场定义在 `data/stadiums.ts`：位置、外形、大小和高度都在那里。俯视图由 `src/city-fabric.ts` 的 `stadiumAt` 画在地面上，倾斜视角里的看台和顶棚由 `data/generate.ts` 按同样的外形生成。
+- 保留地分两部分：平原（`reservePlain`，树林、农田和小镇都布置在这里）和东北的山地（`reserveUplands`，按地形和气候绘制）。东界先沿平原边缘，再沿东河上溯，然后走分水岭和山脊，走向由 `scripts/survey-world.ts` 的 `monacoMarseille` 求出。
 - 配色是浅色的：米白的城区、白色的街道、黄色的高速公路、浅绿的公园和林地、浅蓝的海。地面的颜色在 `src/terrain-painter.ts`，矢量图层和图例的颜色在 `src/map-style.ts` 与 `src/map-overlays.ts`，界面的颜色在 `src/style.css` 开头的变量里。
 
 `npx tsx scripts/render-terrain.ts [目录]` 可以不开浏览器，直接把几个参考视角画成 PNG，用来在改动地表规则后快速查看效果。
@@ -69,7 +70,7 @@ npm run build
 
 ## 修改地铁
 
-全网共九条线（U1–U9）。圣日尔曼区、中央区和 The Market 的站点很密，比弗利区只有北缘的北比弗利站；U7 沿西海岸从曼哈顿到舰队港，U8 从北比弗利经哈林、布鲁克林到 Richmond，U9 从汉诺威经 Richmond、伯利恒到机场；`npm run validate` 会检查这两点。曼哈顿区内的线路必须沿道路走，区外的线路只在车站相交。新站的站名按所在街道或城区方位暂时命名，待作者确认。
+全网共十条线（U1–U10）。圣日尔曼区、中央区和 The Market 的站点很密，比弗利区只有北缘的北比弗利站；U7 沿西海岸从曼哈顿到舰队港，U8 从北比弗利经哈林、布鲁克林到 Richmond，U9 从汉诺威经 Richmond、伯利恒到机场，U10 从 Richmond 北经布鲁克林的联合健康球场和市政府到上城西，与 U7 相接；`npm run validate` 会检查这两点。曼哈顿区内的线路必须沿道路走，区外的线路只在车站相交。新站的站名按所在街道或城区方位暂时命名，待作者确认。
 
 在 `data/source.ts` 修改 `stations` 中的坐标或 `transitLines` 中的站点顺序和线路颜色。线路几何按站点顺序从 `stations` 坐标自动生成，不要维护重复的线路坐标。站点线路归属、换乘关系及前后站顺序都从这份定义生成。站名、颜色或站点次序有经作者确认的变化时，也更新 `tests/transit.fixture.json`。运行 `npm run build:data`、`npm run validate` 和 `npm test`。
 
