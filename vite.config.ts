@@ -6,5 +6,7 @@ export default defineConfig({
   plugins: [mapDataPlugin()],
   build: {
     sourcemap: false,
+    // The map library changes far less often than the map: in a file of its own it stays in the browser's cache when the site is updated.
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'maplibre', test: /node_modules[\\/]maplibre-gl/ }] } } },
   },
 });

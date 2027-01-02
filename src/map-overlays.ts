@@ -107,8 +107,8 @@ export function createMetroDisplay(lines: Dataset): Dataset {
       if (!squared) continue;
       const length = Math.sqrt(squared), intervals: Array<[number, number]> = [];
       for (const [c, d] of other) {
-        if (Math.abs(dx * (c[1] - origin[1]) - dy * (c[0] - origin[0])) / length > 0.0002
-          || Math.abs(dx * (d[1] - origin[1]) - dy * (d[0] - origin[0])) / length > 0.0002) continue;
+        if (Math.abs(dx * (c[1] - origin[1]) - dy * (c[0] - origin[0])) / length > 0.0009
+          || Math.abs(dx * (d[1] - origin[1]) - dy * (d[0] - origin[0])) / length > 0.0009) continue;
         const first = ((c[0] - origin[0]) * dx + (c[1] - origin[1]) * dy) / squared;
         const last = ((d[0] - origin[0]) * dx + (d[1] - origin[1]) * dy) / squared;
         const from = Math.max(0, Math.min(first, last)), to = Math.min(1, Math.max(first, last));

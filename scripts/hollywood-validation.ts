@@ -36,7 +36,7 @@ export function validateHollywood(data: ReadonlyMap<string, FeatureCollection>):
   for (const id of ['port-road-bridge', 'port-rail-bridge']) { const { path } = roads.find((road) => road.id === id)!; assert.ok(home(path[0]!) && onIsland(path.at(-1)!), `${id} must reach land on both sides`); }
   const harbour = of('surface').filter((item) => item.properties?.kind === 'harbour');
   assert.equal(harbour.length, 1);
-  assert.ok(of('pois').some((item) => item.properties?.id === 'hollywood-port' && onIsland(toKm((item.geometry as Point).coordinates))), 'the harbour must be marked on its island');
+  assert.ok(of('pois').some((item) => item.properties?.id === 'baltimore-island' && onIsland(toKm((item.geometry as Point).coordinates))), 'the harbour must be marked on its island');
   const ships = of('surface').filter((item) => item.properties?.kind === 'ship');
   assert.ok(ships.length > 20 && ships.every((ship) => ring(ship).every((p) => !onIsland(p) && !home(p))), 'ships lie in the water');
 

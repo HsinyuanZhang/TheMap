@@ -7,7 +7,7 @@ const clients = new Map<string, PaintProtocol>();
 let sequence = 0;
 // One transparent pixel, as a PNG.
 const blank = (): ArrayBuffer => Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQMIn7DwACnAGir+SnEAAAAABJRU5ErkJggg=='), c => c.charCodeAt(0)).buffer;
-interface Pending { resolve: (value: { data: ArrayBuffer }) => void; reject: (error: Error) => void; cleanup: () => void; worker: number; }
+interface Pending { resolve: (value: { data: ArrayBuffer | ImageBitmap }) => void; reject: (error: Error) => void; cleanup: () => void; worker: number; }
 export class PaintProtocol {
   private readonly workers = Array.from({ length: paintWorkerCount(globalThis.navigator?.hardwareConcurrency) },
     () => new Worker(new URL('./paint-worker.ts', import.meta.url), { type: 'module' }));
@@ -18,7 +18,8 @@ export class PaintProtocol {
   private readonly name = String(++sequence);
   private id = 0;
   private revision = 0;
-  private state = '';
+  /** The tile address the map is using. */
+  private shown = '';
   private map?: MapLibreMap;
   private first?: ArrayBuffer;
   constructor(data: MapDatasets, private readonly onError: (message: string) => void) {
@@ -33,15 +34,16 @@ export class PaintProtocol {
       worker.onmessage = ({ data: message }: MessageEvent<PaintResponse>) => {
         if (message.kind === 'first') {
           if (message.revision === this.revision) { this.first = message.data; this.installFirst(); }
+        } else if (message.kind === 'kept') {
+          // Also when the tile itself was no longer wanted: the view may come back.
+          if (message.revision === this.revision) this.cache.set(message.key, message.data);
         } else if (message.kind === 'error') {
           const pending = message.id === undefined ? undefined : this.settle(message.id);
           if (pending) pending.reject(new Error(message.error));
           else if (message.id === undefined) this.onError(message.error);
         } else {
           const pending = this.settle(message.id);
-          // A tile that is no longer wanted was painted all the same: keep it for when the view comes back.
-          if (message.revision === this.revision) this.cache.set(message.key, message.data);
-          pending?.resolve({ data: message.data.slice(0) });
+          if (pending) pending.resolve({ data: message.image }); else message.image.close();
         }
       };
       worker.onerror = event => {
@@ -59,7 +61,9 @@ export class PaintProtocol {
   }
   tiles(buildings = true): string[] {
     const pixelRatio = paintPixelRatio(this.map?.getPixelRatio() ?? globalThis.devicePixelRatio ?? 1);
-    return [`paint://${this.name}/{z}/{x}/{y}?revision=${this.revision}&buildings=${buildings ? 1 : 0}&pixelRatio=${pixelRatio}`];
+    const url = `paint://${this.name}/{z}/{x}/{y}?revision=${this.revision}&buildings=${buildings ? 1 : 0}&pixelRatio=${pixelRatio}`;
+    if (!this.map) this.shown = url;
+    return [url];
   }
   attach(map: MapLibreMap): void { this.map = map; this.installFirst(); }
   private installFirst(): void {
@@ -73,17 +77,18 @@ export class PaintProtocol {
     this.cache.clear();
     const world = paintingData(data);
     this.workers.forEach((worker, index) => worker.postMessage({ kind: 'world', revision: this.revision, data: world, first: index === 0 } satisfies PaintRequest));
-    this.state = '';
   }
   /** The ground is the same at every zoom and pitch, so tiles are only requested again when the data, the buildings switch or the screen density changes. */
   renderState(buildings: boolean): void {
-    const state = [buildings, this.revision, this.map?.getPixelRatio() ?? 1].join('/');
-    if (state === this.state) return;
-    this.state = state;
-    (this.map?.getSource('painted-terrain') as RasterTileSource | undefined)?.setTiles(this.tiles(buildings));
+    const source = this.map?.getSource('painted-terrain') as RasterTileSource | undefined;
+    if (!source) return;
+    const tiles = this.tiles(buildings);
+    if (tiles[0] === this.shown) return;
+    this.shown = tiles[0];
+    source.setTiles(tiles);
   }
   private send(worker: number, message: PaintRequest): void { this.workers[worker].postMessage(message); }
-  private request(url: URL, signal: AbortSignal): Promise<{ data: ArrayBuffer }> {
+  private request(url: URL, signal: AbortSignal): Promise<{ data: ArrayBuffer | ImageBitmap }> {
     const [z, x, y] = url.pathname.slice(1).split('/').map(Number);
     const revision = Number(url.searchParams.get('revision'));
     if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));

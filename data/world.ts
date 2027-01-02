@@ -1,6 +1,6 @@
 import { featureCollection, intersect, multiPolygon, polygon } from "@turf/turf";
 import { closeRing, resamplePath, chaikinOpen, reversePath, roughenPath, stitchPaths, type XY } from "./geometry";
-import { portIsland } from "./hollywood";
+import { portIslets, portIsland } from "./hollywood";
 import survey from "./world-survey.json";
 
 /**
@@ -11,7 +11,7 @@ import survey from "./world-survey.json";
 export interface WorldLand { kind: "foreign" | "ottoman" | "marseille" | "hollywood"; id?: string; name?: string; ring: readonly XY[]; /** Further pieces of the same country, mostly islands. */ islands?: readonly (readonly XY[])[]; }
 /** `left` and `right` are the countries on either side, looking along the line; Monaco is "monaco", and the western continent "scandinavia". */
 export interface WorldBorder { id: string; left: string; right: string; coordinates: readonly XY[]; }
-export interface WorldRiver { id: string; flow: number; coordinates: readonly XY[]; }
+export interface WorldRiver { id: string; flow: number; /** The great river, which is also the border between Marseille and Germany. */ great?: true; coordinates: readonly XY[]; }
 
 interface Territory { northWest: XY; northEast: XY; southEast: XY; northernBorder: readonly XY[]; easternBorder: readonly XY[]; monaco: readonly XY[]; }
 interface Country { kind: WorldLand["kind"]; id?: string; name?: string; /** Round the country with its land on the left: borders ("-" if walked backwards) and points at sea. */ outline: (string | XY)[]; }
@@ -66,8 +66,8 @@ export function buildWorld({ northWest, northEast, southEast, northernBorder, ea
   const hollywood = roughenPath(line([hollywoodNorth, [-28.8, 15.5], [-27, 8.5], hollywoodSouth], 0.3), 0.9, 6, 93, 2);
 
   const lines = new Map<string, readonly XY[]>(Object.entries(survey.borders as unknown as Record<string, XY[]>).map(([id, path]) => [id, path]));
-  // Seen from close by, a border wanders a little more than the one-kilometre survey tells. Those drawn with a ruler do not.
-  for (const [index, [id, path]] of [...lines].entries()) if (!["nigeriaCongo", "congoEthiopia"].includes(id)) lines.set(id, roughenPath(resamplePath(path, 0.8), 0.9, 3.4, 200 + index, 9));
+  // Seen from close by, a border wanders a little more than the one-kilometre survey tells. Those drawn with a ruler do not, and the great river only a little.
+  for (const [index, [id, path]] of [...lines].entries()) if (!["nigeriaCongo", "congoEthiopia"].includes(id)) lines.set(id, roughenPath(resamplePath(path, 0.8), id === "marseilleGerman" ? 0.35 : 0.9, 3.4, 200 + index, 9));
   lines.set("north", northernBorder); lines.set("east", easternBorder); lines.set("hollywood", hollywood);
   // The survey starts the Ottoman border at Monaco's corner, give or take the last digit.
   lines.set("ottomanMarseille", [northEast, ...lines.get("ottomanMarseille")!.slice(1)]);
@@ -93,7 +93,7 @@ export function buildWorld({ northWest, northEast, southEast, northernBorder, ea
     }).filter((piece) => Math.abs(signedArea(piece)) > 0.4).sort((a, b) => Math.abs(signedArea(b)) - Math.abs(signedArea(a)));
     return { ...country, ring: pieces[0]!, ...(pieces.length > 1 ? { islands: pieces.slice(1) } : {}) };
   });
-  land.splice(2, 0, { kind: "hollywood", id: "hollywood", name: "好莱坞区", ring: closeRing(stitchPaths(hollywood, hollywoodShore)), islands: [portIsland] });
+  land.splice(2, 0, { kind: "hollywood", id: "hollywood", name: "好莱坞区", ring: closeRing(stitchPaths(hollywood, hollywoodShore)), islands: [portIsland, ...portIslets] });
   Object.assign(sides.get("hollywood")!, { left: "hollywood" }); sides.get("north")!.right = "monaco"; sides.get("east")!.left = "monaco";
 
   const borders = [...lines].map(([id, path]): WorldBorder => {
@@ -103,7 +103,7 @@ export function buildWorld({ northWest, northEast, southEast, northernBorder, ea
   });
   // Rivers that would run through the surveyed parts are left out: those have watercourses of their own.
   const home = [monaco, land.find((region) => region.kind === "hollywood")!.ring];
-  const rivers = (survey.rivers as unknown as { flow: number; path: XY[] }[]).filter(({ path }) => !path.some((point) => home.some((ring) => inside(point, ring))))
-    .map(({ flow, path }, index) => ({ id: `world-river-${index + 1}`, flow, coordinates: path }));
+  const rivers = (survey.rivers as unknown as { flow: number; path: XY[]; great?: true }[]).filter(({ path }) => !path.some((point) => home.some((ring) => inside(point, ring))))
+    .map(({ flow, path, great }, index) => ({ id: great ? "great-river" : `world-river-${index + 1}`, flow, ...(great ? { great } : {}), coordinates: great ? ashore(lines.get("marseilleGerman")!, coasts) : path }));
   return { land, borders, rivers, lakes: (survey.lakes as unknown as XY[][]).map((ring) => closeRing(ring)) };
 }

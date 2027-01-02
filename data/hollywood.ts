@@ -1,6 +1,6 @@
 import { featureCollection, intersect, polygon } from "@turf/turf";
 import { chaikinOpen, closeRing, rectangleRing, resamplePath, roughenPath, type XY } from "./geometry";
-import { fromSite, portDocks, portSite, portYardNorth, studioLots, themePark } from "./hollywood-sites";
+import { fromSite, portQuay, portSite, studioLots, themePark } from "./hollywood-sites";
 
 export interface HollywoodRoad { id: string; name: string; roadClass: "motorway" | "arterial" | "local" | "rural" | "tunnel" | "bridge" | "rail"; width: number; coordinates: readonly XY[]; }
 export interface HollywoodPlace { id: string; name: string; category: string; position: XY; }
@@ -11,14 +11,20 @@ const curve = (controls: readonly XY[], step = 0.12): XY[] => resamplePath(chaik
 export const tunnelWest: XY = [-10.9, 11.9], tunnelEast: XY = [1.25, 12.75], tunnelJunction: XY = [4, 13];
 const square: XY = [-13.4, 12.2], studioGate: XY = [-17.9, 12.75], beside = (a: number, b: number): XY => fromSite(themePark, a, themePark.depth / 2 + b);
 
-const port = (a: number, b: number): XY => fromSite(portSite, a, b), halfWidth = portSite.width / 2, quay = -portSite.depth / 2;
-/** The harbour island: quays as straight as they were built, and a natural shore to the north. */
-export const portIsland: readonly XY[] = closeRing([
-  port(-halfWidth, quay), ...portDocks.flatMap(([west, east, north]) => [port(west, quay), port(west, north), port(east, north), port(east, quay)]), port(halfWidth, quay), port(halfWidth, 0.5),
-  ...roughenPath(resamplePath(chaikinOpen([port(halfWidth, 0.5), port(2.5, 1.1), port(1.6, 1.4), port(0.7, 1.35), port(-0.3, 1.72), port(-1.4, 1.62), port(-2.3, 1.25), port(-halfWidth, 0.8)], 3), 0.1), 0.35, 1.3, 77, 0.6).slice(1),
-]);
-const portRoad = curve([[-13.55, 11.05], [-13.05, 10.3], [-12.65, 9.4], [-12.6, 8.5], [-12.75, 7], [-13.05, 5.6], port(0.95, 1.3), port(0.8, 0.62)]);
-const portRail = curve([[-12.05, 11.15], [-12.15, 10.2], [-12.2, 9.2], [-12.2, 8.4], [-12.3, 6.9], [-12.55, 5.5], port(1.75, 1.3), port(1.5, 0.75), port(0.8, 0.47), port(-0.4, 0.46), port(-2.4, 0.46)]);
+const port = (a: number, b: number): XY => fromSite(portSite, a, b);
+/** The island: a natural shore with headlands and coves all round, except along the quays. */
+const portShore: readonly XY[] = [[2.2, -0.56], [2.42, -0.86], [2.9, -1.02], [3.3, -0.86], [3.2, -0.5], [2.84, -0.28], [2.72, 0.08], [2.94, 0.3], [3.46, 0.34], [3.92, 0.62], [3.74, 0.86], [3.2, 0.82], [2.74, 0.98], [2.5, 0.84], [2.2, 1.02], [2.06, 1.42], [1.5, 1.66], [1, 1.52], [0.72, 1.2], [0.42, 1.06],
+  [0.2, 1.3], [0.06, 1.78], [-0.5, 2.02], [-1.2, 2.06], [-1.62, 1.84], [-1.7, 1.46], [-1.94, 1.22], [-2.3, 1.38], [-2.9, 1.36], [-3.3, 1.02], [-3.2, 0.74], [-2.86, 0.62], [-2.7, 0.3], [-2.84, 0.02], [-3.36, -0.14], [-3.82, -0.34], [-3.6, -0.66], [-3, -0.7], [-2.62, -0.96], [-2.24, -0.86], [-1.92, -1.06], [-1.62, -1.42], [-1.26, -1.34], [-1.05, -1.05]];
+/** Breaks a line up at every scale, the way the sea does, without moving its ends. */
+const weathered = (path: readonly XY[], seed: number): XY[] => [[0.34, 1], [0.17, 0.42], [0.08, 0.17]].reduce<XY[]>((line, [amplitude, wavelength], k) => roughenPath(line, amplitude!, wavelength!, seed + k, 0.2), resamplePath(path, 0.045));
+export const portIsland: readonly XY[] = closeRing([...portQuay, ...weathered(chaikinOpen(portShore, 1), 77).slice(1, -1)].map(([a, b]) => port(a, b)));
+/** Rocks and islets off its ends. */
+export const portIslets: readonly (readonly XY[])[] = ([[-4.25, 0.35, 0.3, 0.17], [4.1, -0.25, 0.2, 0.3], [-2.55, 2.1, 0.24, 0.13]] as const).map(([a, b, along, across], k) => {
+  const oval = Array.from({ length: 13 }, (_, i): XY => [a + along * Math.cos(i * Math.PI / 6), b + across * Math.sin(i * Math.PI / 6)]);
+  return closeRing(roughenPath(roughenPath(resamplePath(oval, 0.03), 0.12, 0.35, 90 + k, 0.05), 0.05, 0.12, 95 + k, 0.05).map(([x, y]) => port(x, y)));
+});
+const portRoad = curve([[-13.55, 11.05], [-13.05, 10.3], [-12.65, 9.4], [-12.6, 8.5], [-12.75, 7], [-13.05, 5.6], port(0.95, 1.2), port(0.8, 0.62)]);
+const portRail = curve([[-12.05, 11.15], [-12.15, 10.2], [-12.2, 9.2], [-12.2, 8.4], [-12.3, 6.9], [-12.55, 5.5], port(1.6, 1.1), port(1.35, 0.7), port(0.8, 0.47), port(-0.4, 0.46), port(-1.8, 0.46)]);
 /** The stretch of a line that crosses the water between Hollywood and its harbour. */
 const overWater = (path: readonly XY[]): XY[] => path.filter(([, y]) => y < 8.95 && y > 4.3);
 
@@ -28,9 +34,9 @@ export const hollywoodRoads: readonly HollywoodRoad[] = [
   { id: "port-rail-bridge", name: "", roadClass: "bridge", width: 0.03, coordinates: overWater(portRail) },
   { id: "port-road", name: "", roadClass: "motorway", width: 0.05, coordinates: portRoad },
   { id: "port-rail", name: "", roadClass: "rail", width: 0.02, coordinates: portRail },
-  { id: "port-rail-siding", name: "", roadClass: "rail", width: 0.02, coordinates: curve([port(0.55, 0.465), port(0.1, 0.53), port(-0.4, 0.54), port(-2.3, 0.54)]) },
-  { id: "port-main", name: "", roadClass: "arterial", width: 0.024, coordinates: curve([port(-2.5, 0.63), port(0.8, 0.62), port(2.5, 0.63)]) },
-  ...[-1.66, 0.62, 2.25].map((a, index): HollywoodRoad => ({ id: `port-yard-${index + 1}`, name: "", roadClass: "local", width: 0.014, coordinates: curve([port(a, 0.625), port(a, quay + 0.12)]) })),
+  { id: "port-rail-siding", name: "", roadClass: "rail", width: 0.02, coordinates: curve([port(0.55, 0.465), port(0.1, 0.53), port(-0.4, 0.54), port(-1.7, 0.54)]) },
+  { id: "port-main", name: "", roadClass: "arterial", width: 0.024, coordinates: curve([port(-1.8, 0.63), port(0.8, 0.62), port(2.1, 0.6)]) },
+  ...([[-0.68, -0.9], [0.7, -0.6], [1.68, -0.46]] as const).map(([a, b], index): HollywoodRoad => ({ id: `port-yard-${index + 1}`, name: "", roadClass: "local", width: 0.014, coordinates: curve([port(a, 0.615), port(a, b)]) })),
   // The link across the strait: an open stretch on each side and the tunnel between them.
   { id: "strait-tunnel", name: "跨海隧道", roadClass: "tunnel", width: 0.05, coordinates: curve([tunnelWest, [-8.6, 11.9], [-4.2, 12.6], [-1, 12.7], tunnelEast]) },
   { id: "strait-tunnel-west", name: "", roadClass: "motorway", width: 0.05, coordinates: curve([tunnelWest, [-12, 11.95], square]) },
@@ -49,8 +55,10 @@ export const hollywoodPlaces: readonly HollywoodPlace[] = [
   { id: "film-studios", name: "影视工业区", category: "地段", position: studioLots[0]!.center },
   { id: "hollywood-commerce", name: "好莱坞商业区", category: "地段", position: [-12.5, 12.35] },
   { id: "strait-tunnel", name: "跨海隧道", category: "交通", position: [-10.95, 11.9] },
-  { id: "hollywood-port", name: "好莱坞港", category: "交通", position: port(-0.3, 0.95) },
+  { id: "baltimore-island", name: "巴尔的摩岛（港）", category: "交通", position: port(-0.3, 0.95) },
 ];
+/** The ground taken up by the harbour, where it lies on the island. */
+const portYard: readonly XY[] = [[-1.05, -1.5], [-1.12, -0.72], [-1.42, -0.5], [-1.46, 0.02], [-1.92, 0.1], [-1.96, 0.7], [-0.6, 0.72], [0.9, 0.68], [2.16, 0.68], [2.34, 0.34], [2.26, -0.3], [2.2, -0.565], [2, -0.8], [2, -1.5]];
 /** Outlines of the places, for the ground and for touching them. `shore` is Hollywood's own outline: the park reaches down to the sea. */
 export function hollywoodSurfaces(shore: readonly XY[]): { kind: "themepark" | "studio" | "harbour"; id: string; ring: readonly XY[] }[] {
   const { width, depth } = themePark, rx = width / 2, ry = depth / 2;
@@ -59,10 +67,10 @@ export function hollywoodSurfaces(shore: readonly XY[]): { kind: "themepark" | "
   const local = (ring: readonly XY[]) => polygon([closeRing(ring).map(([x, y]) => [x, y])]);
   const park = intersect(featureCollection([local(outline), local(shore)]));
   if (!park || park.geometry.type !== "Polygon") throw new Error("The theme park must lie on the shore in one piece.");
-  const yard = intersect(featureCollection([local(rectangleRing(port(0, (portYardNorth + quay - 0.2) / 2), portSite.width + 1, portYardNorth - quay + 0.2, portSite.angle)), local(portIsland)]));
+  const yard = intersect(featureCollection([local(portYard.map(([a, b]) => port(a, b))), local(portIsland)]));
   if (!yard || yard.geometry.type !== "Polygon") throw new Error("The harbour must be in one piece.");
   return [
-    { kind: "harbour", id: "hollywood-port", ring: closeRing(yard.geometry.coordinates[0]! as unknown as XY[]) },
+    { kind: "harbour", id: "baltimore-island", ring: closeRing(yard.geometry.coordinates[0]! as unknown as XY[]) },
     { kind: "themepark", id: "disneyland", ring: closeRing(park.geometry.coordinates[0]! as unknown as XY[]) },
     ...studioLots.map(({ center, width, depth, angle }) => ({ kind: "studio" as const, id: "film-studios", ring: rectangleRing(center, width, depth, angle) })),
   ];
@@ -70,7 +78,7 @@ export function hollywoodSurfaces(shore: readonly XY[]): { kind: "themepark" | "
 
 /** Ships along the quays and in the docks: a hull each, and on it the cargo in a few colours. `tone` picks the colour. */
 export const portShips: readonly { tone: number; ring: readonly XY[] }[] = [
-  [-1.75, quay - 0.045, 0.42, 0], [-0.545, -0.5, 0.36, 1], [0.0, -0.62, 0.3, 1], [0.62, quay - 0.045, 0.34, 0], [1.25, -0.66, 0.38, 1], [1.75, -0.6, 0.28, 1], [2.25, quay - 0.045, 0.4, 0], [-1.1, quay - 0.55, 0.36, 0],
+  [-0.62, -1.085, 0.42, 0], [-0.172, -0.5, 0.36, 1], [0.246, -0.35, 0.3, 1], [0.7, -0.785, 0.34, 0], [1.118, -0.38, 0.32, 1], [1.492, -0.3, 0.28, 1], [1.9, -0.645, 0.36, 0], [-0.95, -1.8, 0.36, 0], [1.25, -1.45, 0.4, 0],
 ].flatMap(([a, b, long, upright], ship) => {
   const turn = (along: number, across: number): XY => upright ? port(a! + across, b! + along) : port(a! + along, b! + across);
   const half = long! / 2, beam = 0.03, hull = closeRing([turn(-half, -beam * 0.8), turn(half - 0.06, -beam), turn(half, 0), turn(half - 0.06, beam), turn(-half, beam * 0.8)]);

@@ -229,7 +229,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
     { id: 'hollywood-lens-fill', type: 'fill', source: 'land', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'kind'], 'hollywood'], paint: { 'fill-color': '#c9788f', 'fill-opacity': 0 } },
     { id: 'world-lakes', type: 'fill', source: 'terrain', filter: ['==', ['get', 'kind'], 'world-lake'], paint: { 'fill-color': MAP_PALETTE.water, 'fill-outline-color': MAP_PALETTE.river } },
     {
-      id: 'world-rivers', type: 'line', source: 'terrain', filter: ['==', ['get', 'kind'], 'world-river'],
+      id: 'world-rivers', type: 'line', source: 'terrain', filter: ['all', ['==', ['get', 'kind'], 'world-river'], ['!', ['has', 'great']]],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       // A river is as wide as the water it carries: thin brooks are left to appear as the map comes closer.
       paint: {
@@ -239,6 +239,11 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
     },
     // Every country has its own colour, laid along the inside of its borders as in an atlas and fading towards the middle.
     borderRibbon('left'), borderRibbon('right'),
+    // The great river between Marseille and Germany lies over the colours of its two banks.
+    {
+      id: 'great-river', type: 'line', source: 'terrain', filter: ['has', 'great'], layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': MAP_PALETTE.river, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 5, 2.2, 8, 5, 11, 24] },
+    },
     // On the world map both halves of Monaco, one on either side of the strait, carry the same tint.
     {
       id: 'home-tint', type: 'fill', source: 'land', maxzoom: 9.2, filter: home,
@@ -267,8 +272,8 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       paint: {
         'line-color': MAP_PALETTE.river,
         'line-width': ['interpolate', ['exponential', 2], ['zoom'],
-          8, ['max', 0.55, ['*', ['get', 'width'], 0.00427]],
-          12, ['max', 0.9, ['*', ['get', 'width'], 0.0683]],
+          8, ['max', 0.9, ['*', ['get', 'width'], 0.0055]],
+          12, ['max', 1.3, ['*', ['get', 'width'], 0.0683]],
           16, ['*', ['get', 'width'], 1.093]],
       },
     },

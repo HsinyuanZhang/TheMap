@@ -2111,7 +2111,7 @@ export function generateData(): Record<string, Collection> {
   });
   const relief = survey.relief, reliefCorners: XY[] = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([x, y]) => [relief.west + x! * (relief.columns - 1) * relief.step, relief.south + y! * (relief.rows - 1) * relief.step]);
   const worldFeatures = [
-    ...world.rivers.map(({ id, flow, coordinates }) => feature(lineGeometry(coordinates), { kind: "world-river", river: id, flow })),
+    ...world.rivers.map(({ id, flow, great, coordinates }) => feature(lineGeometry(coordinates), { kind: "world-river", river: id, flow, ...(great ? { great: 1 } : {}) })),
     ...world.lakes.map((ring) => feature(polygonGeometry([ring]), { kind: "world-lake" })),
     feature(polygonGeometry([reliefCorners]), { kind: "world-relief", ...relief }),
   ];

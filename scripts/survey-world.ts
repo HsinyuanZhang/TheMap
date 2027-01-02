@@ -25,7 +25,7 @@ const WEST: XY[] = [HOLLYWOOD_NORTH, [-31, 29], [-37, 41], [-51, 56], [-70, 63],
 const ISLAND: XY[] = [[276, 117], [275, 103], [280, 88], [293, 77], [306, 79], [314, 92], [312, 106], [300, 111], [292, 121], [283, 124]];
 /** Mountain chains: where they run, how wide they are in km and how fast they rise. */
 const RANGES: { line: XY[]; width: number; rise: number }[] = [
-  { line: [[61, 0], [59, 15], [64, 30], [78, 45], [98, 57], [124, 64]], width: 11, rise: 1 },
+  { line: [[61, 0], [59, 15], [62, 30], [66, 44], [80, 52], [98, 58], [124, 64]], width: 13, rise: 1.35 },
   { line: [[206, 74], [207, 56], [222, 34], [234, 24], [238, 4], [254, -14], [268, -34]], width: 11, rise: 0.9 },
   { line: [[176, 96], [196, 118], [216, 146]], width: 22, rise: 0.62 },
   { line: [[80, 190], [104, 166], [120, 142], [136, 118], [153, 103]], width: 9, rise: 0.5 },
@@ -49,12 +49,16 @@ const BORDERS: Record<string, Course[]> = {
   congoEthiopia: [{ fromSea: [290, 186], to: [212, 168], straight: true }, { from: [212, 168], to: NODE.far, via: [[195, 158]] }],
   nigeriaEthiopia: [{ from: NODE.far, to: [164, 128], straight: true }, { from: [164, 128], to: NODE.north, via: [[157, 116]] }],
   nigeriaCongo: [{ fromSea: [160, 262], to: [160, 184], straight: true }, { from: [160, 184], to: NODE.far, via: [[166, 164]] }],
-  marseilleGerman: [{ from: NODE.marseille, to: [95, 1], via: [[72, 32], [78, 14]], width: 8 }, { from: [95, 1], to: [108, 2], width: 5 }, { from: [108, 2], to: [121, -11], width: 5 }, { from: [121, -11], toSea: [123, -62], via: [[123, -30], [124, -48]], width: 5 }],
   genoaGerman: [{ from: NODE.genoa, to: NODE.serbia, via: [[203, 58], [216, 40]] }],
   genoaSerbia: [{ from: NODE.serbia, toSea: [305, 38], via: [[250, 30], [268, 32]] }],
   serbiaGerman: [{ from: NODE.serbia, toSea: [318, -24], via: [[234, 8], [250, -10], [270, -20]] }],
   belgiumGerman: [{ fromSea: [112, -100], toSea: [226, -188], via: [[144, -100], [162, -92], [182, -92], [188, -106], [206, -130], [223, -152]] }],
 };
+/**
+ * The great river. It rises in the mountains where Marseille, Monaco, the Ottoman lands and Germany come together, runs along
+ * their eastern foot and round the hinterland of Marseille to the ocean, and is the border between Marseille and Germany all the way.
+ */
+const GREAT_RIVER: XY[] = [NODE.marseille, [70, 37], [69, 27], [71, 16], [77, 6], [88, 0], [100, -4], [110, -6], [116.5, -14], [118, -26], [117, -38], [116, -54]];
 /** Lakes fill the valley upstream of a point, to this many metres above it. */
 const LAKES: { at: XY; size: number }[] = [{ at: [203, 104], size: 150 }, { at: [176, -28], size: 130 }, { at: [214, -62], size: 70 }, { at: [-104, -88], size: 120 }, { at: [90, 112], size: 60 }, { at: [150, 24], size: 45 }];
 
@@ -230,11 +234,35 @@ function drain(): void {
   }
   // Where the ground falls by itself, water takes the steepest way.
   for (let q = 0; q < count; q++) { const k = order[q]!; let best = 0; for (let n = 0; n < 8; n++) { const m = k + NEIGHBOURS[n]!, s = (level[k]! - level[m]!) / STEPS[n]!; if (s > best) { best = s; receiver[k] = m; stepTo[k] = STEPS[n]!; } } }
+  great.forEach((k, i) => { if (i) { const to = great[i - 1]!, off = Math.abs(k - to); receiver[k] = to; stepTo[k] = off === 1 || off === COLS ? 1 : Math.SQRT2; } });
   flow.set(rain);
   for (let q = count - 1; q >= 0; q--) { const k = order[q]!; flow[receiver[k]!]! += flow[k]!; }
 }
+const cellOf = (p: XY): number => Math.round(p[1] - SOUTHERN) * COLS + Math.round(p[0] - WESTERN);
+/** The cells of the great river from the sea to its spring: it keeps to the sketch, winding as it goes. */
+const great = ((): number[] => {
+  const from = cellOf(GREAT_RIVER[0]!), to = cellOf(GREAT_RIVER.at(-1)!), cost = new Float64Array(CELLS).fill(Infinity), back = new Int32Array(CELLS).fill(-1); cost[from] = 0; heap.size = 0; heap.push(0, from);
+  while (heap.size) {
+    const k = heap.pop(); if (k === to) break;
+    for (let n = 0; n < 8; n++) {
+      const m = k + NEIGHBOURS[n]!, off = toPath(X(m), Y(m), GREAT_RIVER); if (off > 9) continue;
+      const total = cost[k]! + STEPS[n]! * Math.max(0.12, 1 + (off / 6) ** 2 * 0.5 + 1.5 * noise(X(m) / 4.5, Y(m) / 4.5, 83) + 0.5 * noise(X(m) / 11, Y(m) / 11, 84) + (land[m] ? 0 : 3));
+      if (total < cost[m]!) { cost[m] = total; back[m] = k; heap.push(total, m); }
+    }
+  }
+  const cells: number[] = []; for (let k = to; k !== -1; k = back[k]!) cells.push(k);
+  // Only the last cell before the land is at sea.
+  return cells.slice(cells.findIndex((k) => land[k]) - 1);
+})();
+const greatIndex = new Map(great.map((k, i) => [k, i]));
+if (great.slice(1).some((k) => !land[k])) throw new Error('The great river runs through the sea.');
+// Springs and snow of the whole massif feed it from the start.
+rain[great.at(-1)!]! += 2500;
 console.time('erosion');
 for (let pass = 0; pass < 90; pass++) {
+  // Its valley falls steadily towards the sea, whatever the ground around it does.
+  const top = height.reduce((a, b) => Math.max(a, b), 0);
+  great.forEach((k, i) => { if (i) height[k] = Math.min(height[k]!, top * (0.0004 * i + 0.16 * (i / great.length) ** 2.6)); });
   drain();
   for (let q = 0; q < count; q++) {
     const k = order[q]!, r = receiver[k]!, wear = 0.3 * Math.sqrt(flow[k]!) / stepTo[k]!;
@@ -282,7 +310,7 @@ for (let k = 0; k < CELLS; k++) if (lakeField[k]! > 0) lakeField[k]! += 0.5 * no
 for (const ring of contours(lakeField, COLS, ROWS, 1)) if (Math.abs(ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]!; return sum + a[0] * b[1] - a[1] * b[0]; }, 0)) > 12) lakes.push(simplifyRing(smoothRing(ring), 0.06).map(([x, y]) => [round(x), round(y)] as XY));
 
 // Rivers: from the sea up along the larger branch each time; what is left over are the tributaries.
-interface River { flow: number; path: XY[]; }
+interface River { flow: number; path: XY[]; great?: true; }
 const rivers: River[] = [], used = new Uint8Array(CELLS), upstreamOf = new Map<number, number[]>();
 for (let k = 0; k < CELLS; k++) if (riverCell[k]) { const list = upstreamOf.get(receiver[k]!); if (list) list.push(k); else upstreamOf.set(receiver[k]!, [k]); }
 const mouths = [...upstreamOf].flatMap(([to, from]) => land[to] ? [] : from).sort((a, b) => flow[b]! - flow[a]!);
@@ -290,15 +318,18 @@ const starts: [number, number][] = mouths.map((k) => [receiver[k]!, k]);
 while (starts.length) {
   const [end, first] = starts.shift()!, path: number[] = [end]; let k: number | undefined = first;
   while (k !== undefined) { path.push(k); used[k] = 1; const from: number[] = (upstreamOf.get(k) ?? []).sort((a, b) => flow[b]! - flow[a]!); for (const other of from.slice(1)) starts.push([k, other]); k = from[0]; }
-  if (path.length < 9) continue;
+  if (path.length < 9 || greatIndex.has(first)) continue;
   rivers.push({ flow: Math.round(flow[first]!), path: simplify(curve(relax(path.reverse().map(place))), 0.05).map(([x, y]) => [round(x), round(y)] as XY) });
 }
+const greatPath = simplify(curve(relax([...great].reverse().map((k, i) => i ? place(k) : NODE.marseille), 1)), 0.05).map(([x, y]) => [round(x), round(y)] as XY);
+rivers.unshift({ flow: Math.round(flow[great[1]!]!), path: greatPath, great: true });
 console.log(`${rivers.length} rivers, ${rivers.reduce((s, r) => s + r.path.length, 0)} points; ${lakes.length} lakes; the largest river carries ${Math.round(Math.max(...rivers.map((r) => r.flow)))}`);
 
 // ---------------------------------------------------------------------------------------------------------- borders
-const cellOf = (p: XY): number => Math.round(p[1] - SOUTHERN) * COLS + Math.round(p[0] - WESTERN);
 /** Ground already taken by a border, and next to one: two borders may meet at a point, but not run side by side. */
 const taken = new Float32Array(CELLS);
+const take = (cells: readonly number[]): void => { for (const k of cells) { taken[k] = 40; for (const n of NEIGHBOURS) taken[k + n] = Math.max(taken[k + n]!, 5); } };
+take(great);
 function route(course: Course): XY[] {
   const from = course.from ?? course.fromSea!, to = course.to ?? course.toSea!, guide = [from, ...(course.via ?? []), to];
   if (course.straight) return [from, to];
@@ -327,11 +358,12 @@ function route(course: Course): XY[] {
   }
   const cells: number[] = []; for (let k = b; k !== -1; k = back[k]!) cells.push(k);
   if (cells.at(-1) !== a) throw new Error(`No way from ${from} to ${to}.`);
-  for (const k of cells) { taken[k] = 40; for (const n of NEIGHBOURS) taken[k + n] = Math.max(taken[k + n]!, 5); }
+  take(cells);
   const path = cells.reverse().map(place); path[0] = from; path[path.length - 1] = to;
   return simplify(curve(relax(path)), 0.05);
 }
-const borders = Object.fromEntries(Object.entries(BORDERS).map(([id, courses]) => [id, courses.flatMap((course, i) => route(course).slice(i ? 1 : 0)).map(([x, y]) => [round(x), round(y)] as XY)]));
+const borders: Record<string, XY[]> = Object.fromEntries(Object.entries(BORDERS).map(([id, courses]) => [id, courses.flatMap((course, i) => route(course).slice(i ? 1 : 0)).map(([x, y]) => [round(x), round(y)] as XY)]));
+borders.marseilleGerman = [...greatPath, GREAT_RIVER.at(-1)!];
 console.log(`${Object.keys(borders).length} borders, ${Object.values(borders).reduce((s, p) => s + p.length, 0)} points`);
 
 // ----------------------------------------------------------------------------------------------------------- relief

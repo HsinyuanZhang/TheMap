@@ -1,0 +1,15 @@
+/* The part of maplibre-gl.css that this page uses: the canvas and the scale bar. The library's other controls, popups and markers are not on it. */
+.maplibregl-map { font: 12px/20px Helvetica Neue, Arial, Helvetica, sans-serif; overflow: hidden; position: relative; -webkit-tap-highlight-color: rgb(0 0 0 / 0); -webkit-touch-callout: none; }
+.maplibregl-canvas { position: absolute; left: 0; top: 0; }
+.maplibregl-canvas-container.maplibregl-interactive { cursor: grab; user-select: none; -webkit-user-select: none; }
+.maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate .maplibregl-canvas { touch-action: pan-x pan-y; }
+.maplibregl-canvas-container.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: pinch-zoom; }
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: none; }
+.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right { position: absolute; pointer-events: none; z-index: 2; }
+.maplibregl-ctrl-bottom-left { bottom: 0; left: 0; }
+.maplibregl-ctrl { clear: both; pointer-events: auto; transform: translate(0); }
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: 0 0 10px 10px; float: left; }
+.maplibregl-ctrl-scale { background-color: hsla(0, 0%, 100%, 0.75); font-size: 10px; white-space: nowrap; border-color: #333; border-style: none solid solid; border-width: medium 2px 2px; padding: 0 5px; color: #333; box-sizing: border-box; }
+.maplibregl-boxzoom { background: #fff; border: 2px dotted #202020; height: 0; left: 0; opacity: 0.5; position: absolute; top: 0; width: 0; }
+.maplibregl-crosshair, .maplibregl-crosshair .maplibregl-interactive, .maplibregl-crosshair .maplibregl-interactive:active { cursor: crosshair; }

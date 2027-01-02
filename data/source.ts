@@ -672,15 +672,16 @@ const nearestShore = (target: XY): XY => coastline.reduce((best, point) =>
   Math.hypot(point[0] - target[0], point[1] - target[1]) < Math.hypot(best[0] - target[0], best[1] - target[1]) ? point : best);
 
 /**
- * Two unnamed watercourses. The larger rises in the hills beyond the northern border, crosses the reserve and
- * reaches the sea at the head of the Fleet Port's harbour bay, which is why there is a harbour there. The smaller
- * drains the wooded east of the reserve to the south coast. Neither runs through the city itself.
+ * Two rivers of middling size, still unnamed. Both rise in the mountains that Monaco, Marseille, the Ottoman lands and
+ * Germany share and come down through Marseille's hills into the reserve. The northern one crosses it from end to end and
+ * reaches the sea at the head of the Fleet Port's harbour bay, which is why there is a harbour there. The eastern one
+ * turns south past New Brunswick to the ocean. Neither runs through the built-up city.
  */
 export const rivers: readonly RiverDefinition[] = [
-  { id: "river-north", widthStart: 18, widthEnd: 85, coordinates: waterway([[27.5, 41.5], [26.6, 39.2], [25.2, 37.3], [24.9, 35.2], [23.9, 33.4],
-    [22.4, 31.8], [20.8, 30.5], [18.9, 29.6], [17, 29.3], [15.4, 29], [13.9, 28.5], [12.4, 28.9], [10.8, 28.4], [9.2, 28.7], [7.6, 28.1],
+  { id: "river-north", widthStart: 40, widthEnd: 260, coordinates: waterway([[59, 33.5], [55.5, 32.4], [52.5, 33.3], [49, 32.6], [46, 31.2], [43, 31.9], [40, 31], [37.4, 31.6],
+    [35, 30.6], [32.6, 31.5], [30.2, 31], [28, 32.1], [25.6, 31.9], [23.4, 31.2], [20.8, 30.5], [18.9, 29.6], [17, 29.3], [15.4, 29], [13.9, 28.5], [12.4, 28.9], [10.8, 28.4], [9.2, 28.7], [7.6, 28.1],
     [6.1, 28.4], nearestShore([4.3, 28.3])], 51) },
-  { id: "river-east", widthStart: 8, widthEnd: 28, coordinates: waterway([[35, 12.4], [33.6, 11], [32.9, 9.2], [32.2, 7], [32.4, 4.8], [33, 2.9],
+  { id: "river-east", widthStart: 40, widthEnd: 220, coordinates: waterway([[56.5, 14.5], [53.5, 15.6], [51, 14.8], [48, 16], [45, 15.4], [42.4, 16.2], [39.8, 15], [37.4, 15.3], [35.4, 14], [34.3, 12.4], [33.4, 10.8], [32.9, 9.2], [32.2, 7], [32.4, 4.8], [33, 2.9],
     [33.3, 1.5], nearestShore([33.2, 0.5])], 52) },
 ];
 

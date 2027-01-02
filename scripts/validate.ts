@@ -1109,6 +1109,18 @@ assert.equal(stationIds.size, sourceStations.length, 'station ids are generated 
 assert.ok([...stationIds].every((id) => !contentIds.has(id)), 'metro stations must use their own panel data');
 
 assert.equal(sourceDistricts.length, 11);
+{
+  const courses = datasets.get('terrain')!.features, path = (features: readonly Feature<Geometry | null, Properties>[]): [number, number][] => features.flatMap((item) => (item.geometry as LineString).coordinates.map(localPosition));
+  // The great river rises where four countries meet and is the border between Marseille and Germany as far as the sea.
+  const great = path(courses.filter((item) => item.properties?.great === 1)), border = path(datasets.get('boundaries')!.features.filter((item) => item.properties?.id === 'country-marseilleGerman'));
+  const apart = (p: [number, number], line: [number, number][]): number => Math.min(...line.slice(1).map((end, i) => distanceToSegment(p, line[i]!, end)));
+  assert.ok(great.length > 40 && great.every((p) => apart(p, border) < 0.9), 'the great river must follow the border between Marseille and Germany');
+  // Two rivers come from outside, cross Monaco and end at its coast.
+  for (const id of ['river-north', 'river-east']) {
+    const course = path(courses.filter((item) => item.properties?.river === id)), within = course.map((p) => booleanPointInPolygon(point(p), { type: 'Polygon', coordinates: [monacoRing] }));
+    assert.ok(!within[0] && within.filter(Boolean).length > course.length * 0.3 && apart(course.at(-1)!, monacoRing) < 0.05, `${id} must cross Monaco to the sea`);
+  }
+}
 assert.equal(sourceLand.length, 13, 'Monaco, the twelve named places around it and the countries that are only outlined');
 assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['belgium', 'congo', 'ethiopia', 'genoa', 'germany', 'hollywood', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'scandinavia', 'serbia']);
 assert.equal(new Set(sourcePoints.map((point) => point.id)).size, sourcePoints.length, 'source POI ids must be unique');

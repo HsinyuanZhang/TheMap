@@ -1,4 +1,4 @@
-import { portDocks, portSite } from '../data/hollywood-sites';
+import { portQuay } from '../data/hollywood-sites';
 
 /**
  * What a city block is used for, and the buildings that stand on it seen from above.
@@ -206,15 +206,15 @@ export function themeParkAt(a: number, b: number, rx: number, ry: number, random
 const BOXES: readonly RGB[] = [[205, 106, 90], [84, 132, 184], [226, 164, 84], [104, 162, 128], [176, 182, 194], [236, 236, 238]];
 /** The harbour seen from above: cranes along the quays, stacks of containers behind them, sheds further back and tanks at the eastern end. */
 export function harbourAt(a: number, b: number, random: (i: number, j: number, salt: number) => number, pixel: number): Mark[] {
-  const marks: Mark[] = [], south = -portSite.depth / 2;
+  const marks: Mark[] = [];
   const add = (color: RGB, inside: number, strength = 1): void => { const cover = clamp(inside / pixel + 0.5) * strength; if (cover > 0) marks.push({ color, cover }); };
-  // How far inland from the nearest quay, counting the sides and ends of the docks.
-  let inland = b - south, along = a;
-  for (const [west, east, north] of portDocks) {
-    const dx = Math.max(west - a, 0, a - east), dy = Math.max(b - north, 0), d = hypot(dx, dy);
-    if (d < inland) { inland = d; along = dx > dy ? b : a; }
+  // How far from the nearest quay, and how far along it.
+  let inland = Infinity, along = 0;
+  for (let i = 1; i < portQuay.length; i++) {
+    const [x, y] = portQuay[i - 1]!, dx = portQuay[i]![0] - x, dy = portQuay[i]![1] - y, length = Math.sqrt(dx * dx + dy * dy);
+    const at = Math.max(0, Math.min(length, ((a - x) * dx + (b - y) * dy) / length)), ex = a - x - dx * at / length, ey = b - y - dy * at / length, d = Math.sqrt(ex * ex + ey * ey);
+    if (d < inland) { inland = d; along = at; }
   }
-  if (portSite.width / 2 - Math.abs(a) < inland) { inland = portSite.width / 2 - Math.abs(a); along = b; }
   add([240, 240, 243], 0.1 - inland);
   if (inland < 0.1) { // cranes reach out over the edge of the quay
     const u = along / 0.15 - Math.floor(along / 0.15) - 0.5;
@@ -222,9 +222,9 @@ export function harbourAt(a: number, b: number, random: (i: number, j: number, s
     return marks;
   }
   if (b > 0.4) return marks; // the railway and the main road
-  if (a > 1.98 && b > -0.72) {
-    const s = 0.13, i = Math.floor(a / s), j = Math.floor(b / s), inside = i >= 16 && i < 20 && j >= -5 && j < 2, d = inside ? 0.046 - hypot(a - (i + 0.5) * s, b - (j + 0.5) * s) : -1;
-    add([206, 226, 190], Math.min(0.34 - b, a - 2, 2.6 - a, b + 0.7)); add([168, 174, 188], d); add([246, 247, 250], d - 0.006); add([222, 226, 234], d - 0.026);
+  if (a > 1.74 && b > -0.46) {
+    const s = 0.13, i = Math.floor(a / s), j = Math.floor(b / s), inside = i >= 14 && i < 17 && j >= -3 && j < 2, d = inside ? 0.046 - hypot(a - (i + 0.5) * s, b - (j + 0.5) * s) : -1;
+    add([206, 226, 190], Math.min(0.34 - b, a - 1.76, 2.27 - a, b + 0.43)); add([168, 174, 188], d); add([246, 247, 250], d - 0.006); add([222, 226, 234], d - 0.026);
   } else if (b > 0.14) {
     const w = 0.24, i = Math.floor(a / w), u = a - i * w, hall = Math.min(u - 0.014, w - 0.014 - u, b - 0.165, 0.365 - b);
     add([150, 166, 192], hall); add(random(i, 3, 931) < 0.5 ? [196, 210, 230] : [214, 218, 228], hall - 0.004); add([176, 192, 216], Math.min(hall - 0.004, 0.002 - Math.abs(b - 0.265)));

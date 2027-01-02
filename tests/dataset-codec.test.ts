@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { browserDataset } from '../scripts/map-data-plugin';
+import { browserDataset, simplified } from '../scripts/map-data-plugin';
+import { segmentDistance, toKm } from '../src/world-model';
 import { isPackedDataset, packDataset, unpackDataset } from '../src/dataset-codec';
 import { DatasetLoader, datasetNames, type Dataset } from '../src/dataset-loader';
 
@@ -34,4 +35,16 @@ test('the loader accepts packed and plain collections alike', async () => {
   const parks = await read('parks');
   assert.deepEqual(await new DatasetLoader('/', async () => packDataset(parks)).load('parks'), parks);
   assert.deepEqual(await new DatasetLoader('/', async () => parks).load('parks'), parks);
+});
+
+test('lines and blocks are thinned out by less than can be seen, and keep their ends', async () => {
+  for (const name of ['metro_lines', 'roads'] as const) for (const { geometry } of (await read(name)).features) {
+    if (geometry.type !== 'LineString') continue;
+    const sent = simplified(geometry.coordinates), line = sent.map(toKm);
+    assert.deepEqual([sent[0], sent.at(-1)], [geometry.coordinates[0], geometry.coordinates.at(-1)]);
+    for (const p of geometry.coordinates) { const [x, y] = toKm(p); assert.ok(line.length === 1 || Math.min(...line.slice(1).map((end, i) => segmentDistance(x, y, line[i]!, end))) <= 0.0005); }
+  }
+  const blocks = await read('blocks'), thinned = browserDataset('blocks', blocks), corners = (data: Dataset): number => data.features.reduce((sum, f) => sum + (f.geometry.type === 'Polygon' ? f.geometry.coordinates.flat().length : 0), 0);
+  assert.equal(thinned.features.length, blocks.features.length);
+  assert.ok(corners(thinned) < corners(blocks) / 2);
 });

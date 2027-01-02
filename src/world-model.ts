@@ -1,9 +1,8 @@
 import { districtUse, manhattanUse, type BlockUse } from './city-fabric';
 import type { Geometry, Position } from 'geojson';
 import type { Dataset, MapDatasets } from './dataset-loader';
-import { beverlyHeight, smooth } from './terrain-elevation';
+import { beverlyCrest, beverlyHeight, smooth } from './terrain-elevation';
 import { centralTerrain } from '../data/phase4-config';
-import { beverlyHills } from '../data/beverly-hills';
 import { commerce, onSite, portSite } from '../data/hollywood-sites';
 
 export type XY = readonly [number, number];
@@ -18,10 +17,21 @@ export function worldHash(x: number, y: number, salt = 0): number {
   return ((h ^ h >>> 16) >>> 0) / 4294967296;
 }
 export function noise(x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), u = smooth(x - i), v = smooth(y - j);
+  const i = Math.floor(x), j = Math.floor(y), s = x - i, t = y - j, u = s * s * (3 - 2 * s), v = t * t * (3 - 2 * t);
   const a = worldHash(i, j) * (1 - u) + worldHash(i + 1, j) * u;
   const b = worldHash(i, j + 1) * (1 - u) + worldHash(i + 1, j + 1) * u;
   return a * (1 - v) + b * v;
+}
+/** A height and how fast it changes eastwards and northwards, per km. */
+export interface Slope { height: number; east: number; north: number; }
+/** Adds `weight` times the noise at a point scaled by `scale`, and its slope, to `into`. A slope too fine for the spacing it is measured over is softened accordingly. */
+function addNoise(into: Slope, x: number, y: number, scale: number, weight: number, spacing = 0): void {
+  const i = Math.floor(x), j = Math.floor(y), s = x - i, t = y - j, u = s * s * (3 - 2 * s), v = t * t * (3 - 2 * t);
+  const a = worldHash(i, j), b = worldHash(i + 1, j), c = worldHash(i, j + 1), d = worldHash(i + 1, j + 1), south = a + (b - a) * u, north = c + (d - c) * u;
+  const phase = Math.PI * scale * spacing, steep = weight * scale * (phase < 0.05 ? 1 : phase < Math.PI ? Math.sin(phase) / phase : 0);
+  into.height += weight * (south + (north - south) * v);
+  into.east += steep * 6 * s * (1 - s) * ((b - a) * (1 - v) + (d - c) * v);
+  into.north += steep * 6 * t * (1 - t) * (north - south);
 }
 interface Shape { rings: XY[][]; properties: Record<string, string | number | boolean>; id: number; outline: Outline[]; }
 interface Segment { a: XY; b: XY; width: number; }
@@ -40,6 +50,8 @@ export class SpatialIndex<T> {
   at(x: number, y: number): readonly T[] { return this.cells.get(cellKey(Math.floor(x / this.size), Math.floor(y / this.size))) ?? NONE; }
 }
 const NONE: readonly never[] = [];
+/** Streets and fields are laid out quarter by quarter; the sea and the open country have neither. */
+const OPEN_COUNTRY = { angle: 0, id: 0, edge: 0 } as const;
 /** Land outside the eleven districts that have been drawn: open country, painted from climate and relief alone. */
 const OUTER_LAND: ReadonlySet<string> = new Set(['ottoman', 'marseille', 'hollywood', 'foreign']);
 /** Numbers on a grid without edges, stored in blocks of 32 by 32 so that a filled-in grid costs a few bytes a point instead of a map entry. */
@@ -61,37 +73,65 @@ class Lattice<T extends Float64Array | Uint8Array> {
 /**
  * Distance to a set of line segments, capped at `reach`. Exact close to the lines, where it draws edges;
  * further away it is interpolated between lazily measured lattice points, which is all a soft gradient needs.
+ * Where the lattice is too coarse, within `exactWithin`, a second one five times finer takes over until the lines are really near.
  */
 export class DistanceField {
   private readonly far: SpatialIndex<Segment>;
   private readonly near: SpatialIndex<Segment>;
   private readonly nearReach: number;
+  private readonly close: SpatialIndex<Segment> | undefined;
+  private readonly fineLattice: number;
   /** Measured distances; NaN where nothing has been measured yet. */
   private readonly nodes = new Lattice(() => new Float64Array(1024).fill(NaN));
+  private readonly fineNodes = new Lattice(() => new Float64Array(1024).fill(NaN));
   constructor(private readonly reach: number, private readonly lattice: number, private readonly exactWithin: number) {
     this.nearReach = Math.min(reach, exactWithin + lattice * 1.5);
-    this.far = new SpatialIndex<Segment>(Math.max(1, reach / 3)); this.near = new SpatialIndex<Segment>(Math.max(0.25, this.nearReach));
+    this.far = new SpatialIndex<Segment>(Math.max(1, reach / 3)); this.near = new SpatialIndex<Segment>(Math.max(0.25, this.nearReach / 2));
+    this.fineLattice = lattice / 5;
+    if (exactWithin >= lattice) this.close = new SpatialIndex<Segment>(this.fineLattice * 4);
   }
   add(a: XY, b: XY): void {
     const segment = { a, b, width: 0 }, west = Math.min(a[0], b[0]), south = Math.min(a[1], b[1]), east = Math.max(a[0], b[0]), north = Math.max(a[1], b[1]);
     this.far.insert(segment, west - this.reach, south - this.reach, east + this.reach, north + this.reach);
     this.near.insert(segment, west - this.nearReach, south - this.nearReach, east + this.nearReach, north + this.nearReach);
+    const closeReach = this.fineLattice * 4;
+    this.close?.insert(segment, west - closeReach, south - closeReach, east + closeReach, north + closeReach);
   }
   private nearest(index: SpatialIndex<Segment>, x: number, y: number): number {
-    let d = this.reach;
-    for (const s of index.at(x, y)) { const v = segmentDistance(x, y, s.a, s.b); if (v < d) d = v; }
+    const segments = index.at(x, y);
+    let least = this.reach * this.reach;
+    for (let i = 0; i < segments.length; i++) {
+      const { a, b } = segments[i], px = x - a[0], py = y - a[1], dx = b[0] - a[0], dy = b[1] - a[1], along = (px * dx + py * dy) / (dx * dx + dy * dy || 1);
+      const t = along < 0 ? 0 : along > 1 ? 1 : along, ex = px - dx * t, ey = py - dy * t, d = ex * ex + ey * ey;
+      if (d < least) least = d;
+    }
+    return Math.sqrt(least);
+  }
+  private fineNode(i: number, j: number): number {
+    const values = this.fineNodes.chunk(i, j), at = Lattice.index(i, j);
+    let d = values[at];
+    if (d !== d) { d = this.nearest(this.near, i * this.fineLattice, j * this.fineLattice); values[at] = d; }
     return d;
+  }
+  /** Within `exactWithin` or a little more. */
+  private finely(x: number, y: number): number {
+    if (!this.close) return this.nearest(this.near, x, y);
+    const u = x / this.fineLattice, v = y / this.fineLattice, i = Math.floor(u), j = Math.floor(v);
+    const a = this.fineNode(i, j), b = this.fineNode(i + 1, j), c = this.fineNode(i, j + 1), d = this.fineNode(i + 1, j + 1);
+    if (Math.min(a, b, c, d) < this.fineLattice * 2.5) return this.nearest(this.close, x, y);
+    const fu = u - i, fv = v - j;
+    return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
   }
   private node(i: number, j: number): number {
     const values = this.nodes.chunk(i, j), at = Lattice.index(i, j);
     let d = values[at];
-    if (Number.isNaN(d)) { d = this.nearest(this.far, i * this.lattice, j * this.lattice); values[at] = d; }
+    if (d !== d) { d = this.nearest(this.far, i * this.lattice, j * this.lattice); values[at] = d; }
     return d;
   }
   at(x: number, y: number): number {
     const u = x / this.lattice, v = y / this.lattice, i = Math.floor(u), j = Math.floor(v);
     const a = this.node(i, j), b = this.node(i + 1, j), c = this.node(i, j + 1), d = this.node(i + 1, j + 1);
-    if (Math.min(a, b, c, d) < this.exactWithin) return this.nearest(this.near, x, y);
+    if (Math.min(a, b, c, d) < this.exactWithin) return this.finely(x, y);
     const fu = u - i, fv = v - j;
     return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
   }
@@ -163,12 +203,13 @@ function indexShapes(data: Dataset, size: number): SpatialIndex<Shape> {
 export function segmentDistance(x: number, y: number, a: XY, b: XY): number {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+  const ex = x - a[0] - dx * t, ey = y - a[1] - dy * t;
+  return Math.sqrt(ex * ex + ey * ey);
 }
 function paths(g: Geometry): XY[][] {
   return g.type === 'LineString' ? [g.coordinates.map(toKm)] : g.type === 'MultiLineString' ? g.coordinates.map(r => r.map(toKm)) : [];
 }
-export interface WorldSample { district: string; surface: Surface; use?: BlockUse; elevation: number; density: number; angle: number; quarter: number; quarterEdge: number; tone: number; field: number; fieldEdge: number; part: string; }
+export interface WorldSample { district: string; surface: Surface; use?: BlockUse; /** In metres, and only within Monaco: elsewhere nothing on the ground depends on it, and it is left at 0. */ elevation: number; density: number; angle: number; quarter: number; quarterEdge: number; tone: number; field: number; fieldEdge: number; part: string; }
 /** Districts whose built-up density is modelled rather than read from block data. */
 const URBAN_BASE: Readonly<Record<string, number>> = {
   central: 0.52, 'the-market': 0.5, uptown: 0.44, 'st-germain': 0.4, brooklyn: 0.38, harlem: 0.36, richmond: 0.17,
@@ -195,13 +236,25 @@ class WorldRelief {
     }
   }
   /** Smoothly interpolated; negative at sea. */
-  at(x: number, y: number): number {
+  at(x: number, y: number, slope?: Slope): number {
+    if (slope) slope.height = slope.east = slope.north = 0;
     const east = (x - this.west) / this.step, north = (y - this.south) / this.step, u = Math.max(1, Math.min(this.columns - 3.001, east)), v = Math.max(1, Math.min(this.rows - 3.001, north));
     // Off the grid there is only sea, which goes on getting deeper.
-    if (u !== east || v !== north) { const edge = Math.min(0, this.values[Math.floor(v) * this.columns + Math.floor(u)]); return -Math.min(12, Math.sqrt(edge * edge + 2.25 * Math.hypot(u - east, v - north) * this.step)); }
+    if (u !== east || v !== north) { const edge = Math.min(0, this.values[Math.floor(v) * this.columns + Math.floor(u)]); return -Math.min(12, Math.sqrt(edge * edge + 2.25 * Math.sqrt((u - east) ** 2 + (v - north) ** 2) * this.step)); }
     const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, n = this.columns, values = this.values;
     const a0 = (1 - s) ** 3 / 6, a1 = (3 * s * s * s - 6 * s * s + 4) / 6, a3 = s * s * s / 6, a2 = 1 - a0 - a1 - a3;
     const b0 = (1 - t) ** 3 / 6, b1 = (3 * t * t * t - 6 * t * t + 4) / 6, b3 = t * t * t / 6, b2 = 1 - b0 - b1 - b3;
+    if (slope) {
+      const e0 = -((1 - s) ** 2) / 2, e1 = (3 * s * s - 4 * s) / 2, e3 = s * s / 2, e2 = -e0 - e1 - e3, n0 = -((1 - t) ** 2) / 2, n1 = (3 * t * t - 4 * t) / 2, n3 = t * t / 2, n2 = -n0 - n1 - n3;
+      let height = 0, along = 0, across = 0;
+      for (let r = 0; r < 4; r++) {
+        const k = (j + r - 1) * n + i, p = values[k - 1], q = values[k], g = values[k + 1], h = values[k + 2], level = p * a0 + q * a1 + g * a2 + h * a3;
+        const b = r === 0 ? b0 : r === 1 ? b1 : r === 2 ? b2 : b3;
+        height += level * b; along += (p * e0 + q * e1 + g * e2 + h * e3) * b; across += level * (r === 0 ? n0 : r === 1 ? n1 : r === 2 ? n2 : n3);
+      }
+      slope.height = height; slope.east = along / this.step; slope.north = across / this.step;
+      return height;
+    }
     const row = (k: number): number => values[k - 1] * a0 + values[k] * a1 + values[k + 1] * a2 + values[k + 2] * a3, k = j * n + i;
     return row(k - n) * b0 + row(k) * b1 + row(k + n) * b2 + row(k + 2 * n) * b3;
   }
@@ -227,10 +280,16 @@ export class WorldModel {
   /** For each quarter-kilometre cell without an outline, one more than the place of its district in `names`; 0 where it is not known yet. */
   private readonly uniform = new Lattice(() => new Uint8Array(1024));
   private readonly names: string[] = [];
+  /** The middles of the nine quarters round the last place asked about. */
+  private readonly seeds = new Float64Array(18);
+  private seedColumn = NaN;
+  private seedRow = NaN;
   private readonly cores: Core[] = [];
+  private readonly bustles = new Lattice(() => new Float64Array(1024).fill(NaN));
   private readonly towns: XY[] = [];
   readonly stadium: XY | undefined;
   private readonly urbanBlocks = new Map<string, UrbanBlock>();
+  private blockColumn = NaN; private blockRow = NaN; private blockQuarter = NaN; private blockDistrict = ''; private lastBlock: UrbanBlock | undefined;
   private readonly airfield: XY | undefined;
   private readonly relief: WorldRelief | undefined;
   private readonly rivers = new DistanceField(5, 0.5, 0.3);
@@ -352,15 +411,26 @@ export class WorldModel {
     if (district === 'hollywood') return this.hollywoodDensityAt(x, y);
     const base = URBAN_BASE[district];
     if (base === undefined) return 0;
-    let peak = 0;
-    for (const core of this.cores) {
-      const d = ((x - core.x) ** 2 + (y - core.y) ** 2) / (2 * core.spread * core.spread);
-      if (d < 5) peak = Math.max(peak, core.peak * Math.exp(-d));
-    }
+    // How busy the surroundings are changes slowly: it is worked out every 100 m and runs evenly in between.
+    const u = x * 10, v = y * 10, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const peak = (this.bustle(i, j) * (1 - fu) + this.bustle(i + 1, j) * fu) * (1 - fv) + (this.bustle(i, j + 1) * (1 - fu) + this.bustle(i + 1, j + 1) * fu) * fv;
     const grain = (noise(x * 0.33 + 11, y * 0.33 + 5) - 0.5) * 0.18 + (noise(x * 1.1 + 3, y * 1.1 + 17) - 0.5) * 0.12 + (noise(x * 2.9 + 7, y * 2.9 + 1) - 0.5) * 0.1;
     const airfield = this.airfield ? 0.4 + 0.6 * smooth((Math.hypot(x - this.airfield[0], y - this.airfield[1]) - 2.9) / 1.5) : 1;
     // Streets stop where the fields start: at its edge the town is built or it is not.
     return this.fringeAt(x, y) > 0.5 ? Math.max(0, Math.min(1, (Math.max(base, peak) + grain) * airfield)) : 0;
+  }
+  private bustle(i: number, j: number): number {
+    const values = this.bustles.chunk(i, j), at = Lattice.index(i, j);
+    let peak = values[at];
+    if (peak !== peak) {
+      peak = 0;
+      for (const core of this.cores) {
+        const d = ((i / 10 - core.x) ** 2 + (j / 10 - core.y) ** 2) / (2 * core.spread * core.spread);
+        if (d < 5) peak = Math.max(peak, core.peak * Math.exp(-d));
+      }
+      values[at] = peak;
+    }
+    return peak;
   }
   /** How level Hollywood's ground is: 1 on the built-up eastern end, 0 in the mountains that fill its west. */
   hollywoodLevelAt(x: number, y: number): number {
@@ -385,12 +455,18 @@ export class WorldModel {
   }
   quarterAt(x: number, y: number, district = this.districtAt(x, y)): { angle: number; id: number; edge: number } {
     let distance = Infinity, second = Infinity, qi = 0, qj = 0;
-    const cx = Math.floor(x / 2), cy = Math.floor(y / 2);
-    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) {
-      const dx = x - (i + 0.2 + 0.6 * worldHash(i, j, 1)) * 2, dy = y - (j + 0.2 + 0.6 * worldHash(i, j, 2)) * 2;
-      const d = dx * dx + dy * dy;
-      if (d < distance) { second = distance; distance = d; qi = i; qj = j; }
-      else second = Math.min(second, d);
+    const cx = Math.floor(x / 2), cy = Math.floor(y / 2), seeds = this.seeds;
+    if (cx !== this.seedColumn || cy !== this.seedRow) {
+      this.seedColumn = cx; this.seedRow = cy;
+      for (let k = 0; k < 9; k++) {
+        const i = cx - 1 + Math.floor(k / 3), j = cy - 1 + k % 3;
+        seeds[k * 2] = (i + 0.2 + 0.6 * worldHash(i, j, 1)) * 2; seeds[k * 2 + 1] = (j + 0.2 + 0.6 * worldHash(i, j, 2)) * 2;
+      }
+    }
+    for (let k = 0; k < 9; k++) {
+      const dx = x - seeds[k * 2], dy = y - seeds[k * 2 + 1], d = dx * dx + dy * dy;
+      if (d < distance) { second = distance; distance = d; qi = cx - 1 + Math.floor(k / 3); qj = cy - 1 + k % 3; }
+      else if (d < second) second = d;
     }
     const id = worldHash(qi, qj, 3);
     const degrees = district === 'central' ? centralTerrain.angleDegrees : district === 'manhattan' ? (y >= 3.55 ? 0 : x < 2.75 ? 24 : 2) : (id - 0.5) * 75;
@@ -421,6 +497,8 @@ export class WorldModel {
   }
   /** The use of a whole street block, decided once at its centre so that it never changes halfway across. */
   urbanBlockAt(district: string, quarter: number, col: number, row: number, x: number, y: number): UrbanBlock {
+    // Neighbouring points mostly lie in the same block.
+    if (col === this.blockColumn && row === this.blockRow && quarter === this.blockQuarter && district === this.blockDistrict) return this.lastBlock!;
     const key = `${district}:${quarter}:${col}:${row}`;
     let block = this.urbanBlocks.get(key);
     if (!block) {
@@ -429,15 +507,13 @@ export class WorldModel {
       if (this.urbanBlocks.size > 20000) this.urbanBlocks.clear();
       this.urbanBlocks.set(key, block);
     }
+    this.blockColumn = col; this.blockRow = row; this.blockQuarter = quarter; this.blockDistrict = district; this.lastBlock = block;
     return block;
   }
   private beverlyRidge(x: number, y: number): number {
-    const ridge = Math.pow(beverlyHills.reduce((sum, hill) => {
-      const dx = (x - hill.center[0]) / hill.sigmaX, dy = (y - hill.center[1]) / hill.sigmaY;
-      return sum + Math.pow(hill.peak * Math.exp(-0.5 * (dx * dx + dy * dy)), 4);
-    }, 0), 0.25);
+    const ridge = beverlyCrest(x, y);
     const detail = noise(x * 0.8, y * 0.8) * 0.7 + noise(x * 2.5, y * 2.5) * 0.3 - 0.5;
-    return ridge * 0.85 + beverlyHeight(x, y) * 0.15 + detail * 60;
+    return ridge * 0.85 + beverlyHeight(x, y, ridge) * 0.15 + detail * 60;
   }
   private forestAt(x: number, y: number, district: string, inside: boolean, height: number): boolean {
     if (district === 'beverly') {
@@ -479,9 +555,9 @@ export class WorldModel {
    * Whether open country is wooded. The same rule holds on both sides of the border, so the landscape carries
    * on across it, and across the reserve line too: rolling noise, denser in the hills near the border, thinner in the dry north.
    */
-  wildAt(x: number, y: number): boolean {
+  wildAt(x: number, y: number, aridity = this.aridityAt(x, y)): boolean {
     const upland = noise(x * 0.21 + 5, y * 0.21 + 2) * 0.55 + noise(x * 0.62 + 1, y * 0.62 + 8) * 0.3 + noise(x * 1.9, y * 1.9) * 0.1 + noise(x * 5.3, y * 5.3) * 0.05;
-    return upland + 0.05 * (1 - smooth(this.borderDistance(x, y) / 6)) > 0.69 + 0.4 * this.aridityAt(x, y);
+    return upland + 0.05 * (1 - smooth(this.borderDistance(x, y) / 6)) > 0.69 + 0.4 * aridity;
   }
   elevationAt(x: number, y: number, district = this.districtAt(x, y)): number {
     if (district === 'beverly') return beverlyHeight(x, y);
@@ -507,29 +583,49 @@ export class WorldModel {
     };
   }
   /** Whether a point lies in the window where the Beverly hills rise. */
-  hilly(x: number, y: number): boolean { return Math.min(x - 14.4, 30.2 - x, y - 1.6, 10.1 - y) > 0; }
+  hilly(x: number, y: number): boolean { return x > 14.4 && x < 30.2 && y > 1.6 && y < 10.1; }
   reliefAt(x: number, y: number, context: ReliefContext): number {
     if (context.kind === 'sea') return 0;
     const window = Math.min(x - 14.6, 30 - x, y - 1.8, 9.9 - y);
     const beverly = window > 0 ? this.beverlyRidge(x, y) * smooth(window / 2.4) : 0;
     if (context.kind === 'city') return 8 + beverly * context.shore;
-    const rolling = 8 + 70 * (noise(x * 0.24, y * 0.24) * 0.25 + noise(x * 0.75, y * 0.75) * 0.5 + noise(x * 1.8, y * 1.8) * 0.25);
+    const rolling = context.kind === 'foreign' && context.far === 1 ? 0 : 8 + 70 * (noise(x * 0.24, y * 0.24) * 0.25 + noise(x * 0.75, y * 0.75) * 0.5 + noise(x * 1.8, y * 1.8) * 0.25);
     if (context.kind === 'reserve') return (6 + (rolling - 6) * context.rise + beverly) * context.shore;
     if (!context.far) return (rolling + beverly) * context.shore;
     // The surveyed relief of the world, with the detail a one-kilometre grid leaves out.
     const height = Math.max(0, this.worldHeightAt(x, y)), grain = (noise(x * 0.9 + 4, y * 0.9) - 0.5) * 0.6 + (noise(x * 2.3, y * 2.3 + 9) - 0.5) * 0.3 + (noise(x * 5.7 + 3, y * 5.7) - 0.5) * 0.1;
     return (lerp(rolling, height + grain * (26 + 0.16 * height), context.far) + beverly) * context.shore;
   }
+  /** The height and the slope of open country in one go; `spacing` is how far apart, in km, the points lie between which the slope counts. */
+  slopeAt(x: number, y: number, context: ReliefContext, spacing: number): Slope {
+    const { kind, far, shore, rise } = context, ground: Slope = { height: 0, east: 0, north: 0 };
+    if (far < 1 || kind !== 'foreign') {
+      addNoise(ground, x * 0.24, y * 0.24, 0.24, 17.5); addNoise(ground, x * 0.75, y * 0.75, 0.75, 35); addNoise(ground, x * 1.8, y * 1.8, 1.8, 17.5, spacing);
+      ground.height += 8;
+      if (kind === 'reserve') { ground.height = (6 + (ground.height - 6) * rise) * shore; ground.east *= rise * shore; ground.north *= rise * shore; return ground; }
+    }
+    if (far) {
+      const world: Slope = { height: 0, east: 0, north: 0 }, rough: Slope = { height: -0.5, east: 0, north: 0 };
+      this.relief?.at(x, y, world);
+      if (world.height < 0) world.height = world.east = world.north = 0;
+      addNoise(rough, x * 0.9 + 4, y * 0.9, 0.9, 0.6); addNoise(rough, x * 2.3, y * 2.3 + 9, 2.3, 0.3, spacing); addNoise(rough, x * 5.7 + 3, y * 5.7, 5.7, 0.1, spacing);
+      const reach = 26 + 0.16 * world.height, steeper = 1 + 0.16 * rough.height;
+      ground.height = lerp(ground.height, world.height + rough.height * reach, far);
+      ground.east = lerp(ground.east, world.east * steeper + rough.east * reach, far); ground.north = lerp(ground.north, world.north * steeper + rough.north * reach, far);
+    }
+    ground.height *= shore; ground.east *= shore; ground.north *= shore;
+    return ground;
+  }
   shadingElevationAt(x: number, y: number, district: string): number {
     return this.reliefAt(x, y, this.reliefContext(x, y, district));
   }
   sample(x: number, y: number): WorldSample {
-    const district = this.districtAt(x, y), q = this.quarterAt(x, y, district);
+    const district = this.districtAt(x, y), q = district === 'sea' || district === 'foreign' || district === 'ottoman' || district === 'marseille' ? OPEN_COUNTRY : this.quarterAt(x, y, district);
     const candidates = this.surfaces.at(x, y);
     const kinds: string[] = candidates.length ? candidates.filter(s => contains(s, x, y)).map(s => String(s.properties.kind)) : NONE as unknown as string[];
     let field = district === 'reserve' ? this.fieldAt(x, y, q) : { id: 0, tone: 0, edge: 0 };
-    const elevation = this.elevationAt(x, y, district);
-    const nearby = this.blocks.at(x, y), block = nearby.length ? nearby.find(s => contains(s, x, y)) : undefined;
+    const outside = district === 'sea' || OUTER_LAND.has(district), elevation = outside ? 0 : this.elevationAt(x, y, district);
+    const nearby = outside ? NONE : this.blocks.at(x, y), block = nearby.length ? nearby.find(s => contains(s, x, y)) : undefined;
     let surface: Surface = 'lowrise', density = 0;
     if (district === 'sea') surface = kinds.includes('pier') ? 'pier' : 'sea';
     else if (district === 'hollywood') {
@@ -537,7 +633,7 @@ export class WorldModel {
       const [a, b] = onSite(portSite, x, y);
       if (kinds.includes('harbour')) surface = 'harbour';
       // The rest of the harbour island is green.
-      else if (Math.abs(a) < 3.5 && Math.abs(b) < 2.2) surface = b > 0.78 && b + noise(x * 1.9, y * 1.9 + 4) * 0.9 + noise(x * 6, y * 6) * 0.3 > 1.5 ? 'wood' : 'park';
+      else if (Math.abs(a) < 4.8 && Math.abs(b) < 2.6) surface = noise(x * 1.5 + 3, y * 1.5 + 4) * 0.7 + noise(x * 5, y * 5) * 0.3 > 0.36 ? 'wood' : 'park';
       else if (kinds.includes('themepark')) surface = 'themepark';
       else if (kinds.includes('studio')) surface = 'studio';
       // Villas climb a little way up the foot of the mountains.
@@ -580,6 +676,6 @@ export class WorldModel {
       ? manhattanUse(String(block.properties.block_id), String(block.properties.zone)) : undefined;
     return { district, surface, ...(use ? { use } : {}), elevation, density, angle: q.angle, quarter: q.id, quarterEdge: q.edge,
       tone: field.tone, field: field.id, fieldEdge: field.edge,
-      part: ['airport-aircraft', 'airport-pier', 'runway', 'airport-taxiway', 'airport-apron'].find(k => kinds.includes(k)) ?? '' };
+      part: !kinds.length ? '' : ['airport-aircraft', 'airport-pier', 'runway', 'airport-taxiway', 'airport-apron'].find(k => kinds.includes(k)) ?? '' };
   }
 }

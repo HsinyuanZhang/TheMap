@@ -161,6 +161,8 @@ export class MapController {
     onError: ErrorHandler,
     panel: HTMLElement,
     onHover?: HoverHandler,
+    /** Where to open; the whole city if it is left out. */
+    camera?: CameraSnapshot,
   ) {
     this.datasets = datasets;
     this.contentIds = contentIds;
@@ -185,10 +187,14 @@ export class MapController {
       dragRotate: true,
       touchPitch: true,
       attributionControl: false,
-      canvasContextAttributes: { antialias: true },
+      // On a dense screen the pixels themselves are fine enough: smoothing them again would take four times the graphics memory for nothing.
+      canvasContextAttributes: { antialias: window.devicePixelRatio < 2 },
+      pixelRatio: Math.min(window.devicePixelRatio, 2.5),
       // A ground tile takes up to 9 MB on the graphics card. Fewer are kept out of view; they come back from the painter's own, compressed cache.
       maxTileCacheZoomLevels: 2,
     });
+    // The opening view is set before the first tile is asked for, so that no ground is painted for a view nobody sees.
+    if (camera) this.restoreCamera(camera); else this.fitInitialBounds();
     this.map.on('styleimagemissing', ({ id }) => {
       if (this.map.hasImage(id)) return;
       const image = createLabelImage(id) ?? createRegionalBlockPattern(id);
@@ -210,13 +216,13 @@ export class MapController {
     this.map.on('pitch', () => this.applyRenderingState());
     this.map.addControl(new ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left');
     this.ready = new Promise((resolve) => {
-      this.map.once('load', () => {
+      // As soon as the layers are there the map can be used; the ground goes on filling in.
+      this.map.once('style.load', () => {
         try {
           this.installHitTesting();
           this.applyLayerVisibility();
           this.setSelectedId(this.selectedId);
           this.applyLensVisuals();
-          this.fitInitialBounds();
           this.updateLayout();
         } catch (error) {
           this.onError(error instanceof Error ? error.message : '地图图层加载失败。');
@@ -483,7 +489,7 @@ export class MapController {
   }
 
   updateLayout(): void {
-    const refitOverview = this.isOverview && this.map.isStyleLoaded();
+    const refitOverview = this.isOverview;
     this.applyingLayout = true;
     try {
       this.map.resize();

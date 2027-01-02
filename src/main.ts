@@ -675,8 +675,10 @@ async function start(): Promise<void> {
       showMapError,
       panelElement,
       handleHover,
+      parseHashState(location.hash).camera,
     );
     mapController.map.once('idle', () => {
+      performance.mark('map-idle');
       void loadLazyCollections();
       void loadMarkdown().catch(() => undefined);
       mapController?.map.on('zoom', () => { void loadLazyCollections(); });

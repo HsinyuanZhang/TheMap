@@ -36,16 +36,16 @@ npm run build
 
 ## 数据的传输格式
 
-正式构建时，`scripts/map-data-plugin.ts` 把 `public/data/` 的 GeoJSON 转成紧凑格式放进 `dist/assets/data/`，文件名带内容哈希，浏览器可以长期缓存。格式和还原方法在 `src/dataset-codec.ts`，还原后的坐标与原文件逐位相同。页面不读取的内容（保留地的农田地块、楼房的校验编号）不发送。开发服务器和 `npm run build:map` 仍直接读取 GeoJSON。
+正式构建时，`scripts/map-data-plugin.ts` 把 `public/data/` 的 GeoJSON 转成紧凑格式放进 `dist/assets/data/`，文件名带内容哈希，浏览器可以长期缓存。格式和还原方法在 `src/dataset-codec.ts`，还原后的坐标与送出的逐位相同。道路、地铁线和街区在送出前去掉多余的点，偏差不到半米；陆地、城区和边界共用边线，保持原样。页面不读取的内容（保留地的农田地块、楼房的校验编号）不发送。开发服务器和 `npm run build:map` 仍直接读取 GeoJSON。
 
 ## 地面底图
 
-地面由 `src/terrain-painter.ts` 在浏览器的 Worker 里按瓦片绘制。每个像素只取那里的地表颜色，再按地形加上明暗，上面不叠任何小图形；街道和田埂按像素面积过滤，缩小以后融成一片色调。地表是什么由 `src/world-model.ts` 决定：
+地面由 `src/terrain-painter.ts` 在浏览器的 Worker 里按瓦片绘制。每个像素只取那里的地表颜色，再按地形加上明暗，上面不叠任何小图形；颜色先在 8 像素一格的网上计算，只在地面有变化的地方逐级细分到每个像素，中间平滑过渡，所以开阔的海和田野几乎不花时间；街道和田埂按像素面积过滤，缩小以后融成一片色调。地表是什么由 `src/world-model.ts` 决定：
 
 - 海岸线、陆地边界、城市与保留地的界线都来自 `data/source.ts`，画成不规则的自然线形。曼哈顿区的岸线保持原样。
 - 城区的建筑密度在商业核心、地标和地铁站附近最高，向保留地的界线变疏。建成区的边缘不与界线重合，最多后退两公里左右。
 - 地形和地表在陆地边界两侧是连续的，边界只是画在上面的一条线。
-- 好莱坞区在海峡对岸，单独手工布置：商业区、迪士尼乐园和影视工业区的位置在 `data/hollywood-sites.ts`，道路、跨海隧道和地名在 `data/hollywood.ts`；规则由 `scripts/hollywood-validation.ts` 检查，城区原有的规则不套用到它。
+- 好莱坞区在海峡对岸，单独手工布置：商业区、迪士尼乐园、影视工业区和巴尔的摩岛（港）的位置在 `data/hollywood-sites.ts`，岛的海岸、道路、铁路、跨海隧道和地名在 `data/hollywood.ts`；规则由 `scripts/hollywood-validation.ts` 检查，城区原有的规则不套用到它。
 - 摩纳哥以外的世界按作者手绘示意图布局，单位同为公里。`scripts/survey-world.ts` 里写着两块大陆的轮廓、山脉走向和国界的交点；运行 `npm run survey:world`（约十秒）会用水流侵蚀模拟算出海岸、山脉、河流和湖泊，并让国界沿山脊与河流走，结果存入 `data/world-survey.json`。改动布局后要重新运行并提交这个文件。`data/world.ts` 再把它拼成各国，接到摩纳哥的海岸和边界上。摩纳哥、好莱坞区和马赛按实际大小画，其余按示意图放大一倍。干旱的北方由 `src/world-model.ts` 的 `aridityAt` 决定，国名位置在 `src/map-overlays.ts` 的 `WORLD_NAMES`，各国颜色在 `src/map-style.ts` 的 `COUNTRY_COLORS`。
 - 两条未命名的河流定义在 `data/source.ts` 的 `rivers` 中，随 `terrain` 数据输出，由样式里的 `rivers` 图层绘制。
 - 中央公园是中央区里一条纵向的长公园，南端到海岸，范围由 `data/source.ts` 的 `centralPark` 给出；园内的湖定义在 `data/generate.ts` 的 `parkLakes` 中。

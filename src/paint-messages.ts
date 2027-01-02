@@ -15,7 +15,9 @@ export type PaintRequest =
   | { kind: 'tile'; id: number; revision: number; key: string; z: number; x: number; y: number; buildings: boolean; pixelRatio: number };
 export type PaintResponse =
   | { kind: 'first'; revision: number; data: ArrayBuffer }
-  | { kind: 'tile'; id: number; revision: number; key: string; data: ArrayBuffer }
+  | { kind: 'tile'; id: number; image: ImageBitmap }
+  /** The same tile, compressed, for the cache. Follows when the worker has nothing more urgent to do. */
+  | { kind: 'kept'; revision: number; key: string; data: ArrayBuffer }
   | { kind: 'error'; id?: number; error: string };
 
 /** Stands in for the first view until a worker has painted it. Served by the paint protocol: some hosts refuse to fetch data: and blob: addresses. */
