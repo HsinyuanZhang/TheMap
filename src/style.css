@@ -6,8 +6,8 @@
   --gold: #8e8e93;
   --gold-bright: #0a6fe0;
   --gold-soft: rgba(10, 132, 255, 0.12);
-  --panel-top: rgba(255, 255, 255, 0.9);
-  --panel-bot: rgba(249, 249, 251, 0.92);
+  --panel-top: rgba(255, 255, 255, 0.97);
+  --panel-bot: rgba(249, 249, 251, 0.98);
   --line: rgba(60, 60, 67, 0.16);
   --line-soft: rgba(60, 60, 67, 0.1);
   --ocean: #a0cff4;
@@ -57,8 +57,6 @@ svg.icon { display: inline-block; flex: none; vertical-align: middle; }
     0 0 0 0.5px rgba(0, 0, 0, 0.07),
     0 8px 28px rgba(0, 0, 0, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   color: var(--ink);
 }
 
@@ -74,9 +72,8 @@ svg.icon { display: inline-block; flex: none; vertical-align: middle; }
   align-items: center;
   gap: 12px;
   padding: 0 14px;
-  background: rgba(255, 255, 255, 0.84);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px);
-  backdrop-filter: saturate(1.6) blur(18px);
+  /* Nearly solid instead of frosted: a blur over a moving map has to be worked out again for every frame. */
+  background: rgba(247, 251, 255, 0.95);
   border-bottom: 1px solid rgba(60, 60, 67, 0.14);
   box-shadow: 0 1px 12px rgba(0, 0, 0, 0.08);
   font-variant-numeric: tabular-nums;

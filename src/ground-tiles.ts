@@ -11,7 +11,7 @@ export interface GroundTiles {
   zooms: Record<string, { x: number; y: number; columns: number; marks: string }>;
 }
 /** Every country and all seas are painted up to this zoom, Monaco beyond it. */
-export const WORLD_ZOOM = 10;
+export const WORLD_ZOOM = 11;
 export const MARK = 5;
 const at = (ground: GroundTiles, z: number, x: number, y: number): string | undefined => {
   const zoom = ground.zooms[z], column = x - (zoom?.x ?? 0), row = y - (zoom?.y ?? 0);

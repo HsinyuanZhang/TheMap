@@ -21,7 +21,7 @@ const tasks: Task[] = [
     entries: ['data/build.ts', 'scripts/validate.ts', ...dataTests],
     steps: [['--import', 'tsx', 'data/build.ts'], ['--import', 'tsx', 'scripts/validate.ts'], test(dataTests)],
   },
-  { name: 'ground', files: ['public/data/*.geojson'], entries: painterTests, steps: [test(painterTests)] },
+  { name: 'ground', files: ['public/data/*.geojson', 'ground/index.json'], entries: [...painterTests, 'scripts/ground.ts'], steps: [test(painterTests), ['--import', 'tsx', 'scripts/ground.ts', '--check']] },
 ];
 const record = resolve('data/checked.json');
 

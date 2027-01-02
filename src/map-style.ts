@@ -173,10 +173,10 @@ function borderRibbon(side: 'left' | 'right'): LayerSpecification {
   } as LayerSpecification;
 }
 
-function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecification['sources'] {
+function sourceData(datasets: MapDatasets, paintTiles: string[], paintTileSize: number): StyleSpecification['sources'] {
   return {
     'paint-first': { type: 'image', url: BLANK_IMAGE, coordinates: FIRST_COORDINATES },
-    'painted-terrain': { type: 'raster', tiles: paintTiles, tileSize: PAINT.tileSize, minzoom: PAINT.minzoom, maxzoom: PAINT.maxzoom },
+    'painted-terrain': { type: 'raster', tiles: paintTiles, tileSize: paintTileSize, minzoom: PAINT.minzoom, maxzoom: PAINT.maxzoom },
     land: { type: 'geojson', data: datasets.land },
     districts: { type: 'geojson', data: datasets.districts },
     parks: { type: 'geojson', data: datasets.parks },
@@ -197,7 +197,7 @@ function sourceData(datasets: MapDatasets, paintTiles: string[]): StyleSpecifica
   } as StyleSpecification['sources'];
 }
 
-export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = ['paint://0/{z}/{x}/{y}?revision=1&buildings=1&pixelRatio=1']): StyleSpecification {
+export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedId?: string, paintTiles = ['paint://0/{z}/{x}/{y}?revision=1&buildings=1&pixelRatio=1'], paintTileSize: number = PAINT.tileSize): StyleSpecification {
   const blockTypeColor = blockTypeColorExpression();
   const inManhattan = expression(['==', ['get', 'flatManhattan'], 1]);
   const layers: LayerSpecification[] = [
@@ -438,7 +438,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
       'fog-ground-blend': 0.55,
       'atmosphere-blend': 0,
     },
-    sources: sourceData(datasets, paintTiles),
+    sources: sourceData(datasets, paintTiles, paintTileSize),
     layers,
   };
 }

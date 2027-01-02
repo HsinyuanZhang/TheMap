@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Position } from 'geojson';
 import type { Plugin } from 'vite';
 import { datasetNames, initialDatasetNames, type Dataset, type DatasetName } from '../src/dataset-loader';
 import { packDataset } from '../src/dataset-codec';
+import { MARK, type GroundTiles } from '../src/ground-tiles';
 import { litePage } from './lite-page';
 import { segmentDistance, toKm, type XY } from '../src/world-model';
 
@@ -46,10 +47,23 @@ export function browserDataset(name: DatasetName, data: Dataset): Dataset {
   return data;
 }
 
+/** The list of ground tiles that `npm run build:ground` has painted, as the browser reads it. */
+export function groundList(index: Record<string, [string, string]>, relief: string): GroundTiles {
+  const zooms: GroundTiles['zooms'] = {}, tiles = Object.entries(index).filter(([id]) => id !== 'first').map(([id, [, mark]]) => ({ at: id.split('/').map(Number), mark }));
+  for (const z of new Set(tiles.map(({ at }) => at[0]!))) {
+    const here = tiles.filter(({ at }) => at[0] === z), xs = here.map(({ at }) => at[1]!), ys = here.map(({ at }) => at[2]!);
+    const x = Math.min(...xs), y = Math.min(...ys), columns = Math.max(...xs) - x + 1, rows = Math.max(...ys) - y + 1, marks = Array<string>(columns * rows).fill('.'.repeat(MARK));
+    for (const { at, mark } of here) marks[(at[2]! - y) * columns + at[1]! - x] = mark;
+    zooms[z] = { x, y, columns, marks: marks.join('') };
+  }
+  return { base: 'assets/ground/', first: `assets/ground/first-${index.first![1]}.webp`, relief, zooms };
+}
 /** In a production build, sends the map data packed, under names that change with the contents, so that browsers can keep it for good. */
 export function mapDataPlugin(): Plugin {
   const files = new Map<DatasetName, { fileName: string; source: string }>();
+  let relief: { fileName: string; source: string } | undefined;
   let outDir = 'dist', lite = '';
+  const list = resolve('ground/index.json'), painted = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) as Record<string, [string, string]> : undefined;
   return {
     name: 'map-data',
     apply: 'build',
@@ -58,15 +72,26 @@ export function mapDataPlugin(): Plugin {
       for (const name of datasetNames) {
         const data = JSON.parse(readFileSync(resolve('public/data', `${name}.geojson`), 'utf8')) as Dataset;
         all[name] = data;
-        const source = JSON.stringify(packDataset(browserDataset(name, data)));
+        let sent = browserDataset(name, data);
+        if (painted && name === 'terrain') {
+          // Only painting on the spot needs the relief of the world.
+          const isRelief = (feature: Dataset['features'][number]): boolean => feature.properties.kind === 'world-relief', source = JSON.stringify(data.features.find(isRelief));
+          relief = { fileName: `assets/data/relief-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.json`, source };
+          sent = { ...sent, features: sent.features.filter((feature) => !isRelief(feature)) };
+        }
+        const source = JSON.stringify(packDataset(sent));
         const hash = createHash('sha256').update(source).digest('hex').slice(0, 10);
         files.set(name, { fileName: `assets/data/${name}-${hash}.json`, source });
       }
       lite = litePage(all);
-      return { define: { __MAP_DATA_FILES__: JSON.stringify(Object.fromEntries([...files].map(([name, file]) => [name, file.fileName]))) } };
+      return { define: {
+        __MAP_DATA_FILES__: JSON.stringify(Object.fromEntries([...files].map(([name, file]) => [name, file.fileName]))),
+        ...(painted && relief ? { __GROUND_TILES__: JSON.stringify(groundList(painted, relief.fileName)) } : {}),
+      } };
     },
     configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
     generateBundle() {
+      if (relief) this.emitFile({ type: 'asset', ...relief });
       for (const { fileName, source } of files.values()) this.emitFile({ type: 'asset', fileName, source });
       this.emitFile({ type: 'asset', fileName: 'lite.html', source: lite });
     },
@@ -75,7 +100,7 @@ export function mapDataPlugin(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler: (_, { bundle }) => {
-        const workers = Object.keys(bundle ?? {}).filter((file) => /worker-[\w-]+\.m?js$/.test(file)).map((file) => `/${file}`);
+        const workers = Object.keys(bundle ?? {}).filter((file) => /worker-[\w-]+\.m?js$/.test(file) && !(painted && file.includes('paint-worker'))).map((file) => `/${file}`);
         return [
           ...initialDatasetNames.map((name) => ({
             tag: 'link', attrs: { rel: 'preload', as: 'fetch', type: 'application/json', crossorigin: 'anonymous', href: `/${files.get(name)!.fileName}` }, injectTo: 'head' as const,
@@ -84,6 +109,11 @@ export function mapDataPlugin(): Plugin {
         ];
       },
     },
-    closeBundle() { rmSync(resolve(outDir, 'data'), { recursive: true, force: true }); },
+    closeBundle() {
+      rmSync(resolve(outDir, 'data'), { recursive: true, force: true });
+      if (!painted) return;
+      mkdirSync(resolve(outDir, 'assets/ground'), { recursive: true });
+      for (const [id, [, mark]] of Object.entries(painted)) copyFileSync(resolve('ground', `${id}.webp`), resolve(outDir, `assets/ground/${id.replaceAll('/', '-')}-${mark}.webp`));
+    },
   };
 }

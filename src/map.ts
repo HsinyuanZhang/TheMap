@@ -35,7 +35,8 @@ import { applyMapRenderState, mapRenderState } from './map-render-state';
 import { layerIds, type LayerGroup } from './map-layer-groups';
 import { createRegionalBlockPattern } from './block-patterns';
 import { deferRegionalPatternLayers, registerRegionalPatternsBeforeLayers } from './regional-pattern-layers';
-import { PaintProtocol } from './paint-protocol';
+import { groundTileSize } from './ground-tiles';
+import { PaintProtocol, preparedGround } from './paint-protocol';
 import { MAP_ZOOM } from './map-lod';
 import { LOCAL_IDEOGRAPH_FONT, overlaySources, displayLabels, tagManhattanGeometry, metroOpacity } from './map-overlays';
 import { createLabelImage, labelImageIds, labelImageOptions } from './map-label-images';
@@ -173,8 +174,8 @@ export class MapController {
     this.onHover = onHover;
     this.onError = onError;
     this.panel = panel;
-    this.painter = new PaintProtocol(datasets, onError);
-    const initialStyle = deferRegionalPatternLayers(createMapStyle(siteBase(), datasets, undefined, this.painter.tiles()));
+    this.painter = new PaintProtocol(datasets, onError, siteBase());
+    const initialStyle = deferRegionalPatternLayers(createMapStyle(siteBase(), datasets, undefined, this.painter.tiles(), preparedGround ? groundTileSize(window.devicePixelRatio) : undefined));
     if (MAP_ONLY) initialStyle.style.glyphs = 'glyphs://{fontstack}/{range}';
     this.map = new MapLibreMap({
       container,
