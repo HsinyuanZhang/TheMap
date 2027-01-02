@@ -146,6 +146,10 @@ function showMapError(reason?: unknown): void {
   const detail = reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : '';
   console.error('Map failed to start:', reason);
   mapError.textContent = `地图没有正常启动，请刷新页面重试。${detail ? `（${detail}）` : ''}`;
+  const lite = document.createElement('a');
+  lite.href = '/lite';
+  lite.textContent = '打开轻量示意图';
+  mapError.append(' ', lite);
   mapError.hidden = false;
 }
 

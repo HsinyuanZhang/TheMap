@@ -17,6 +17,7 @@ const metroWidth = expr(['interpolate', ['linear'], ['zoom'], 7.2, 2, 12, 2.8]);
 const metroOffset = (half: number): unknown[] => ['*', ['get', 'offset'], half];
 const lineColor = expr(['match', ['get', 'id'], ...Object.entries(METRO_COLORS).flat(), ['get', 'color']]);
 const placeFilter = (extra: unknown[]): ExpressionSpecification => expr(['all', ['==', ['get', 'annotationType'], 'place'], extra]);
+const railStations = ['in', ['get', 'id'], ['literal', ['monaco-station', 'marseille-station']]];
 const important = ['in', ['get', 'id'], ['literal', OVERVIEW_PLACES]];
 /** Below this zoom the whole territory is about as wide as a phone, and a district's name is set small and close. */
 export const FAR_LABEL_ZOOM = 9.5;
@@ -40,12 +41,13 @@ const neighborAnchors: Record<string, readonly [number, number]> = { ottoman: [1
 
 interface NamedPoint { name: string; at: readonly [number, number]; kind: 'country' | 'home' | 'part' | 'city' | 'sea' | 'continent' | 'tall'; near?: boolean; }
 /** The names of the world map, in km. Those marked `near` also show from close up; the others have a label of their own there. */
-const WORLD_NAMES: readonly NamedPoint[] = [
+export const WORLD_NAMES: readonly NamedPoint[] = [
   { name: '摩纳哥', at: [17, 15], kind: 'home' }, { name: '好莱坞区', at: [-22, 11.5], kind: 'part', near: true },
   { name: '奥斯曼', at: [72, 104], kind: 'country' }, { name: '尼日利亚', at: [127, 196], kind: 'country', near: true }, { name: '刚果', at: [202, 204], kind: 'country', near: true }, { name: '埃塞俄比亚', at: [216, 118], kind: 'country', near: true },
   { name: '德意志', at: [186, -14], kind: 'country', near: true }, { name: '热那亚', at: [236, 58], kind: 'country', near: true }, { name: '塞尔维亚', at: [258, 8], kind: 'country', near: true },
-  { name: '比利时', at: [170, -126], kind: 'country', near: true }, { name: '马扎尔岛', at: [296, 130], kind: 'country', near: true }, { name: '马赛', at: [110, -19], kind: 'city', near: true },
-  { name: '欧罗巴', at: [212, -76], kind: 'continent' }, { name: '斯堪的纳维亚', at: [-106, -98], kind: 'tall' }, { name: '太平洋', at: [48, -128], kind: 'sea' },
+  { name: '比利时', at: [170, -126], kind: 'country', near: true }, { name: '马扎儿', at: [296, 130], kind: 'country', near: true }, { name: '马赛', at: [110, -19], kind: 'city', near: true },
+  { name: '斯维阿', at: [-88, 8], kind: 'country', near: true }, { name: '卡尔玛', at: [-101, -142], kind: 'country', near: true }, { name: '荷兰', at: [-69, -68], kind: 'country', near: true }, { name: '哥本哈根', at: [-50, -168], kind: 'country', near: true },
+  { name: '欧罗巴', at: [212, -76], kind: 'continent' }, { name: '斯堪的纳维亚', at: [-143, -102], kind: 'tall' }, { name: '太平洋', at: [48, -128], kind: 'sea' },
 ];
 const SEA_NAMES: readonly NamedPoint[] = [{ name: '太平洋', at: [19, -4.5], kind: 'sea' }, { name: '海峡', at: [-5.4, 9], kind: 'sea' }];
 function namedPoints(names: readonly NamedPoint[]): Dataset {
@@ -179,7 +181,8 @@ export function roadLayers(): LayerSpecification[] {
   );
   // A railway: a dark line with light gaps, as on a town plan.
   layers.push(
-    { id: 'railways', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'rail'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#6b7080', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 1.3, 12, 2.8, 16, 8]) } },
+    { id: 'rail-tunnels', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'rail-tunnel'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#6b7080', 'line-opacity': 0.6, 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 8.2, 1.2, 12, 2.4, 16, 7]), 'line-dasharray': [2.2, 2.2] } },
+    { id: 'railways', type: 'line', source: 'roads', minzoom: 6.9, filter: ['==', ['get', 'class'], 'rail'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#6b7080', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 6.9, 0.8, 8.2, 1.4, 12, 2.8, 16, 8]) } },
     { id: 'railway-gaps', type: 'line', source: 'roads', minzoom: 9.4, filter: ['==', ['get', 'class'], 'rail'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': expr(['interpolate', ['exponential', 1.6], ['zoom'], 9.4, 0.7, 12, 1.5, 16, 4.6]), 'line-dasharray': [4, 4] } },
   );
   layers.push({ id: 'highway-centerline', type: 'line', source: 'roads', minzoom: MAP_ZOOM.region, filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 7.2, 0.25, 13, 0.5, 20, 1] } });
@@ -265,15 +268,17 @@ export function labelLayers(): LayerSpecification[] {
     // Later layers are placed first: a district's name goes before the shields along the motorways, which repeat.
     district('district-labels', expr(['all', ['==', ['get', 'view'], 'near'], ['!', east]]), false, false, FAR_LABEL_ZOOM),
     { id: 'tunnel-labels', type: 'symbol', source: 'roads', minzoom: 9.8, filter: ['==', ['get', 'class'], 'tunnel'], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9.8, 11, 13, 14], 'text-offset': [0, -1.1], 'text-letter-spacing': 0.1 }, paint: { 'text-color': '#4c5f86', 'text-halo-color': '#c4e2f8', 'text-halo-width': 1.5 } },
+    { id: 'rail-labels', type: 'symbol', source: 'roads', minzoom: 8.6, filter: ['==', ['get', 'class'], 'rail'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': 11, 'text-letter-spacing': 0.1, 'text-offset': [0, 0.9] }, paint: { 'text-color': '#575c6c', 'text-halo-color': '#f4f7f2', 'text-halo-width': 1.5 } },
     plate('hollywood-labels', placeFilter(['==', ['get', 'district'], '好莱坞区']), 10),
     plate('park-labels', placeFilter(['all', ['==', ['get', 'category'], '公园'], ['!', important]]), 11),
     { id: 'town-labels', type: 'symbol', source: 'annotations', minzoom: 9.6, filter: placeFilter(['==', ['get', 'category'], '城镇']),
       layout: { 'text-field': ['get', 'name'], 'text-font': ['DejaVu Sans'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9.6, 11, 13, 15], 'text-anchor': 'top', 'text-offset': [0, 0.7], 'text-letter-spacing': 0.06, 'text-padding': 3 },
       paint: { 'text-color': '#4a4a4c', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
-    plate('other-place-labels', placeFilter(['all', ['!=', ['get', 'district'], '好莱坞区'], ['!=', ['get', 'category'], '地标'], ['!=', ['get', 'category'], '公园'], ['!=', ['get', 'category'], '街道'], ['!=', ['get', 'category'], '城镇'], ['!', important]]), 12.5),
+    plate('other-place-labels', placeFilter(['all', ['!', railStations], ['!=', ['get', 'district'], '好莱坞区'], ['!=', ['get', 'category'], '地标'], ['!=', ['get', 'category'], '公园'], ['!=', ['get', 'category'], '街道'], ['!=', ['get', 'category'], '城镇'], ['!', important]]), 12.5),
     station(false), station(true), metroBadges,
     plate('landmark-labels', placeFilter(['all', ['==', ['get', 'category'], '地标'], ['!', important]]), 11),
     farDistricts,
+    plate('rail-station-labels', placeFilter(railStations), 9.4),
     plate('overview-place-labels', placeFilter(important), MAP_ZOOM.region, true),
   ];
 }

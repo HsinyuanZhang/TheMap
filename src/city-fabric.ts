@@ -1,4 +1,5 @@
 import { portQuay } from '../data/hollywood-sites';
+import { monacoStation } from '../data/stations-main';
 import { crescentGap, stadiumReach, type Stadium } from '../data/stadiums';
 
 /**
@@ -144,6 +145,19 @@ export function fabricAt(use: BlockUse, plot: Plot): Mark[] {
   return marks;
 }
 
+/** Monaco station from above: three ribbed glass vaults over the tracks, platforms running out at both ends, and the square in front. `a` runs along the tracks. */
+export function railStationAt(a: number, b: number, pixel: number): Mark[] {
+  const marks: Mark[] = [], { width, depth, hall } = monacoStation;
+  const add = (color: RGB, inside: number, strength = 1): void => { const cover = clamp(inside / pixel + 0.5) * strength; if (cover > 0) marks.push({ color, cover }); };
+  const ground = box(a, b, -width / 2, -depth / 2, width / 2, depth / 2), throat = box(a, b, -width / 2, -hall / 2, width / 2, hall / 2), shed = box(a, b, -width / 2 + 0.05, -hall / 2, width / 2 - 0.05, hall / 2);
+  add([246, 240, 228], ground); add([250, 250, 250], Math.min(ground, 0.004 - Math.abs(Math.abs(a) - 0.16))); add([150, 205, 134], Math.min(ground - 0.004, 0.008 - Math.hypot((a / 0.032 - Math.round(a / 0.032)) * 0.032, b - 0.122)));
+  const lane = hall / 8, track = Math.abs(b / lane - Math.floor(b / lane) - 0.5) * lane;
+  add([216, 212, 206], throat); add([244, 243, 240], Math.min(throat, track - 0.0062)); add([128, 132, 146], Math.min(throat, 0.0016 - track));
+  const vault = hall / 3, across = (b + hall / 2) / vault, edge = Math.min(across - Math.floor(across), 1 - across + Math.floor(across)) * vault;
+  add([128, 146, 168], shed); add([196, 218, 232], Math.min(shed - 0.003, edge - 0.002)); add([222, 236, 244], Math.min(shed - 0.003, edge - 0.014)); add([244, 250, 252], Math.min(shed - 0.003, 0.001 - Math.abs(a / 0.02 - Math.round(a / 0.02)) * 0.02));
+  const front = box(a, b, -0.07, hall / 2, 0.07, hall / 2 + 0.026); add([176, 130, 104], front); add([214, 172, 142], front - 0.003); add([150, 104, 82], box(a, b, 0.07, hall / 2, 0.084, hall / 2 + 0.014));
+  return marks;
+}
 /** The four stadiums seen from above: the grounds, the roof, a strip of seats in the club's colour, and the pitch. `a` and `b` are km along the stadium's own axes. */
 export function stadiumAt(stadium: Stadium, a: number, b: number, random: (i: number, j: number, salt: number) => number, pixel: number): Mark[] {
   const marks: Mark[] = [], { shape, rx, ry, width, depth, roof, front } = stadium, size = Math.min(rx, ry);

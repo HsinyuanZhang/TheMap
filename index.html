@@ -9,6 +9,7 @@
     <title>摩纳哥地图</title>
   </head>
   <body>
+    <noscript>完整地图需要 JavaScript。<a href="/lite">打开轻量示意图</a></noscript>
     <div id="app">
       <main class="map-shell" aria-label="摩纳哥地图">
         <div id="map" class="map-canvas" aria-label="可缩放、可平移和倾斜的交互地图"></div>
@@ -78,6 +79,7 @@
             <label class="layer-switch"><input type="checkbox" data-layer-toggle="buildings" checked /><span class="layer-label">街区与建筑</span><span class="switch-track" aria-hidden="true"></span></label>
             <label class="layer-switch"><input type="checkbox" data-layer-toggle="places" checked /><span class="layer-label">地标铭牌</span><span class="switch-track" aria-hidden="true"></span></label>
             <label class="layer-switch"><input id="all-buildings-3d" type="checkbox" /><span class="layer-label">全部楼房立体</span><span class="switch-track" aria-hidden="true"></span></label>
+            <a class="lite-link" href="/lite">轻量示意图 →</a>
           </nav>
 
           <details id="map-legend" class="map-legend atlas-panel" aria-label="地图图例">
@@ -151,7 +153,7 @@
                 <div class="help-row"><span class="help-keys"><kbd>?</kbd> <kbd>Esc</kbd></span><span>打开帮助 / 逐层关闭浮窗</span></div>
               </section>
             </div>
-            <p class="help-foot">所有地形纹理、文字、字形与矢量数据均随站点本地提供，不请求任何第三方底图或统计服务。</p>
+            <p class="help-foot">所有地形纹理、文字、字形与矢量数据均随站点本地提供，不请求任何第三方底图或统计服务。网速慢或设备较旧时，可以打开<a href="/lite">轻量示意图</a>。</p>
           </div>
         </div>
 

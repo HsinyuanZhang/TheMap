@@ -5,6 +5,7 @@ import type { Position } from 'geojson';
 import type { Plugin } from 'vite';
 import { datasetNames, initialDatasetNames, type Dataset, type DatasetName } from '../src/dataset-loader';
 import { packDataset } from '../src/dataset-codec';
+import { litePage } from './lite-page';
 import { segmentDistance, toKm, type XY } from '../src/world-model';
 
 /** Half a metre is less than half a pixel at the closest zoom. */
@@ -48,22 +49,26 @@ export function browserDataset(name: DatasetName, data: Dataset): Dataset {
 /** In a production build, sends the map data packed, under names that change with the contents, so that browsers can keep it for good. */
 export function mapDataPlugin(): Plugin {
   const files = new Map<DatasetName, { fileName: string; source: string }>();
-  let outDir = 'dist';
+  let outDir = 'dist', lite = '';
   return {
     name: 'map-data',
     apply: 'build',
     config() {
+      const all = {} as Record<DatasetName, Dataset>;
       for (const name of datasetNames) {
         const data = JSON.parse(readFileSync(resolve('public/data', `${name}.geojson`), 'utf8')) as Dataset;
+        all[name] = data;
         const source = JSON.stringify(packDataset(browserDataset(name, data)));
         const hash = createHash('sha256').update(source).digest('hex').slice(0, 10);
         files.set(name, { fileName: `assets/data/${name}-${hash}.json`, source });
       }
+      lite = litePage(all);
       return { define: { __MAP_DATA_FILES__: JSON.stringify(Object.fromEntries([...files].map(([name, file]) => [name, file.fileName]))) } };
     },
     configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
     generateBundle() {
       for (const { fileName, source } of files.values()) this.emitFile({ type: 'asset', fileName, source });
+      this.emitFile({ type: 'asset', fileName: 'lite.html', source: lite });
     },
     // The first data requests go out together with the script instead of after it has run.
     // The same goes for the workers, which the script would otherwise only ask for once it runs itself.

@@ -11,6 +11,7 @@ import { pointInRing } from '../data/geometry';
 import { hasGroundFootprintAtBidTop, isNumericBuildingKey } from '../data/phase3-invariants';
 import { validatePhase4Data } from './phase4-validation';
 import { validateHollywood } from './hollywood-validation';
+import { validateRailways } from './railway-validation';
 import { precisionSliverArea, validateDistrictTopology } from './district-topology';
 import { validatePlaces } from './validate-places';
 import {
@@ -178,7 +179,7 @@ const landCollection = datasets.get('land')!;
 const districtCollection = datasets.get('districts')!;
 const parkCollection = datasets.get('parks')!;
 /** The city's own features. Hollywood, across the strait, is laid out by hand and has rules of its own in `hollywood-validation.ts`. */
-const inCity = <T extends { features: readonly Feature<Geometry | null, Properties>[] }>(data: T): T => ({ ...data, features: data.features.filter((item) => item.properties?.region !== 'hollywood') });
+const inCity = <T extends { features: readonly Feature<Geometry | null, Properties>[] }>(data: T): T => ({ ...data, features: data.features.filter((item) => item.properties?.region === undefined) });
 const roadCollection = inCity(datasets.get('roads')!);
 const lineCollection = datasets.get('metro_lines')!;
 const stationCollection = datasets.get('metro_stations')!;
@@ -1101,6 +1102,7 @@ for (const building of buildings.filter((item) => ['grid', 'financial', 'reclama
   assert.ok(maxEdge <= 0.12, 'ordinary building footprint edge must not exceed 120 m');
 }
 validateHollywood(datasets as unknown as ReadonlyMap<string, FeatureCollection>);
+validateRailways(datasets as unknown as ReadonlyMap<string, FeatureCollection>);
 const contentIds = await validatePlaces({
   land: landCollection,
   districts: districtCollection,
@@ -1125,8 +1127,8 @@ assert.equal(sourceDistricts.length, 11);
     assert.ok(course[0]![0] > 50 && within.filter(Boolean).length > course.length * 0.3 && apart(course.at(-1)!, monacoRing) < 0.05, `${id} must cross Monaco to the sea`);
   }
 }
-assert.equal(sourceLand.length, 13, 'Monaco, the twelve named places around it and the countries that are only outlined');
-assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['belgium', 'congo', 'ethiopia', 'genoa', 'germany', 'hollywood', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'scandinavia', 'serbia']);
+assert.equal(sourceLand.length, 16, 'Monaco, the fifteen named places around it and the countries that are only outlined');
+assert.deepEqual(sourceLand.flatMap((region) => region.id ?? []).sort(), ['belgium', 'congo', 'copenhagen', 'ethiopia', 'genoa', 'germany', 'holland', 'hollywood', 'kalmar', 'magyar-island', 'marseille', 'nigeria', 'ottoman', 'serbia', 'svea']);
 assert.equal(new Set(sourcePoints.map((point) => point.id)).size, sourcePoints.length, 'source POI ids must be unique');
 assert.equal(new Set(sourceStations.map((station) => station.id)).size, sourceStations.length);
 assert.equal(sourceRoads.filter((road) => road.roadClass === 'motorway').length, 3);

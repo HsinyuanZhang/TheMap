@@ -1,6 +1,7 @@
 import { onSite, portSite, studioLots, themePark } from '../data/hollywood-sites';
 import { stadiums } from '../data/stadiums';
-import { BLOCK_USES, fabricAt, harbourAt, stadiumAt, studioAt, themeParkAt, villaAt, type Mark } from './city-fabric';
+import { monacoStation } from '../data/stations-main';
+import { BLOCK_USES, fabricAt, harbourAt, railStationAt, stadiumAt, studioAt, themeParkAt, villaAt, type Mark } from './city-fabric';
 import { MAP_LIGHT } from './map-light';
 import { smooth } from './terrain-elevation';
 import { noise, toKm, worldHash, type Surface, type WorldModel, type XY } from './world-model';
@@ -243,6 +244,11 @@ export function paintPixels(world: WorldModel, view: PaintView, bleed: number = 
         const away = Math.sqrt((x - stadium.center[0]) ** 2 + (y - stadium.center[1]) ** 2) - Math.sqrt(stadium.width ** 2 + stadium.depth ** 2) / 2;
         clear = Math.min(clear, away);
         if (away < 0) { const [a, b] = onSite(stadium, x, y); for (const mark of stadiumAt(stadium, a, b, worldHash, footprint)) color = blend(color, mark.color, mark.cover); }
+      }
+      {
+        const away = Math.sqrt((x - monacoStation.center[0]) ** 2 + (y - monacoStation.center[1]) ** 2) - monacoStation.width * 0.56;
+        clear = Math.min(clear, away);
+        if (away < 0) { const [a, b] = onSite(monacoStation, x, y); for (const mark of railStationAt(a, b, footprint)) color = blend(color, mark.color, mark.cover); }
       }
       color = color.map(v => v * shade);
       // The Beverly shore is one long beach.

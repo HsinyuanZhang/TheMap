@@ -59,6 +59,14 @@ npm run build
 
 `npx tsx scripts/render-terrain.ts [目录]` 可以不开浏览器，直接把几个参考视角画成 PNG，用来在改动地表规则后快速查看效果。
 
+## 轻量示意图
+
+`/lite` 是一张独立的二维示意图：不加载地图引擎、数据文件或字体，整页压缩后约 15 KB，手机上可直接用两指放大。构建网站时由 `scripts/lite-page.ts` 根据 `public/data` 画出，城区、地铁、铁路、球场和国界会随数据自动更新；文字位置在该文件中手工指定。开发服务器不提供这一页，请先 `npx vite build` 再用 `npm run preview` 查看。
+
+## 铁路
+
+铁路写在 `data/railways.ts`，摩纳哥车站的位置与尺寸写在 `data/stations-main.ts`。滨海铁路从 The Market 的摩纳哥车站沿海岸到马赛；舰队港支线向北到港区；港口支线经海底铁路隧道通往好莱坞区与巴尔的摩岛。`scripts/railway-validation.ts` 检查线路连通、不落水、不急转，并始终靠近海岸。
+
 ## 新增地点
 
 1. 在 `content/places/<id>.md` 新建文件，使用 `id`、`name`、`type`、`district` 四个 frontmatter 字段。

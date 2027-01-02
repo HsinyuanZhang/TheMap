@@ -28,6 +28,6 @@ export function paintingData(data: MapDatasets): MapDatasets {
   const none = emptyDataset();
   return {
     ...data, roads: none, metro_lines: none, labels: none, buildings: none, trees: none,
-    surface: { ...data.surface, features: data.surface.features.filter((feature) => !['farm', 'ship', 'stadium', 'stadium-stand'].includes(String(feature.properties.kind))) },
+    surface: { ...data.surface, features: data.surface.features.filter((feature) => !['farm', 'ship', 'stadium', 'stadium-stand', 'rail-station'].includes(String(feature.properties.kind))) },
   };
 }

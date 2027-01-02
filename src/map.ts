@@ -45,6 +45,7 @@ import {
   type MapLensId,
 } from './map-lenses';
 import type { CameraSnapshot } from './view-state';
+import { CONTINENTS } from './continents';
 
 export type { Dataset, MapDatasets } from './dataset-loader';
 
@@ -317,7 +318,7 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
+      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
       'transfer-stations', 'normal-stations',
       'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'tunnels', 'district-fill', 'land-fill',
     ];
@@ -632,7 +633,7 @@ export class MapController {
   focusPlace(id: string, initial = false): void {
     const duration = initial ? 0 : 850;
     const padding = this.getCameraPadding();
-    const district = findById(this.datasets.districts, id), neighbour = findById(this.datasets.land, id);
+    const district = findById(this.datasets.districts, id), neighbour = (CONTINENTS[id] ?? [id]).flatMap((part) => findById(this.datasets.land, part));
     if (district.length > 0 || neighbour.length > 0) {
       this.isOverview = false;
       const points = (district.length > 0 ? district : neighbour).flatMap((feature) => positions(feature.geometry));

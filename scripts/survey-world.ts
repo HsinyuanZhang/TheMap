@@ -56,6 +56,12 @@ const BORDERS: Record<string, Course[]> = {
   genoaGerman: [{ from: NODE.genoa, to: NODE.serbia, via: [[203, 58], [216, 40]] }],
   genoaSerbia: [{ from: NODE.serbia, toSea: [305, 38], via: [[250, 30], [268, 32]] }],
   serbiaGerman: [{ from: NODE.serbia, toSea: [318, -24], via: [[234, 8], [250, -10], [270, -20]] }],
+  // The western continent. Svea has the north, as far as the gap in the main range and the long river that rises behind it; Kalmar the south; Holland the low
+  // coast between that river's mouth and the next stream; and Copenhagen a cape between two river mouths with the islands off it.
+  sveaKalmar: [{ fromSea: [-152, -41], to: [-106, -46], via: [[-138, -42.5], [-128, -43], [-116, -45]], width: 7 }, { from: [-106, -46], to: [-85, -91], via: [[-110, -60], [-106, -74], [-94, -86]], width: 5 }],
+  hollandKalmar: [{ from: [-85, -91], toSea: [-50, -87], via: [[-74, -89], [-66, -88]], width: 4 }],
+  sveaHolland: [{ from: [-85, -91], to: [-64, -37], via: [[-84, -76], [-80, -62], [-74, -48]], width: 7 }, { from: [-64, -37], toSea: [-38, -50], via: [[-58, -40], [-50, -45]], width: 4 }],
+  kalmarCopenhagen: [{ fromSea: [-60, -150], toSea: [-79, -180], via: [[-72, -152], [-80, -155], [-85, -163], [-85, -170]], width: 3 }],
   belgiumGerman: [{ fromSea: [112, -100], toSea: [226, -188], via: [[144, -100], [162, -92], [182, -92], [188, -106], [206, -130], [223, -152]] }],
 };
 /**

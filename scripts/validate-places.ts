@@ -1,3 +1,4 @@
+import { CONTINENTS } from '../src/continents';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -15,7 +16,8 @@ export async function validatePlaces(collections: ClickableCollections): Promise
     assert.equal(`${document.metadata.id}.md`, file, `${file}: filename must match id`);
     assert.ok(normalizeProse(document.body).length > 0, `${file}: body must not be empty`);
     assert.ok(!ids.has(document.metadata.id), `duplicate content id ${document.metadata.id}`);
-    ids.add(document.metadata.id);
+    // A continent is not touched itself; its countries are.
+    if (!CONTINENTS[document.metadata.id]) ids.add(document.metadata.id);
   }
   const storyRoadIds = new Set(sourceRoads.filter((road) => road.roadClass === 'arterial' && road.name).map((road) => road.id));
   assertMarkdownCoverage(ids, collectClickableIds(collections, storyRoadIds));

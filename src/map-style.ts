@@ -19,7 +19,7 @@ const surfaceColor = (name: keyof typeof SURFACE_COLORS): string => hex(SURFACE_
 /** The colours of the countries on the world map, chosen so that no two neighbours look alike. */
 export const COUNTRY_COLORS = {
   monaco: '#d9482e', hollywood: '#d9482e', ottoman: '#d97a1e', nigeria: '#6f9e3a', congo: '#c8527c', ethiopia: '#8763bf', germany: '#4583cf',
-  marseille: '#2f9c86', genoa: '#d3a01c', serbia: '#cf5f50', belgium: '#9058b4', scandinavia: '#4f7fb5',
+  marseille: '#2f9c86', genoa: '#d3a01c', serbia: '#cf5f50', belgium: '#9058b4', svea: '#4f7fb5', kalmar: '#b3564a', holland: '#e08a2c', copenhagen: '#8a5bb0',
 } as const;
 export const MAP_PALETTE = {
   water: surfaceColor('sea'), ocean: hex(GROUND.deep), river: '#8fc3ee', terrain: '#d9e3c6',
@@ -354,7 +354,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
     },
     { id: 'ships', type: 'fill', source: 'surface', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'ship'], paint: { 'fill-color': expression(['match', ['get', 'tone'], 0, '#46566e', 1, '#f4f5f8', 2, '#cd6a5a', 3, '#5484b8', 4, '#e2a454', '#68a280']), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10.5, 0, 11.2, 1] } },
     { id: 'stadiums-hit', type: 'fill', source: 'surface', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'stadium'], paint: { 'fill-opacity': 0 } },
-    { id: 'hollywood-sites-hit', type: 'fill', source: 'surface', filter: ['in', ['get', 'kind'], ['literal', ['themepark', 'studio', 'harbour']]], paint: { 'fill-opacity': 0 } },
+    { id: 'hollywood-sites-hit', type: 'fill', source: 'surface', filter: ['in', ['get', 'kind'], ['literal', ['themepark', 'studio', 'harbour', 'rail-station']]], paint: { 'fill-opacity': 0 } },
     { id: 'airport-hit', type: 'fill', source: 'surface', filter: ['==', ['get', 'kind'], 'airport'], paint: { 'fill-opacity': 0 } },
     ...roadLayers(),
     {
@@ -403,7 +403,7 @@ export function createMapStyle(baseUrl: string, datasets: MapDatasets, selectedI
         'fill-extrusion-color': expression(['match', ['get', 'part'],
           'seats', ['match', ['get', 'stadium'], 'west-monaco-stadium', '#d6665a', 'stadium', '#ce5c96', 'united-park-stadium', '#c44e54', '#5884c4'],
           'roof', ['match', ['get', 'stadium'], 'west-monaco-stadium', '#fffaf3', 'stadium', '#eef0f6', 'united-park-stadium', '#fafafc', '#d6e6f8'],
-          'sail', '#f2a68c', 'trim', '#e2609f', 'mast', '#8a96b0',
+          'glass', '#cfe2ee', 'front', '#d2a487', 'sail', '#f2a68c', 'trim', '#e2609f', 'mast', '#8a96b0',
           '#e6eaf2']),
         'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 12, 0, 13, ['get', 'height']],
         'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 12, 0, 13, ['get', 'base']],

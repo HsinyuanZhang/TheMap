@@ -1,3 +1,4 @@
+import { monacoStation } from "./stations-main";
 import { stadiumPlate, stadiums } from "./stadiums";
 import {
   chaikinOpen,
@@ -398,6 +399,7 @@ export const points: readonly PointDefinition[] = [
   { id: "library", name: "图书馆", category: "地标", district: "上城区", position: [11.2, 20.4] },
   { id: "grand-market", name: "中心集市广场", category: "地标", district: "The Market", position: [13.2, 12.8] },
   { id: "richmond-gardens", name: "Richmond 花园广场", category: "地标", district: "Richmond", position: [25.2, 21.4] },
+  { id: "monaco-station", name: "摩纳哥车站", category: "交通", district: "The Market", position: [monacoStation.center[0], monacoStation.center[1] + 0.3] },
   // The stadiums. The one in Hollywood is with the other places there.
   ...stadiums.filter((stadium) => stadium.district !== "好莱坞区").map((stadium) => ({ id: stadium.id, name: stadium.name, category: "地标", district: stadium.district, position: stadiumPlate(stadium) })),
   { id: "rhinebeck", name: "莱茵贝克", category: "城镇", district: "保留地", position: [15.2, 27.6] },
@@ -486,8 +488,8 @@ export const stations: readonly StationDefinition[] = [
   { id: "station-brooklyn-west", name: "布鲁克林西", district: "布鲁克林区", position: [18.05, 18.25] },
   { id: "station-uptown-avenue", name: "市政大道", district: "上城区", position: [5.3, 19.95] },
   { id: "station-uptown-northeast", name: "布鲁克林西北", district: "布鲁克林区", position: [13.1, 23.35] },
-  { id: "station-united-health", name: "联合健康球场", district: "布鲁克林区", position: [15.5, 24.5] },
-  { id: "station-brooklyn-north", name: "布鲁克林北", district: "布鲁克林区", position: [17.7, 24.55] },
+  { id: "station-united-health", name: "联合健康球场", district: "布鲁克林区", position: [18.35, 23.38] },
+  { id: "station-brooklyn-north", name: "布鲁克林北", district: "布鲁克林区", position: [15.9, 23.55] },
   { id: "station-brooklyn-northeast", name: "布鲁克林东北", district: "布鲁克林区", position: [20.75, 24.35] },
   { id: "station-richmond-northwest", name: "Richmond 西北", district: "Richmond", position: [22.8, 24.1] },
   { id: "station-richmond-west", name: "Richmond 西", district: "Richmond", position: [22.45, 21.2] },
@@ -509,7 +511,7 @@ export const stations: readonly StationDefinition[] = [
 /**
  * Ten lines. Saint-Germain, the Central district and The Market carry a dense grid of them; Beverly has one station, at its northern edge.
  * U7 follows the west shore, U8 runs from Beverly to Richmond, and U9 links the towns of the Reserve with the airport. U10 crosses the north from
- * Richmond past the stadium at Rhinebeck's edge to the city hall, and ends on U7.
+ * Richmond past the stadium in Brooklyn to the city hall, and ends on U7.
  * Inside Manhattan every route keeps to a road; outside it lines only meet at stations.
  */
 export const transitLines: readonly TransitLineDefinition[] = [
@@ -633,16 +635,16 @@ export const transitLines: readonly TransitLineDefinition[] = [
   },
   {
     id: "U10", color: "#8FA800",
-    stations: ["station-richmond-north", "station-richmond-northwest", "station-brooklyn-northeast", "station-reserve-south", "station-brooklyn-north", "station-united-health",
+    stations: ["station-richmond-north", "station-richmond-northwest", "station-brooklyn-northeast", "station-reserve-south", "station-united-health", "station-brooklyn-north",
       "station-uptown-northeast", "station-hospital", "station-city-hall", "station-uptown-avenue", "station-uptown-west"],
     routes: {
       "station-richmond-north>station-richmond-northwest": [[24.85, 24.2], [24.2, 24.35], [23.5, 24.15], [22.8, 24.1]],
       "station-richmond-northwest>station-brooklyn-northeast": [[22.8, 24.1], [22.1, 24.05], [21.4, 24.2], [20.75, 24.35]],
       "station-brooklyn-northeast>station-reserve-south": [[20.75, 24.35], [20.3, 24.5], [20, 25.1], [19.7, 25.4]],
-      "station-reserve-south>station-brooklyn-north": [[19.7, 25.4], [19.3, 25.55], [18.5, 24.75], [17.7, 24.55]],
-      "station-brooklyn-north>station-united-health": [[17.7, 24.55], [17, 24.4], [16.2, 24.5], [15.5, 24.5]],
-      // Past the stadium the line turns south-west for the city hall.
-      "station-united-health>station-uptown-northeast": [[15.5, 24.5], [14.7, 24.45], [14, 23.75], [13.1, 23.35]],
+      "station-reserve-south>station-united-health": [[19.7, 25.4], [19.3, 25.3], [19.05, 24.2], [18.35, 23.38]],
+      // Past the stadium the line runs on west and then turns south-west for the city hall.
+      "station-united-health>station-brooklyn-north": [[18.35, 23.38], [17.7, 23.35], [16.8, 23.65], [15.9, 23.55]],
+      "station-brooklyn-north>station-uptown-northeast": [[15.9, 23.55], [15, 23.45], [14.1, 23.55], [13.1, 23.35]],
       "station-uptown-northeast>station-hospital": [[13.1, 23.35], [12.3, 23], [11.5, 22.35], [10.55, 22.1]],
       "station-hospital>station-city-hall": [[10.55, 22.1], [10.52, 21.6], [9.8, 21.1], [8.9, 20.6], [8.1, 20.5], [7.45, 20.75]],
       "station-city-hall>station-uptown-avenue": [[7.45, 20.75], [6.8, 20.9], [6, 20.35], [5.3, 19.95]],

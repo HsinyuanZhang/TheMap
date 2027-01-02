@@ -1,3 +1,4 @@
+import { CONTINENTS } from './continents';
 import type { ContentDocument } from './content-format';
 import type { MapDatasets } from './dataset-loader';
 
@@ -12,7 +13,7 @@ export function almanacGroups(places: ReadonlyMap<string, ContentDocument>, data
     .map((id) => places.get(id)).filter((doc): doc is ContentDocument => Boolean(doc));
   return {
     districts: documents((datasets?.districts.features ?? []).map((feature) => String(feature.properties?.id ?? ''))),
-    neighbors: documents((datasets?.land.features ?? []).map((feature) => String(feature.properties?.id ?? ''))),
+    neighbors: documents([...(datasets?.land.features ?? []).map((feature) => String(feature.properties?.id ?? '')), ...(datasets ? Object.keys(CONTINENTS) : [])]),
   };
 }
 

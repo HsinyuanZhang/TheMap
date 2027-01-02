@@ -50,7 +50,7 @@ export function validatePhase4Data(data: ReadonlyMap<string, Dataset>): void {
     assert.ok(booleanWithin(building as Feature<Polygon>, manhattan), 'ordinary building geometry must stay in Manhattan');
   }
   const roadData = get('roads');
-  const roads: RoadDefinition[] = roadData.features.filter(f => f.properties?.region !== 'hollywood').map(f => ({
+  const roads: RoadDefinition[] = roadData.features.filter(f => f.properties?.region === undefined).map(f => ({
     id: String(f.properties?.id), name: String(f.properties?.name), roadClass: f.properties?.class as RoadDefinition['roadClass'],
     width: Number(f.properties?.width), coordinates: (f.geometry as LineString).coordinates.map(local),
   }));

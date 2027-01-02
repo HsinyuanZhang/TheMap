@@ -23,7 +23,7 @@ export const stadiums: readonly Stadium[] = [
   // The largest: two great crescents facing each other across the pitch, open at both ends to the park around them.
   { id: "united-park-stadium", name: "摩纳哥联合公园球场", club: "摩纳哥队", district: "哈林区", shape: "crescents", center: [15.97, 14.38], width: 1.24, depth: 0.9, angle: 0.95, rx: 0.19, ry: 0.165, roof: 0.6, front: 0.44, height: 58 },
   // An octagon with a running track round the pitch, and the club's training grounds beside it.
-  { id: "united-health-stadium", name: "联合健康球场", club: "摩纳哥迪纳摩队", district: "布鲁克林区", shape: "octagon", center: [15.6, 24.99], width: 1.06, depth: 0.5, angle: 0.1, rx: 0.165, ry: 0.14, roof: 0.74, front: 0.6, height: 34 },
+  { id: "united-health-stadium", name: "联合健康球场", club: "摩纳哥迪纳摩队", district: "布鲁克林区", shape: "octagon", center: [18.2, 22.93], width: 1.06, depth: 0.5, angle: -0.2, rx: 0.165, ry: 0.14, roof: 0.74, front: 0.6, height: 34 },
 ];
 /** Where a stadium's name stands: on its northern side, so that the plate does not cover the pitch. */
 export const stadiumPlate = ({ center, ry }: Stadium): XY => [center[0], center[1] + ry + 0.03];

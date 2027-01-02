@@ -1015,6 +1015,8 @@ body.panel-open .atlas-dock { right: 416px; }
 }
 .help-row { display: flex; flex-direction: column; gap: 3px; padding: 5px 0; font-size: 12.5px; color: var(--ink); }
 .help-keys { display: flex; flex-wrap: wrap; gap: 4px; }
+.lite-link { display: block; margin-top: 6px; padding: 8px 4px 2px; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.lite-link, .help-foot a, .map-error a { color: #0a6fe0; }
 .help-foot { margin: 14px 0 0; font-size: 11.5px; color: var(--ink-dim); border-top: 1px solid var(--line-soft); padding-top: 10px; }
 
 /* ---------- alerts & toast ---------- */

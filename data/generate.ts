@@ -4,6 +4,8 @@ import {
 } from "@turf/turf";
 import { fromSite } from "./hollywood-sites";
 import { crescentGap, stadiumPoint, stadiums } from "./stadiums";
+import { marseilleStation, railways } from "./railways";
+import { monacoStation } from "./stations-main";
 import { hollywoodPlaces, hollywoodRoads, hollywoodSurfaces, portShips } from "./hollywood";
 import survey from "./world-survey.json";
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from "geojson";
@@ -2089,10 +2091,12 @@ export function generateData(): Record<string, Collection> {
     lineGeometry(coordinates), { id, name, class: roadClass, width },
   ));
   // Hollywood is laid out by hand and lies apart from the city: its features carry its name, so that the city's own rules leave them alone.
+  for (const { id, name, roadClass, width, coordinates } of railways) roadFeatures.push(feature(lineGeometry(coordinates), { id, name, class: roadClass, width, region: "railway" }));
   for (const { id, name, roadClass, width, coordinates } of hollywoodRoads) roadFeatures.push(feature(lineGeometry(coordinates), { id, name, class: roadClass, width, region: "hollywood" }));
   const poiFeatures = points.map(({ id, name, category, district, position }) => feature(
     pointGeometry(position), { id, name, category, district },
   ));
+  poiFeatures.push(feature(pointGeometry([marseilleStation[0], marseilleStation[1]]), { id: "marseille-station", name: "马赛车站", category: "交通", district: "马赛", region: "railway" }));
   for (const { id, name, category, position } of hollywoodPlaces) poiFeatures.push(feature(pointGeometry(position), { id, name, category, district: "好莱坞区", region: "hollywood" }));
   const boundaryFeatures = generatedBoundaries.map(({ id, kind, coordinates, sides }) => feature(
     lineGeometry(coordinates), { id, kind, ...(sides ? { left: sides[0], right: sides[1] } : {}) },
@@ -2144,6 +2148,17 @@ export function generateData(): Record<string, Collection> {
       surfaceFeatures.push(feature(polygonGeometry(part(0.975, 1.03, 0, Math.PI * 2)), { kind: 'stadium-stand', stadium: id, part: 'trim', base: height - 6, height: height + 2 }));
       for (const x of [-1, 1]) for (const y of [-1, 1]) surfaceFeatures.push(feature(polygonGeometry([closeRing([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => fromSite(stadium, x * stadium.rx * 0.99 + a! * 0.0035, y * stadium.ry * 0.99 + b! * 0.0035)))]), { kind: 'stadium-stand', stadium: id, part: 'mast', base: 0, height: height + 30 }));
     }
+  }
+  {
+    const { width, depth, hall } = monacoStation, box = (a0: number, b0: number, a1: number, b1: number): Ring[] => [closeRing([[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, b]) => fromSite(monacoStation, a!, b!)))];
+    surfaceFeatures.push(feature(polygonGeometry(box(-width / 2, -depth / 2, width / 2, depth / 2)), { kind: 'rail-station', id: 'monaco-station' }));
+    // The train shed: three glazed vaults in steps, and the clock tower at the corner of the square.
+    for (let vault = 0; vault < 3; vault++) for (const [inset, base, top] of [[0, 0, 14], [0.008, 14, 19], [0.018, 19, 22]] as const) {
+      const from = -hall / 2 + vault * hall / 3, to = from + hall / 3;
+      surfaceFeatures.push(feature(polygonGeometry(box(-width / 2 + 0.05, from + inset, width / 2 - 0.05, to - inset)), { kind: 'stadium-stand', stadium: 'monaco-station', part: base ? 'glass' : 'wall', base, height: top }));
+    }
+    surfaceFeatures.push(feature(polygonGeometry(box(-0.07, hall / 2, 0.07, hall / 2 + 0.026)), { kind: 'stadium-stand', stadium: 'monaco-station', part: 'front', base: 0, height: 26 }));
+    surfaceFeatures.push(feature(polygonGeometry(box(0.07, hall / 2, 0.084, hall / 2 + 0.014)), { kind: 'stadium-stand', stadium: 'monaco-station', part: 'front', base: 0, height: 58 }));
   }
   for (const { tone, ring } of portShips) surfaceFeatures.push(feature(polygonGeometry([ring]), { kind: 'ship', tone }));
   surfaceFeatures.push(feature(polygonGeometry([airportRing]), { kind: 'airport', id: 'airport' }));

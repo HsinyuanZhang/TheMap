@@ -9,7 +9,7 @@ import survey from "./world-survey.json";
  * Monaco, Hollywood and Marseille keep their true size, and everything else was drawn at twice the size of the sketch.
  */
 export interface WorldLand { kind: "foreign" | "ottoman" | "marseille" | "hollywood"; id?: string; name?: string; ring: readonly XY[]; /** Further pieces of the same country, mostly islands. */ islands?: readonly (readonly XY[])[]; }
-/** `left` and `right` are the countries on either side, looking along the line; Monaco is "monaco", and the western continent "scandinavia". */
+/** `left` and `right` are the countries on either side, looking along the line; Monaco is "monaco". */
 export interface WorldBorder { id: string; left: string; right: string; coordinates: readonly XY[]; }
 export interface WorldRiver { id: string; flow: number; /** The great river, which is also the border between Marseille and Germany. */ great?: true; coordinates: readonly XY[]; }
 
@@ -26,9 +26,12 @@ const COUNTRIES: readonly Country[] = [
   { kind: "foreign", id: "genoa", name: "热那亚", outline: ["-ethiopiaGenoa", "genoaGerman", "genoaSerbia", [290, 50], [272, 54], [268, 70]] },
   { kind: "foreign", id: "serbia", name: "塞尔维亚", outline: ["-genoaSerbia", "serbiaGerman"] },
   { kind: "foreign", id: "belgium", name: "比利时", outline: ["-belgiumGerman", [100, -200]] },
-  { kind: "foreign", id: "magyar-island", name: "马扎尔岛", outline: [[271, 89], [268, 70], [272, 54], [290, 50], [329, 50], [329, 150], [290, 150], [276, 125], [276.5, 110], [274, 98]] },
-  // The western continent. Its countries are not drawn yet.
-  { kind: "foreign", id: "scandinavia", name: "斯堪的纳维亚", outline: ["-hollywood", [-25, 30], [-13, 50], [-13, 250], [-204, 250], [-204, -249], [20, -249], [20, -40], [-14, -10]] },
+  { kind: "foreign", id: "magyar-island", name: "马扎儿", outline: [[271, 89], [268, 70], [272, 54], [290, 50], [329, 50], [329, 150], [290, 150], [276, 125], [276.5, 110], [274, 98]] },
+  // The four countries of Scandinavia, the western continent.
+  { kind: "foreign", id: "svea", name: "斯维阿", outline: ["-hollywood", [-25, 30], [-13, 50], [-13, 250], [-204, 250], [-204, -41], "sveaKalmar", "sveaHolland", [-14, -32], [-14, -10]] },
+  { kind: "foreign", id: "kalmar", name: "卡尔玛", outline: ["-sveaKalmar", [-204, -41], [-204, -249], [-60, -249], [-77, -192], "-kalmarCopenhagen", [-50, -144], "-hollandKalmar"] },
+  { kind: "foreign", id: "holland", name: "荷兰", outline: ["hollandKalmar", [-38, -80], "-sveaHolland"] },
+  { kind: "foreign", id: "copenhagen", name: "哥本哈根", outline: ["kalmarCopenhagen", [-77, -192], [-40, -192], [-40, -148]] },
 ];
 
 const signedArea = (ring: readonly XY[]): number => ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]!; return sum + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0);
