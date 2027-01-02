@@ -326,8 +326,8 @@ export class MapController {
 
   private installHitTesting(): void {
     const clickableLayers = [
-      'world-labels', 'outer-labels', 'river-names', 'ferries', 'world-routes', 'fast-rails', 'world-rails', 'railways', 'trunk-roads', 'bridges',
-      'city-names', 'city-dots', 'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'world-place-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
+      'city-names', 'city-dots', 'world-labels', 'outer-labels', 'river-names', 'ferries', 'world-routes', 'fast-rails', 'world-rails', 'railways', 'trunk-roads', 'bridges',
+      'overview-place-labels', 'landmark-labels', 'hollywood-labels', 'rail-station-labels', 'world-place-labels', 'other-place-labels', 'town-labels', 'park-labels', 'airport-hit', 'hollywood-sites-hit', 'stadiums-hit',
       'transfer-stations', 'normal-stations',
       'buildings-flat', 'buildings-3d', 'parks-hit', 'arterials', 'highways', 'tunnels', 'district-fill', 'land-fill',
     ];
