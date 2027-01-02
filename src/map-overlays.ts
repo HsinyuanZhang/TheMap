@@ -46,7 +46,7 @@ export const WORLD_NAMES: readonly NamedPoint[] = [
   { name: '奥斯曼', at: [72, 104], kind: 'country' }, { name: '尼日利亚', at: [127, 196], kind: 'country', near: true }, { name: '刚果', at: [202, 204], kind: 'country', near: true }, { name: '埃塞俄比亚', at: [216, 118], kind: 'country', near: true },
   { name: '德意志', at: [186, -14], kind: 'country', near: true }, { name: '热那亚', at: [236, 58], kind: 'country', near: true }, { name: '塞尔维亚', at: [258, 8], kind: 'country', near: true },
   { name: '比利时', at: [170, -126], kind: 'country', near: true }, { name: '马扎儿', at: [296, 130], kind: 'country', near: true }, { name: '马赛', at: [110, -19], kind: 'city', near: true },
-  { name: '斯维阿', at: [-88, 8], kind: 'country', near: true }, { name: '卡尔玛', at: [-101, -142], kind: 'country', near: true }, { name: '荷兰', at: [-69, -68], kind: 'country', near: true }, { name: '哥本哈根', at: [-50, -168], kind: 'country', near: true },
+  { name: '斯维阿', at: [-88, 8], kind: 'country', near: true }, { name: '卡尔玛', at: [-112, -208], kind: 'country', near: true }, { name: '荷兰', at: [-69, -68], kind: 'country', near: true }, { name: '哥本哈根', at: [-87, -150], kind: 'country', near: true },
   { name: '欧罗巴', at: [212, -76], kind: 'continent' }, { name: '斯堪的纳维亚', at: [-143, -102], kind: 'tall' }, { name: '太平洋', at: [48, -128], kind: 'sea' },
 ];
 const SEA_NAMES: readonly NamedPoint[] = [{ name: '太平洋', at: [19, -4.5], kind: 'sea' }, { name: '海峡', at: [-5.4, 9], kind: 'sea' }];

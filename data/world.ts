@@ -29,9 +29,9 @@ const COUNTRIES: readonly Country[] = [
   { kind: "foreign", id: "magyar-island", name: "马扎儿", outline: [[271, 89], [268, 70], [272, 54], [290, 50], [329, 50], [329, 150], [290, 150], [276, 125], [276.5, 110], [274, 98]] },
   // The four countries of Scandinavia, the western continent.
   { kind: "foreign", id: "svea", name: "斯维阿", outline: ["-hollywood", [-25, 30], [-13, 50], [-13, 250], [-204, 250], [-204, -41], "sveaKalmar", "sveaHolland", [-14, -32], [-14, -10]] },
-  { kind: "foreign", id: "kalmar", name: "卡尔玛", outline: ["-sveaKalmar", [-204, -41], [-204, -249], [-60, -249], [-77, -192], "-kalmarCopenhagen", [-50, -144], "-hollandKalmar"] },
+  { kind: "foreign", id: "kalmar", name: "卡尔玛", outline: ["-sveaKalmar", [-204, -41], [-204, -249], [-60, -249], [-70, -195], "-kalmarCopenhagen", [-46, -112], "-hollandKalmar"] },
   { kind: "foreign", id: "holland", name: "荷兰", outline: ["hollandKalmar", [-38, -80], "-sveaHolland"] },
-  { kind: "foreign", id: "copenhagen", name: "哥本哈根", outline: ["kalmarCopenhagen", [-77, -192], [-40, -192], [-40, -148]] },
+  { kind: "foreign", id: "copenhagen", name: "哥本哈根", outline: ["kalmarCopenhagen", [-70, -195], [-36, -195], [-36, -117]] },
 ];
 
 const signedArea = (ring: readonly XY[]): number => ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]!; return sum + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0);
